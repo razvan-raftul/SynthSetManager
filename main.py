@@ -1,18 +1,433 @@
-"""Synth Set Manager – pornirea (din exe sau cu python main.py)."""
+"""Synth Set Manager – fereastra principală."""
 import os, sys, traceback
+import wx
+import actualizare, kronos_edit, kronos_lib as kl, pa_edit, pa_ops as po
+from comun import *
+from pagini import Adu, Banci, Sampleuri, Verificare
+from setlist import SetListuri
 
-try:
-    import server
-    server.main()
-except SystemExit:
-    raise
-except Exception:
-    d = os.path.join(os.environ.get('APPDATA', os.path.expanduser('~')), 'SynthSetManager')
-    os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, 'erori.txt'), 'a', encoding='utf-8') as f:
-        f.write(traceback.format_exc() + '\n')
+
+class Sectiune(wx.Panel):
+    """O claviatură: setul deschis și taburile lui."""
+
+    def __init__(s, parinte, cadru, fel, nume):
+        super().__init__(parinte)
+        s.cadru, s.fel, s.nume = cadru, fel, nume
+        s.Editor = kronos_edit.Editor if fel == 'kronos' else pa_edit.Editor
+        s.ed = s.clip = None
+        b = wx.BoxSizer(wx.VERTICAL)
+        s.but = wx.Button(s, label='Deschide un set…')
+        s.but.Bind(wx.EVT_BUTTON, lambda e: s.alege())
+        b.Add(s.but, 0, wx.ALL, 6)
+        s.nb = wx.Notebook(s)
+        P = ([('Set list-uri', lambda: SetListuri(s.nb, s)), ('Combi-uri', lambda: Banci(s.nb, s, 'combi', 'Combi')), ('Programe', lambda: Banci(s.nb, s, 'prog', 'Program'))]
+             if fel == 'kronos' else
+             [('Performance-uri', lambda: Banci(s.nb, s, 'perf', 'Performance')), ('Style-uri', lambda: Banci(s.nb, s, 'style', 'Style')),
+              ('Sunete', lambda: Banci(s.nb, s, 'sunet', 'Sunet')), ('Pad-uri', lambda: Banci(s.nb, s, 'pad', 'Pad'))])
+        P += [('Sample-uri', lambda: Sampleuri(s.nb, s)), ('Adu din alt set', lambda: Adu(s.nb, s)), ('Verificare', lambda: Verificare(s.nb, s))]
+        for n, f in P:
+            s.nb.AddPage(f(), n)
+        s.nb.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, lambda e: (e.Skip(), s.arata()))
+        b.Add(s.nb, 1, wx.EXPAND)
+        s.SetSizer(b)
+
+    @property
+    def pagini(s):
+        return [s.nb.GetPage(i) for i in range(s.nb.GetPageCount())]
+
+    def arata(s):
+        try:
+            p = s.nb.GetCurrentPage()
+            if p:
+                p.arata()
+        except Exception as e:
+            eroare(s, e)
+
+    def schimbat(s, de_la=None):
+        """Ceva s-a schimbat în set: celelalte taburi se reîncarcă la prima vedere."""
+        for p in s.pagini:
+            if p is not de_la and not isinstance(p, Verificare):
+                p.veche = True
+        s.cadru.titlu()
+
+    def seturi(s):
+        return (kl if s.fel == 'kronos' else po).gaseste_seturi(SETARI[s.fel + '_dirs'])
+
+    def deschide(s, sid, pastreaza=False):
+        ed = lucreaza(s.cadru, 'Deschid setul', lambda p: s.Editor(sid, p))
+        s.ed, s.clip = ed, None
+        for p in s.pagini:
+            if pastreaza:
+                p.veche = True
+            else:
+                p.goleste()
+        s.but.SetLabel('Set: %s. Schimbă…' % ed.nume_set)
+        s.Layout()
+        SETARI[s.fel + '_set'] = sid
+        scrie_setari()
+        s.arata()
+        s.cadru.titlu()
+
+    def alege(s):
+        if not s.gata_de_inchis():
+            return
+        L = [(x['nume'], x['id']) for x in s.seturi()]
+        d = Alege(s, 'Deschide un set ' + s.nume, lambda t: [x for x in L if t.lower() in x[0].lower()])
+
+        def alt():
+            if s.fel == 'kronos':
+                f = wx.FileDialog(d, 'Alege fișierul PCG', wildcard='Set Kronos (*.PCG)|*.PCG;*.pcg', style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST)
+            else:
+                f = wx.DirDialog(d, 'Alege folderul .SET', style=wx.DD_DIR_MUST_EXIST)
+            if f.ShowModal() == wx.ID_OK:
+                d.valoare = f.GetPath()
+                d.EndModal(wx.ID_OK)
+            f.Destroy()
+        d.butoane(('Caută pe calculator…', alt))
+        if L:
+            d.l.SetFocus()
+        v = d.cere()
+        if v:
+            try:
+                s.deschide(v)
+                s.nb.SetFocus()
+            except Exception as e:
+                eroare(s, e)
+
+    # --- salvare
+    def salveaza(s):
+        if not s.ed:
+            return False
+        if not s.ed.modificat:
+            spune('Nu e nimic de salvat')
+            return True
+        if s.fel == 'kronos' and s.ed.schimbat_pe_disc() and not intreaba(s, 'Setul s-a schimbat pe disc de când l-ai deschis. Scriu peste?', 'Scrie peste', 'Renunță'):
+            return False
+        try:
+            lucreaza(s.cadru, 'Salvez', lambda p: s.ed.salveaza(None, p))
+        except Exception as e:
+            eroare(s, e)
+            return False
+        s.cadru.titlu()
+        spune('Salvat')
+        return True
+
+    def cere_nume_nou(s):
+        t = cere_text(s, 'Numele setului nou:', s.ed.nume_set + ' nou')
+        t = nume_folder(t) if t else None
+        if not t:
+            return None
+        if s.fel == 'pa' and not t.upper().endswith('.SET'):
+            t += '.SET'
+        c = os.path.join(SETARI[s.fel + '_out'], t)
+        if os.path.exists(c):
+            raise ValueError('Există deja %s.' % t)
+        return c
+
+    def salveaza_ca(s):
+        if not s.ed:
+            return
+        try:
+            c = s.cere_nume_nou()
+            if not c:
+                return
+            n = lucreaza(s.cadru, 'Salvez', lambda p: s.ed.salveaza(c, p))
+            s.deschide(n)
+            spune('Salvat')
+        except Exception as e:
+            eroare(s, e)
+
+    def intreaba_salvare(s, text, obligatoriu=False):
+        r = intreaba(s, text, 'Salvează', 'Renunță' if obligatoriu else 'Nu salva', renunta=not obligatoriu)
+        if r:
+            return s.salveaza()
+        return r is False and not obligatoriu
+
+    def gata_de_inchis(s):
+        return not s.ed or not s.ed.modificat or s.intreaba_salvare('Salvez modificările din %s?' % s.ed.nume_set)
+
+    # --- comenzi generale
+    def pas_istoric(s, refa):
+        if not s.ed:
+            return
+        e = s.ed.refa() if refa else s.ed.anuleaza()
+        if e is None:
+            spune('Nimic de refăcut' if refa else 'Nimic de anulat')
+            return
+        s.clip = None
+        s.schimbat()
+        s.arata()
+        spune('%s: %s' % ('Refăcut' if refa else 'Anulat', e))
+
+    def du_te(s, tip, b, i):
+        for k, p in enumerate(s.pagini):
+            if isinstance(p, Banci) and p.tip == tip:
+                s.nb.SetSelection(k)
+                p.du_te(b, i)
+
+    def cauta(s):
+        if not s.ed:
+            return
+        T = ('combi', 'prog') if s.fel == 'kronos' else ('perf', 'style', 'sunet', 'pad')
+        N = dict(combi='combi', prog='program', perf='performance', style='style', sunet='sunet', pad='pad')
+        v = Alege(s, 'Caută în set', lambda t: [('%s, %s %s' % (s.ed.nume(*x), N[x[0]], s.ed.poz(*x[1:])), x) for x in s.ed.cauta(t, T)] if t else []).cere()
+        if v:
+            s.du_te(*v)
+
+
+class Setari(wx.ScrolledWindow):
+    def __init__(s, parinte, cadru):
+        super().__init__(parinte)
+        s.SetScrollRate(0, 12)
+        s.cadru = cadru
+        b = wx.BoxSizer(wx.VERTICAL)
+        for fel, nume in (('kronos', 'Kronos'), ('pa', 'Seria Pa')):
+            l = eticheta(s, b, 'Foldere cu seturi %s:' % nume, lambda: wx.ListBox(s, size=(-1, 70)))
+            l.Set(SETARI[fel + '_dirs'])
+            h = wx.BoxSizer(wx.HORIZONTAL)
+            for t, f in (('Adaugă folder %s…' % nume, lambda e, fel=fel, l=l: s.adauga(fel, l)), ('Scoate folderul', lambda e, fel=fel, l=l: s.scoate(fel, l))):
+                x = wx.Button(s, label=t)
+                x.Bind(wx.EVT_BUTTON, f)
+                h.Add(x, 0, wx.ALL, 4)
+            b.Add(h)
+            t = eticheta(s, b, 'Seturile noi %s se salvează în:' % nume, lambda: wx.TextCtrl(s, value=SETARI[fel + '_out'], style=wx.TE_READONLY))
+            x = wx.Button(s, label='Alt folder pentru seturi noi %s…' % nume)
+            x.Bind(wx.EVT_BUTTON, lambda e, fel=fel, t=t: s.iesire(fel, t))
+            b.Add(x, 0, wx.ALL, 4)
+        for cheie, t in (('nume_in_liste', 'Când redenumesc un sunet, schimbă-i numele și în set list-uri'), ('sw_octava', 'La ce aduc pe Kronos, pune SW1 și SW2 pe octavă')):
+            c = wx.CheckBox(s, label=t)
+            c.SetValue(SETARI[cheie])
+            c.Bind(wx.EVT_CHECKBOX, lambda e, k=cheie: s.pune(k, e.IsChecked()))
+            b.Add(c, 0, wx.ALL, 6)
+        c = eticheta(s, b, 'Programele timbrelor aduse pe Kronos merg în banca:', lambda: wx.Choice(s, choices=kl.BANCI_TIMBRE))
+        c.SetStringSelection(SETARI['banca_timbre'])
+        c.Bind(wx.EVT_CHOICE, lambda e: s.pune('banca_timbre', e.GetString()))
+        x = wx.Button(s, label='Caută actualizări')
+        x.Bind(wx.EVT_BUTTON, lambda e: cadru.actualizari(True))
+        b.Add(x, 0, wx.ALL, 6)
+        eticheta(s, b, 'Versiunea:', lambda: wx.TextCtrl(s, value=versiune(), style=wx.TE_READONLY))
+        s.SetSizer(b)
+
+    def pune(s, k, v):
+        SETARI[k] = v
+        scrie_setari()
+
+    def _dir(s, titlu):
+        d = wx.DirDialog(s, titlu, style=wx.DD_DIR_MUST_EXIST)
+        r = d.GetPath() if d.ShowModal() == wx.ID_OK else None
+        d.Destroy()
+        return r
+
+    def adauga(s, fel, l):
+        p = s._dir('Alege folderul')
+        if p and p not in SETARI[fel + '_dirs']:
+            s.pune(fel + '_dirs', SETARI[fel + '_dirs'] + [p])
+            l.Set(SETARI[fel + '_dirs'])
+            s.cadru.sectiuni[0 if fel == 'kronos' else 1].schimbat()
+
+    def scoate(s, fel, l):
+        i = l.GetSelection()
+        if i >= 0:
+            L = list(SETARI[fel + '_dirs'])
+            L.pop(i)
+            s.pune(fel + '_dirs', L)
+            l.Set(L)
+
+    def iesire(s, fel, t):
+        p = s._dir('Alege folderul')
+        if p:
+            s.pune(fel + '_out', p)
+            t.SetValue(p)
+
+
+class Cadru(wx.Frame):
+    def __init__(s):
+        super().__init__(None, title=TITLU, size=(980, 760))
+        s.CreateStatusBar()
+        s.stare = True
+        s.nb = wx.Notebook(s)
+        s.sectiuni = [Sectiune(s.nb, s, 'kronos', 'Kronos'), Sectiune(s.nb, s, 'pa', 'Seria Pa')]
+        for x in s.sectiuni:
+            s.nb.AddPage(x, x.nume)
+        s.nb.AddPage(Setari(s.nb, s), 'Setări')
+        s.meniu()
+        s.incercat = set()
+        s.inceput = False
+        s.pregatita = None      # actualizarea descărcată, care se instalează la închidere
+        s.nb.SetSelection(SETARI['tab'] if SETARI['tab'] in (0, 1) else 0)
+        s.nb.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, lambda e: (e.Skip(), e.GetEventObject() is s.nb and wx.CallAfter(s.arata)))
+        s.Bind(wx.EVT_CLOSE, s.inchide)
+
+        s.ceas = wx.Timer(s)
+        s.Bind(wx.EVT_TIMER, lambda e: s.actualizari(False), s.ceas)
+        s.ceas.Start(30 * 60 * 1000)
+        wx.CallAfter(s.porneste)
+
+    def meniu(s):
+        mb = wx.MenuBar()
+
+        def m(nume, L):
+            x = wx.Menu()
+            for t, f in L:
+                if t is None:
+                    x.AppendSeparator()
+                    continue
+                it = x.Append(wx.ID_ANY, t)
+                s.Bind(wx.EVT_MENU, lambda e, f=f: f(), it)
+            mb.Append(x, nume)
+        c = lambda f: lambda: s.sec() and getattr(s.sec(), f)()
+        m('&Fișier', [('&Deschide un set…\tCtrl+O', c('alege')), ('&Salvează\tCtrl+S', c('salveaza')), ('Salvează ca set &nou…\tCtrl+Shift+S', c('salveaza_ca')),
+                      (None, None), ('&Ieșire\tAlt+F4', s.Close)])
+        m('&Editare', [('&Anulează\tCtrl+Z', lambda: s.sec() and s.sec().pas_istoric(False)), ('&Refă\tCtrl+Y', lambda: s.sec() and s.sec().pas_istoric(True)),
+                       (None, None), ('&Caută în set…\tCtrl+F', c('cauta'))])
+        m('&Taburi', [('%s\tCtrl+%d' % (n, k + 1), lambda k=k: s.tab(k)) for k, n in enumerate(('Kronos', 'Seria Pa', 'Setări'))]
+)
+        s.SetMenuBar(mb)
+        # Alt+1, Alt+2… = taburile din secțiune
+        A_ = []
+        for k in range(7):
+            i = wx.NewIdRef()
+            s.Bind(wx.EVT_MENU, lambda e, k=k: s.subtab(k), id=i)
+            A_.append((wx.ACCEL_ALT, ord('1') + k, i))
+        s.SetAcceleratorTable(wx.AcceleratorTable(A_))
+
+    def sec(s):
+        p = s.nb.GetCurrentPage()
+        return p if isinstance(p, Sectiune) else None
+
+    def tab(s, k):
+        s.nb.SetSelection(k)
+        s.nb.SetFocus()
+
+    def subtab(s, k):
+        x = s.sec()
+        if x and k < x.nb.GetPageCount():
+            x.nb.SetSelection(k)
+            x.nb.SetFocus()
+
+    def titlu(s):
+        x = s.sec()
+        t = TITLU if not x or not x.ed else '%s%s - %s' % (x.ed.nume_set, ', nesalvat' if x.ed.modificat else '', TITLU)
+        if s.GetTitle() != t:
+            s.SetTitle(t)
+
+    def arata(s):
+        """Prima dată când se intră într-o secțiune se deschide ultimul ei set."""
+        x = s.sec()
+        s.titlu()
+        if not x:
+            return
+        SETARI['tab'] = s.nb.GetSelection()
+        sid = SETARI[x.fel + '_set']
+        if not x.ed and x.fel not in s.incercat:
+            s.incercat.add(x.fel)
+            if sid and os.path.exists(sid):
+                try:
+                    x.deschide(sid)
+                except Exception as e:
+                    eroare(s, e)
+            s.nb.SetFocus()
+
+    def porneste(s):
+        s.nb.SetFocus()
+        if actualizare.poate():
+            s.actualizari(False, pornire=True)
+            wx.CallLater(5000, s.incepe)        # fără internet nu aștept mai mult
+        else:
+            s.incepe()
+
+    def incepe(s):
+        if not s.inceput:
+            s.inceput = True
+            s.arata()
+
+    # --- actualizare
+    def ocupat(s):
+        return any(x.ed and x.ed.modificat for x in s.sectiuni)
+
+    def actualizari(s, manual, pornire=False):
+        if s.pregatita and not manual:
+            return
+
+        def gasit(v):
+            if pornire and not v:
+                s.incepe()
+            if v is None:
+                if manual:
+                    spune('Nu am putut căuta actualizări')
+            elif not v:
+                if manual:
+                    spune('Ai ultima versiune, ' + versiune())
+            elif manual or pornire:
+                if s.ocupat() or (pornire and s.inceput):
+                    actualizare.descarca_in_fundal(s._pregatita)
+                else:
+                    s.instaleaza()
+            else:
+                actualizare.descarca_in_fundal(s._pregatita)
+        actualizare.cauta(gasit)
+
+    def _pregatita(s, cale):
+        s.pregatita = cale
+
+    def instaleaza(s):
+        ultim = [0]
+        s.inceput = True
+
+        def f(p):
+            def pr(x):
+                p(x)
+                if x // 10 > ultim[0]:
+                    ultim[0] = x // 10
+                    wx.CallAfter(vorbeste, '%d la sută' % (x // 10 * 10))
+            return actualizare.descarca(pr)
+        try:
+            c = lucreaza(s, 'Actualizare', f)
+        except Exception:
+            noteaza_eroarea()
+            s.arata()
+            return
+        actualizare.instaleaza(c, reporneste=True)
+        scrie_setari()
+        s.Destroy()
+
+    def inchide(s, e):
+        for x in s.sectiuni:
+            if not x.gata_de_inchis() and e.CanVeto():
+                e.Veto()
+                return
+        taci()
+        scrie_setari()
+        if s.pregatita:
+            actualizare.instaleaza(s.pregatita, reporneste=False)
+        s.Destroy()
+
+
+def prinde(tip, val, tb):
+    noteaza_eroarea(''.join(traceback.format_exception(tip, val, tb)))
     try:
-        import ctypes
-        ctypes.windll.user32.MessageBoxW(0, 'Synth Set Manager nu a pornit. Detaliile sunt în %APPDATA%\\SynthSetManager\\erori.txt', 'Synth Set Manager', 0)
+        wx.MessageBox('Ceva n-a mers: %s' % (val or tip.__name__), TITLU, wx.OK | wx.ICON_ERROR)
     except Exception:
         pass
+
+
+def main():
+    app = wx.App(False)
+    sys.excepthook = prinde
+    una = wx.SingleInstanceChecker('SynthSetManager-' + wx.GetUserId())
+    if una.IsAnotherRunning() and '--actualizat' not in sys.argv:
+        wx.MessageBox('Synth Set Manager e deja deschis.', TITLU)
+        return
+    f = Cadru()
+    app.SetTopWindow(f)
+    f.Show()
+    f.Raise()
+    app.MainLoop()
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception:
+        noteaza_eroarea()
+        raise

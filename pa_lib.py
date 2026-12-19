@@ -636,6 +636,18 @@ def refs_sunete(d):
     return [r for r in out if (r[1], r[2]) in DUPA_MSB_LSB]
 
 
+def refs_sunete_poz(d):
+    """Ca refs_sunete, plus unde stă PC-ul: la performance și STS la +3 față de MSB, la style și pad la +2."""
+    out = []
+    for adanc, t, p, c in arbore(d):
+        if t == 0x09000008 and len(c) == 242:
+            out.append((p + 12, c[12], c[13], c[15], p + 15))
+        elif t in (0x02000308, 0x02000208) and len(c) >= 48:
+            for k in range(8):
+                out.append((p + 6 * k + 1, c[6 * k + 1], c[6 * k + 2], c[6 * k + 3], p + 6 * k + 3))
+    return [r for r in out if (r[1], r[2]) in DUPA_MSB_LSB]
+
+
 def refs_paduri(d):
     """Referințe la pad-uri: [(offset, bancă, slot)] din înregistrările 08000008 (19 octeți)."""
     out = []

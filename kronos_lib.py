@@ -168,6 +168,15 @@ class Pcg:
             s.top[bytes(s.d[o:o + 4])] = (o, s.gi(o + 4, 4)); o += 12 + s.gi(o + 4, 4)
         s.pbanks = s._banks(b'PRG1') if b'PRG1' in s.top else []
         s.cbanks = s._banks(b'CMB1') if b'CMB1' in s.top else []
+        # numele băncii vine din ID-ul ei din fișier (un set poate să n-aibă toate băncile, ca cel de fabrică)
+        s.pidx = {s._nume_banca(b['id'], PB, 6): k for k, b in enumerate(s.pbanks)}
+        s.cidx = {s._nume_banca(b['id'], CB, 7): k for k, b in enumerate(s.cbanks)}
+
+    @staticmethod
+    def _nume_banca(i, nume, interne):
+        if i >= 0x20000:
+            return nume[interne + i - 0x20000]
+        return nume[5] if i == 0x8000 else nume[i]
 
     def gi(s, o, n): return int.from_bytes(s.d[o:o + n], 'big')
 
@@ -175,18 +184,17 @@ class Pcg:
         o, l = s.top[top]; out = []; c = o + 12
         while c < o + 12 + l:
             cl = s.gi(c + 4, 4)
-            out.append(dict(chunk=c, len=cl, start=c + 24, count=s.gi(c + 12, 4), size=s.gi(c + 16, 4)))
+            out.append(dict(chunk=c, len=cl, start=c + 24, count=s.gi(c + 12, 4), size=s.gi(c + 16, 4), id=s.gi(c + 20, 4)))
             c += 12 + cl
         return out
 
-    def prog(s, bank, i): b = s.pbanks[PB.index(bank)]; return b['start'] + i * b['size'], b['size']
-    def combi(s, bank, i): b = s.cbanks[CB.index(bank)]; return b['start'] + i * b['size'], b['size']
-    def is_exi_bank(s, bank): return bytes(s.d[s.pbanks[PB.index(bank)]['chunk']:][:4]) == b'MBK1'
-    def prog_banks(s): return PB[:len(s.pbanks)]
-    def combi_banks(s): return CB[:len(s.cbanks)]
+    def prog(s, bank, i): b = s.pbanks[s.pidx[bank]]; return b['start'] + i * b['size'], b['size']
+    def combi(s, bank, i): b = s.cbanks[s.cidx[bank]]; return b['start'] + i * b['size'], b['size']
+    def is_exi_bank(s, bank): return bytes(s.d[s.pbanks[s.pidx[bank]]['chunk']:][:4]) == b'MBK1'
+    def prog_banks(s): return list(s.pidx)
+    def combi_banks(s): return list(s.cidx)
     def count(s, tip, bank):
-        L = s.pbanks if tip == 'prog' else s.cbanks
-        return L[(PB if tip == 'prog' else CB).index(bank)]['count']
+        return (s.pbanks[s.pidx[bank]] if tip == 'prog' else s.cbanks[s.cidx[bank]])['count']
 
     def fix_checksums(s):
         for b in s.pbanks + s.cbanks:
@@ -257,7 +265,7 @@ class KronosSet:
             st = (P.d[to + 2] >> 5) & 7
             if st in (1, 2):
                 pb = ID_PB.get(P.d[to + 1])
-                if pb:
+                if pb in P.pidx:
                     out.append((pb, P.d[to]))
         return out
 
@@ -565,6 +573,8 @@ class Transfer:
             pb, pi = ID_PB.get(rec[to + 1]), rec[to]
             if pb is None:
                 continue
+            if pb not in S.pidx:
+                t.log.append('    Atenție: timbrul %d cere programul %s %03d, care nu e în setul sursă.' % (k + 1, pb, pi)); continue
             nb, ni = t.copy_program(pb, pi, t.opt.get('banca_timbre') or BANCI_TIMBRE, '  timbrul %d folosește programul' % (k + 1))
             rec[to + 1] = PB_ID[nb]; rec[to] = ni
         if t.opt.get('sw_octava'):
@@ -586,7 +596,10 @@ class Transfer:
     def scrie(t):
         D = t.D
         D.fix_checksums()
-        open(os.path.join(t.out, t.dbase + '.PCG'), 'wb').write(D.d)
+        cale = os.path.join(t.out, t.dbase + '.PCG')
+        with open(cale + '.tmp', 'wb') as f:
+            f.write(D.d)
+        os.replace(cale + '.tmp', cale)
         if t.new_kmp:
             dst = t.dst
             K = dst.ksc[:]

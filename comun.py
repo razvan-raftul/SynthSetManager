@@ -1,0 +1,417 @@
+"""Lucruri folosite în toată aplicația: setările, vorbirea prin NVDA, listele, ferestrele mici și lucrările în fundal."""
+import ctypes, json, os, sys, tempfile, threading, time, traceback
+import wx
+
+AICI = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
+DATE = os.path.join(os.environ.get('APPDATA', os.path.expanduser('~')), 'SynthSetManager')
+SETARI_F = os.path.join(DATE, 'setari.json')
+TITLU = 'Synth Set Manager'
+
+
+def versiune():
+    try:
+        return open(os.path.join(AICI, 'versiune.txt'), encoding='utf-8').read().strip()
+    except OSError:
+        return '0.0.0'
+
+
+def documente():
+    try:
+        b = ctypes.create_unicode_buffer(260)
+        ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, b)
+        if b.value:
+            return b.value
+    except Exception:
+        pass
+    return os.path.join(os.path.expanduser('~'), 'Documents')
+
+
+def _implicite():
+    l = os.path.join(documente(), 'Claude working')
+    k, p = os.path.join(l, 'Kronos'), os.path.join(l, 'Korg Pa Manager')
+    return dict(kronos_dirs=[k], pa_dirs=[p], kronos_out=k, pa_out=p, kronos_set='', pa_set='',
+                nume_in_liste=True, sw_octava=True, banca_timbre='U-D', tab=0)
+
+
+SETARI = _implicite()
+try:
+    SETARI.update(json.load(open(SETARI_F, encoding='utf-8')))
+except Exception:
+    pass
+
+
+def scrie_setari():
+    try:
+        os.makedirs(DATE, exist_ok=True)
+        with open(SETARI_F, 'w', encoding='utf-8') as f:
+            json.dump(SETARI, f, ensure_ascii=False, indent=1)
+    except OSError:
+        pass
+
+
+def noteaza_eroarea(text=None):
+    try:
+        os.makedirs(DATE, exist_ok=True)
+        with open(os.path.join(DATE, 'erori.txt'), 'a', encoding='utf-8') as f:
+            f.write(time.strftime('%Y-%m-%d %H:%M ') + versiune() + '\n' + (text or traceback.format_exc()) + '\n')
+    except OSError:
+        pass
+
+
+# ----------------------------------------------------------------------------- vorbirea
+
+_dll = None
+
+
+def vorbeste(text):
+    """NVDA spune textul (dacă rulează)."""
+    global _dll
+    if sys.platform != 'win32' or not text:
+        return
+    try:
+        if _dll is None:
+            _dll = ctypes.windll.LoadLibrary(os.path.join(AICI, 'nvdaControllerClient.dll'))
+        if _dll.nvdaController_testIfRunning() == 0:
+            _dll.nvdaController_speakText(ctypes.c_wchar_p(text))
+    except Exception:
+        pass
+
+
+def spune(text):
+    """Scrie în bara de stare și spune prin NVDA."""
+    f = wx.GetApp().GetTopWindow() if wx.GetApp() else None
+    if f and hasattr(f, 'stare'):
+        f.SetStatusText(text)
+    vorbeste(text)
+
+
+def eroare(parinte, e):
+    if not isinstance(e, (ValueError, OSError)):
+        noteaza_eroarea()
+    wx.MessageBox(str(e) or e.__class__.__name__, TITLU, wx.OK | wx.ICON_ERROR, parinte)
+
+
+def intreaba(parinte, text, da='Da', nu='Nu', renunta=False):
+    """True, False sau None (renunță)."""
+    d = wx.MessageDialog(parinte, text, TITLU, (wx.YES_NO | wx.CANCEL if renunta else wx.YES_NO) | wx.ICON_QUESTION)
+    if renunta:
+        d.SetYesNoCancelLabels(da, nu, 'Renunță')
+    else:
+        d.SetYesNoLabels(da, nu)
+    r = d.ShowModal()
+    d.Destroy()
+    return {wx.ID_YES: True, wx.ID_NO: False}.get(r)
+
+
+def cere_text(parinte, eticheta, val=''):
+    d = wx.TextEntryDialog(parinte, eticheta, TITLU, val)
+    r = d.GetValue().strip() if d.ShowModal() == wx.ID_OK else None
+    d.Destroy()
+    return r
+
+
+def cere_numar(parinte, eticheta, val, mic, mare):
+    t = cere_text(parinte, '%s, de la %d la %d' % (eticheta, mic, mare), str(val))
+    if t is None:
+        return None
+    if not t.isdigit() or not mic <= int(t) <= mare:
+        raise ValueError('Scrie un număr de la %d la %d.' % (mic, mare))
+    return int(t)
+
+
+def nume_folder(t):
+    for c in '<>:"/\\|?*':
+        t = t.replace(c, ' ')
+    return t.strip(' .')
+
+
+# ----------------------------------------------------------------------------- lucrări în fundal
+
+def lucreaza(parinte, titlu, functie):
+    """Rulează functie(progres) în fundal, cu bara de progres (NVDA face bipurile ei). Întoarce rezultatul sau ridică eroarea."""
+    d = wx.Dialog(parinte, title=titlu, style=wx.CAPTION)
+    g = wx.Gauge(d, range=100, size=(360, 22))
+    b = wx.BoxSizer(wx.VERTICAL)
+    b.Add(g, 0, wx.ALL, 16)
+    d.SetSizerAndFit(b)
+    d.CentreOnParent()
+    stare = dict(p=0, rez=None, er=None, gata=False)
+
+    def progres(p, m=None):
+        stare['p'] = max(stare['p'], min(100, int(p)))
+
+    def run():
+        try:
+            stare['rez'] = functie(progres)
+        except BaseException as e:
+            stare['er'] = e
+            stare['tb'] = traceback.format_exc()
+        stare['gata'] = True
+
+    t = wx.Timer(d)
+
+    def tic(_):
+        if g.GetValue() != stare['p']:
+            g.SetValue(stare['p'])
+        if stare['gata']:
+            t.Stop()
+            d.EndModal(wx.ID_OK)
+    d.Bind(wx.EVT_TIMER, tic, t)
+    d.Bind(wx.EVT_CLOSE, lambda e: None)
+    threading.Thread(target=run, daemon=True).start()
+    t.Start(60)
+    d.ShowModal()
+    d.Destroy()
+    if stare['er'] is not None:
+        if not isinstance(stare['er'], (ValueError, OSError)):
+            noteaza_eroarea(stare['tb'])
+        raise stare['er']
+    return stare['rez']
+
+
+# ----------------------------------------------------------------------------- ascultare
+
+_wav = [None, 0]
+
+
+def asculta(octeti):
+    if sys.platform != 'win32':
+        return
+    import winsound
+    winsound.PlaySound(None, 0)
+    _wav[1] = 1 - _wav[1]
+    p = os.path.join(tempfile.gettempdir(), 'synthset-%d.wav' % _wav[1])
+    with open(p, 'wb') as f:
+        f.write(octeti)
+    winsound.PlaySound(p, winsound.SND_FILENAME | winsound.SND_ASYNC)
+
+
+def taci():
+    if sys.platform == 'win32':
+        import winsound
+        winsound.PlaySound(None, 0)
+
+
+# ----------------------------------------------------------------------------- liste
+
+class Lista(wx.ListCtrl):
+    """Lista nativă Windows, cu coloane; NVDA citește tot rândul."""
+
+    def __init__(s, parinte, coloane, multi=True, bife=False):
+        super().__init__(parinte, style=wx.LC_REPORT | (0 if multi else wx.LC_SINGLE_SEL))
+        s.coloane = coloane
+        for k, (n, w) in enumerate(coloane):
+            s.InsertColumn(k, n, width=w)
+        if bife:
+            s.EnableCheckBoxes(True)
+
+    def pune(s, randuri, focus=None, sel=None):
+        """Schimbă doar ce e diferit, ca să nu se piardă locul."""
+        f = s.GetFocusedItem() if focus is None else focus
+        s.Freeze()
+        n = s.GetItemCount()
+        for i, r in enumerate(randuri):
+            if i >= n:
+                s.InsertItem(i, r[0])
+            for c in range(len(s.coloane)):
+                t = r[c] if c < len(r) else ''
+                if s.GetItemText(i, c) != t:
+                    s.SetItem(i, c, t)
+        for i in range(n - 1, len(randuri) - 1, -1):
+            s.DeleteItem(i)
+        s.Thaw()
+        if randuri:
+            f = max(0, min(f, len(randuri) - 1))
+            s.alege(sel if sel else [f], f)
+
+    def alese(s):
+        out, i = [], s.GetFirstSelected()
+        while i >= 0:
+            out.append(i)
+            i = s.GetNextSelected(i)
+        return out or ([s.GetFocusedItem()] if s.GetFocusedItem() >= 0 else [])
+
+    def alege(s, L, focus=None):
+        L = [i for i in L if 0 <= i < s.GetItemCount()]
+        i = s.GetFirstSelected()
+        while i >= 0:
+            if i not in L:
+                s.Select(i, 0)
+            i = s.GetNextSelected(i)
+        for i in L:
+            if not s.IsSelected(i):
+                s.Select(i)
+        if L:
+            f = L[0] if focus is None else focus
+            if s.GetFocusedItem() != f:
+                s.Focus(f)
+            s.EnsureVisible(f)
+
+
+def eticheta(parinte, sizer, text, ctrl_nou, prop=0):
+    """Eticheta se creează chiar înaintea controlului: așa îi știe NVDA numele."""
+    sizer.Add(wx.StaticText(parinte, label=text), 0, wx.LEFT | wx.TOP, 6)
+    c = ctrl_nou()
+    c.SetName(text.rstrip(':'))
+    sizer.Add(c, prop, wx.EXPAND | wx.ALL, 6)
+    return c
+
+
+class Fereastra(wx.Dialog):
+    """Fereastră mică; Escape o închide."""
+
+    def __init__(s, parinte, titlu, size=(560, 480)):
+        super().__init__(parinte, title=titlu, size=size, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        s.b = wx.BoxSizer(wx.VERTICAL)
+        s.SetSizer(s.b)
+
+    def butoane(s, *L):
+        h = wx.WrapSizer(wx.HORIZONTAL)
+        for text, f in L:
+            x = wx.Button(s, wx.ID_CANCEL if f is None else wx.ID_ANY, text)
+            if f:
+                x.Bind(wx.EVT_BUTTON, lambda e, f=f: f())
+            h.Add(x, 0, wx.ALL, 5)
+        s.b.Add(h, 0, wx.ALL, 3)
+        s.Layout()
+        s.CentreOnParent()
+
+    def arata(s):
+        r = s.ShowModal()
+        s.Destroy()
+        return r
+
+
+def arata_lista(parinte, titlu, linii, gol='Nimic.'):
+    d = Fereastra(parinte, titlu)
+    d.l = l = eticheta(d, d.b, titlu + ':', lambda: wx.ListBox(d, choices=list(linii) or [gol]), 1)
+    l.SetSelection(0)
+    d.butoane(('Închide', None))
+    l.SetFocus()
+    d.arata()
+
+
+class Alege(Fereastra):
+    """Caută după nume și alege dintr-o listă. optiuni(text) -> [(eticheta, valoare)]"""
+
+    def __init__(s, parinte, titlu, optiuni, ascult=None):
+        super().__init__(parinte, titlu)
+        s.optiuni, s.valoare = optiuni, None
+        s.t = eticheta(s, s.b, 'Caută:', lambda: wx.TextCtrl(s))
+        s.l = eticheta(s, s.b, 'Rezultate:', lambda: wx.ListBox(s), 1)
+        L = [('Alege', s.gata)]
+        if ascult:
+            L.append(('Ascultă', lambda: ascult(s.val()) if s.val() is not None else None))
+        s.butoane(*L, ('Renunță', None))
+        s.t.Bind(wx.EVT_TEXT, lambda e: s.umple())
+        s.l.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: s.gata())
+        s.Bind(wx.EVT_CHAR_HOOK, s.tasta)
+        s.umple()
+        s.t.SetFocus()
+
+    def umple(s):
+        s.L = s.optiuni(s.t.GetValue().strip())
+        s.l.Set([x[0] for x in s.L])
+        if s.L:
+            s.l.SetSelection(0)
+
+    def val(s):
+        i = s.l.GetSelection()
+        return s.L[i][1] if 0 <= i < len(s.L) else None
+
+    def gata(s):
+        s.valoare = s.val()
+        if s.valoare is not None:
+            s.EndModal(wx.ID_OK)
+
+    def tasta(s, e):
+        f = wx.Window.FindFocus()
+        if e.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and f in (s.t, s.l):
+            s.gata()
+        else:
+            e.Skip()
+
+    def cere(s):
+        s.arata()
+        return s.valoare
+
+
+class Pagina(wx.Panel):
+    """Un tab. `scurtaturi`: {(taste modificatoare, cod): funcție}, active doar când focusul e în lista `pe`."""
+
+    def __init__(s, parinte, sectiune):
+        super().__init__(parinte)
+        s.sec = sectiune
+        s.b = wx.BoxSizer(wx.VERTICAL)
+        s.SetSizer(s.b)
+        s.taste = {}
+        s.veche = True
+        s.Bind(wx.EVT_CHAR_HOOK, s._tasta)
+
+    @property
+    def ed(s):
+        return s.sec.ed
+
+    def comenzi(s, lista, L, butoane=()):
+        """Meniu contextual și scurtături din aceeași listă: (text, scurtătură, (mod, cod) sau None, funcție).
+        Butoane au doar cele din `butoane`; dacă rămân altele, butonul „Mai multe” deschide tot meniul."""
+        h = wx.WrapSizer(wx.HORIZONTAL)
+        for text, sc, tasta, f in L:
+            if not butoane or text in butoane:
+                x = wx.Button(s, label=text)
+                x.Bind(wx.EVT_BUTTON, lambda e, f=f, l=lista: s.sigur(f, l))
+                h.Add(x, 0, wx.ALL, 3)
+            if tasta:
+                s.taste.setdefault(lista, {})[tasta] = f
+        if butoane:
+            x = wx.Button(s, label='Mai multe…')
+            x.Bind(wx.EVT_BUTTON, lambda e: meniu(e))
+            h.Add(x, 0, wx.ALL, 3)
+        s.b.Add(h, 0, wx.LEFT, 4)
+
+        def meniu(e):
+            m = wx.Menu()
+            for text, sc, tasta, f in L:
+                it = m.Append(wx.ID_ANY, text + ('\t' + sc if sc else ''))
+                m.Bind(wx.EVT_MENU, lambda e, f=f: wx.CallAfter(s.sigur, f), it)
+            w = e.GetEventObject()
+            s.PopupMenu(m, s.ScreenToClient(w.ClientToScreen((10, 10))))
+            m.Destroy()
+        lista.Bind(wx.EVT_CONTEXT_MENU, meniu)
+
+    def sigur(s, f, focus=None):
+        if not s.ed:
+            spune('Deschide întâi un set.')
+            return
+        try:
+            f()
+        except Exception as e:
+            eroare(s, e)
+        if focus and wx.Window.FindFocus() is None:
+            focus.SetFocus()
+        s.GetTopLevelParent().titlu()
+
+    def _tasta(s, e):
+        t = s.taste.get(wx.Window.FindFocus(), {})
+        c = e.GetKeyCode()
+        c = {wx.WXK_NUMPAD_ENTER: wx.WXK_RETURN, wx.WXK_NUMPAD_DELETE: wx.WXK_DELETE}.get(c, c)
+        f = t.get((e.GetModifiers(), c))
+        if f:
+            s.sigur(f)
+        else:
+            e.Skip()
+
+    def arata(s):
+        """Se cheamă când tabul e în față: reîncarcă doar dacă s-a schimbat ceva."""
+        if s.veche and s.ed:
+            s.veche = False
+            s.reincarca()
+
+    def reincarca(s):
+        pass
+
+    def goleste(s):
+        s.veche = True
+
+
+A, C, S = wx.MOD_ALT, wx.MOD_CONTROL, wx.MOD_SHIFT

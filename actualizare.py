@@ -1,23 +1,13 @@
-"""Actualizarea automată: la pornire se uită pe GitHub dacă e o versiune nouă.
-NVDA spune doar „Se actualizează” și procentul, din 10 în 10, apoi după repornire „100 la sută. Actualizare terminată.”
+"""Actualizarea automată, din release-ul „latest” de pe GitHub.
+
+La pornire: dacă e o versiune nouă, o descarcă (bara de progres a ferestrei, NVDA spune doar procentul), o instalează și repornește aplicația.
+Cât aplicația e deschisă: la 30 de minute se uită din nou, descarcă în tăcere și instalează la închidere.
 """
-import ctypes, os, subprocess, sys, tempfile, time, urllib.request
+import os, subprocess, sys, tempfile, threading, urllib.request
+import wx
+from comun import versiune
 
-DEPOZIT = 'razvan-raftul/SynthSetManager'
-URL = 'https://github.com/%s/releases/download/latest/' % DEPOZIT
-_dll = None
-
-
-def vorbeste(text):
-    global _dll
-    try:
-        if _dll is None:
-            baza = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
-            _dll = ctypes.windll.LoadLibrary(os.path.join(baza, 'nvdaControllerClient.dll'))
-        if _dll.nvdaController_testIfRunning() == 0:
-            _dll.nvdaController_speakText(ctypes.c_wchar_p(text))
-    except Exception:
-        pass
+URL = 'https://github.com/razvan-raftul/SynthSetManager/releases/download/latest/'
 
 
 def _nr(v):
@@ -27,38 +17,51 @@ def _nr(v):
         return (0,)
 
 
-def verifica(versiune):
-    """Dacă pe GitHub e o versiune mai nouă: descarcă installer-ul, îl pornește și închide aplicația."""
-    if not getattr(sys, 'frozen', False):
+def poate():
+    return getattr(sys, 'frozen', False) and '--fara-actualizare' not in sys.argv
+
+
+def cauta(gata):
+    """gata(None) = fără internet, gata('') = la zi, gata('1.0.9') = versiune nouă."""
+    if not poate():
         return
-    try:
-        noua = urllib.request.urlopen(URL + 'version.txt', timeout=6).read().decode('utf-8', 'replace').strip()
-    except Exception:
-        return
-    if _nr(noua) <= _nr(versiune):
-        return
-    vorbeste('Se actualizează')
+
+    def run():
+        try:
+            v = urllib.request.urlopen(URL + 'version.txt', timeout=8).read().decode('utf-8', 'replace').strip()
+            r = v if _nr(v) > _nr(versiune()) else ''
+        except Exception:
+            r = None
+        wx.CallAfter(gata, r)
+    threading.Thread(target=run, daemon=True).start()
+
+
+def descarca(progres=lambda p: None):
     cale = os.path.join(tempfile.gettempdir(), 'SynthSetManager-Setup.exe')
-    try:
-        r = urllib.request.urlopen(URL + 'SynthSetManager-Setup.exe', timeout=30)
-        total = int(r.headers.get('Content-Length') or 0)
-        facut, ultim = 0, 0
-        with open(cale, 'wb') as f:
-            while True:
-                b = r.read(256 * 1024)
-                if not b:
-                    break
-                f.write(b)
-                facut += len(b)
-                if total:
-                    p = facut * 90 // total // 10 * 10
-                    if p >= ultim + 10:
-                        ultim = p
-                        vorbeste('%d la sută' % p)
-    except Exception:
-        return
-    if ultim < 90:
-        vorbeste('90 la sută')
-    time.sleep(1)
-    subprocess.Popen([cale, '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/AUTOUPDATE'])
-    os._exit(0)
+    r = urllib.request.urlopen(URL + 'SynthSetManager-Setup.exe', timeout=30)
+    total = int(r.headers.get('Content-Length') or 0)
+    n = 0
+    with open(cale + '.part', 'wb') as f:
+        while b := r.read(128 * 1024):
+            f.write(b)
+            n += len(b)
+            if total:
+                progres(n * 100 // total)
+    if total and n != total or n < 1000000:
+        raise OSError('Descărcare întreruptă')
+    os.replace(cale + '.part', cale)
+    return cale
+
+
+def descarca_in_fundal(gata):
+    def run():
+        try:
+            c = descarca()
+        except Exception:
+            return
+        wx.CallAfter(gata, c)
+    threading.Thread(target=run, daemon=True).start()
+
+
+def instaleaza(cale, reporneste):
+    subprocess.Popen([cale, '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'] + (['/AUTOUPDATE'] if reporneste else []))

@@ -11,17 +11,19 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Unelte
-        run: pip install pyinstaller
+        run: pip install pyinstaller wxPython==4.4.0 pywinauto pillow
       - name: Versiune
         shell: pwsh
         run: |
-          $v = "1.0.${{ github.run_number }}"
+          $v = "2.0.${{ github.run_number }}"
           Set-Content -Path versiune.txt -Value $v -NoNewline
           Set-Content -Path version.txt -Value $v -NoNewline
           "VER=$v" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
@@ -36,15 +38,18 @@ jobs:
       - name: Exe
         run: >
           pyinstaller --noconfirm --windowed --name SynthSetManager
-          --add-data "index.html;." --add-data "app.js;." --add-data "stil.css;."
           --add-data "versiune.txt;." --add-binary "nvdaControllerClient.dll;."
-          --hidden-import actualizare --hidden-import tkinter --hidden-import tkinter.filedialog
-          main.py
-      - name: Proba
-        shell: pwsh
-        run: |
-          python -c "import sys; sys.path.insert(0,'.'); import server, kronos_lib, pa_ops; print('import ok', server.VERSIUNE)"
-          if (-not (Test-Path dist/SynthSetManager/SynthSetManager.exe)) { throw "lipseste exe" }
+          --exclude-module tkinter main.py
+      - name: Proba de la tastatura
+        timeout-minutes: 5
+        run: python proba_windows.py dist/SynthSetManager/SynthSetManager.exe
+      - name: Poza
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: proba
+          path: proba.png
+          if-no-files-found: ignore
       - name: Installer
         shell: pwsh
         run: |
@@ -52,6 +57,15 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
           & $iscc installer.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC a esuat" }
+      - name: Proba de instalare
+        shell: pwsh
+        run: |
+          Start-Process out\SynthSetManager-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/AUTOUPDATE' -Wait
+          Start-Sleep 8
+          $p = Get-Process SynthSetManager -ErrorAction SilentlyContinue
+          if (-not $p) { throw "aplicatia nu a repornit dupa actualizare" }
+          $p.Path
+          $p | Stop-Process -Force
       - name: Release
         uses: softprops/action-gh-release@v2
         with:

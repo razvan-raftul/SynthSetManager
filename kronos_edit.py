@@ -1,0 +1,752 @@
+"""Kronos: modificarea unui set deschis. Totul se face în memorie, cu anulare, și se scrie doar la Salvează.
+
+Mutările țin legăturile: timbrele combi-urilor, programul de tobe (Drum Track) al fiecărui program și sloturile
+din set list-uri arată mereu spre același sunet, oriunde ajunge el.
+"""
+import collections, io, os, re, struct, unicodedata, wave
+from contextlib import contextmanager
+import kronos_lib as kl
+
+LUNG_NUME = 24
+P_TOBE_NR, P_TOBE_BANCA = 2688, 2689        # programul de Drum Track (verificat pe setul de fabrică)
+SLOT, SLOTURI = 542, 128
+LISTA = LUNG_NUME + SLOT * SLOTURI + 16
+SDB_LISTA, SDB_SLOT = 3612, 28
+NUME_TIP = {'prog': 'program', 'combi': 'combi'}
+NOTE = ['Do', 'Do diez', 'Re', 'Re diez', 'Mi', 'Fa', 'Fa diez', 'Sol', 'Sol diez', 'La', 'La diez', 'Si']
+
+
+def nota(n):
+    return '%s %d' % (NOTE[n % 12], n // 12 - 1)
+
+
+def ascii_nume(t, lung):
+    """Claviatura știe doar litere simple: ș devine s, ă devine a."""
+    t = unicodedata.normalize('NFKD', t).encode('ascii', 'ignore').decode('ascii')
+    return ''.join(c for c in t if 32 <= ord(c) < 127).strip()[:lung].strip()
+
+
+def bloc(n, sel, poz):
+    """Noua ordine (indici vechi) după ce elementele sel ajung împreună de la poziția poz."""
+    sel = sorted(sel)
+    rest = [i for i in range(n) if i not in set(sel)]
+    poz = max(0, min(poz, len(rest)))
+    return rest[:poz] + sel + rest[poz:]
+
+
+class Editor:
+    baza = 0
+
+    def __init__(s, sid, progres=None):
+        progres = progres or (lambda p, m=None: None)
+        progres(5)
+        s.k = kl.KronosSet(sid)
+        s.p = s.k.pcg
+        s.d = s.p.d
+        s.ss = s.k.ss
+        s.id, s.folder, s.base = sid, s.k.folder, s.k.base
+        s._istoric, s._refacut, s._tr, s._salvat = [], [], None, 0
+        s._idx = s._ms = None
+        s.stampila = os.path.getmtime(sid)
+        s._gaseste_liste()
+        progres(30)
+        n = max(len(s.ss.idx), 1)
+        for k, i in enumerate(s.ss.idx):
+            s.ss.size(i)
+            progres(30 + k * 65 // n)
+        progres(100)
+
+    @property
+    def nume_set(s):
+        f = os.path.basename(s.folder)
+        return f or s.base
+
+    # ------------------------------------------------------------------ anulare
+    @contextmanager
+    def actiune(s, eticheta):
+        s._tr = []
+        try:
+            yield
+        except Exception:
+            for off, vechi, nou in reversed(s._tr):
+                s.d[off:off + len(vechi)] = vechi
+            s._tr = None
+            s._uita()
+            raise
+        tr, s._tr = s._tr, None
+        if tr:
+            if s._salvat > len(s._istoric):
+                s._salvat = -1
+            s._istoric.append((eticheta, tr))
+            s._refacut = []
+            if len(s._istoric) > 200:
+                s._istoric.pop(0)
+                s._salvat -= 1
+        s._uita()
+
+    def _w(s, off, b):
+        v = bytes(s.d[off:off + len(b)])
+        b = bytes(b)
+        if v != b:
+            s._tr.append((off, v, b))
+            s.d[off:off + len(b)] = b
+
+    def _uita(s):
+        s._idx = s._ms = None
+
+    def anuleaza(s):
+        if not s._istoric:
+            return None
+        e, tr = s._istoric.pop()
+        for off, vechi, nou in reversed(tr):
+            s.d[off:off + len(vechi)] = vechi
+        s._refacut.append((e, tr))
+        s._uita()
+        return e
+
+    def refa(s):
+        if not s._refacut:
+            return None
+        e, tr = s._refacut.pop()
+        for off, vechi, nou in tr:
+            s.d[off:off + len(nou)] = nou
+        s._istoric.append((e, tr))
+        s._uita()
+        return e
+
+    @property
+    def modificat(s):
+        return s._salvat != len(s._istoric)
+
+    # ------------------------------------------------------------------ bănci
+    def _off(s, tip, b, i):
+        return (s.p.prog if tip == 'prog' else s.p.combi)(b, i)
+
+    def nume(s, tip, b, i):
+        return kl.pname(s.d, s._off(tip, b, i)[0])
+
+    def e_gol(s, tip, b, i):
+        return s.nume(tip, b, i) in (kl.INIT_PROG if tip == 'prog' else kl.INIT_COMBI)
+
+    def locuri(s, tip, b):
+        return s.p.count(tip, b)
+
+    def banci(s, tip):
+        out = []
+        for b in (s.p.prog_banks() if tip == 'prog' else s.p.combi_banks()):
+            n = sum(not s.e_gol(tip, b, i) for i in range(s.locuri(tip, b)))
+            out.append((b, '%s, %d ocupate%s' % (b, n, ', EXi' if tip == 'prog' and s.p.is_exi_bank(b) else '')))
+        return out
+
+    def poz(s, b, i):
+        return '%s %03d' % (b, i)
+
+    def randuri(s, tip, b):
+        """[(poziția, numele, MB)] pentru toate locurile din bancă."""
+        out = []
+        for i in range(s.locuri(tip, b)):
+            if s.e_gol(tip, b, i):
+                out.append(('%03d' % i, 'gol', ''))
+                continue
+            n = sum(s.ss.size(m) for m in s.k.ms_element(tip, b, i)[0] if s.ss.has(m))
+            out.append(('%03d' % i, s.nume(tip, b, i), kl.mb(n) if n else ''))
+        return out
+
+    def cauta(s, text, tipuri=('combi', 'prog')):
+        text = text.lower()
+        out = []
+        for tip in tipuri:
+            for b in (s.p.prog_banks() if tip == 'prog' else s.p.combi_banks()):
+                for i in range(s.locuri(tip, b)):
+                    if not s.e_gol(tip, b, i) and text in s.nume(tip, b, i).lower():
+                        out.append((tip, b, i))
+        return out
+
+    # ------------------------------------------------------------------ legături
+    def _indexuri(s):
+        """Cine folosește fiecare program și combi."""
+        if s._idx is None:
+            c = collections.defaultdict(list)
+            for cb in s.p.combi_banks():
+                for ci in range(s.locuri('combi', cb)):
+                    if s.e_gol('combi', cb, ci):
+                        continue
+                    o = s._off('combi', cb, ci)[0] + kl.TIMBRES
+                    for t in range(16):
+                        q = o + t * kl.TIMBRE_SIZE
+                        if (s.d[q + 2] >> 5) & 7 in (1, 2):
+                            c['prog', kl.ID_PB.get(s.d[q + 1]), s.d[q]].append(('timbru', cb, ci, t))
+            for pb in s.p.prog_banks():
+                for pi in range(s.locuri('prog', pb)):
+                    if s.e_gol('prog', pb, pi):
+                        continue
+                    o = s._off('prog', pb, pi)[0]
+                    c['prog', kl.ID_PB.get(s.d[o + P_TOBE_BANCA]), s.d[o + P_TOBE_NR]].append(('tobe', pb, pi, 0))
+            for L in range(s.nr_liste):
+                for i in range(SLOTURI):
+                    if not s.slot_gol(L, i):
+                        t = s.slot_tinta(L, i)
+                        if t:
+                            c[t].append(('slot', L, i, 0))
+            s._idx = c
+        return s._idx
+
+    def folosiri(s, tip, b, i):
+        out = []
+        for ce, x, y, t in s._indexuri().get((tip, b, i), []):
+            if ce == 'timbru':
+                out.append('Combi %s %s, timbrul %d' % (s.poz(x, y), s.nume('combi', x, y), t + 1))
+            elif ce == 'slot':
+                out.append('Set list %s, slotul %d %s' % (s.lista_nume(x) or x, y, s.slot_nume(x, y)))
+            else:
+                out.append('Drum Track la programul %s %s' % (s.poz(x, y), s.nume('prog', x, y)))
+        return out
+
+    def _permuta(s, tip, harta):
+        harta = {a: b for a, b in harta.items() if a != b}
+        if not harta:
+            return
+        assert set(harta) == set(harta.values())
+        if tip == 'prog':
+            for a, b in harta.items():
+                if s.p.is_exi_bank(a[0]) != s.p.is_exi_bank(b[0]):
+                    raise ValueError('%s și %s sunt bănci de feluri diferite (HD-1 și EXi), nu pot schimba programe.' % (a[0], b[0]))
+        rec = {}
+        for a in harta:
+            o, sz = s._off(tip, *a)
+            rec[a] = bytes(s.d[o:o + sz])
+        for a, b in harta.items():
+            s._w(s._off(tip, *b)[0], rec[a])
+        if tip == 'prog':
+            for cb in s.p.combi_banks():
+                for ci in range(s.locuri('combi', cb)):
+                    o = s._off('combi', cb, ci)[0] + kl.TIMBRES
+                    for t in range(16):
+                        q = o + t * kl.TIMBRE_SIZE
+                        n = harta.get((kl.ID_PB.get(s.d[q + 1]), s.d[q]))
+                        if n:
+                            s._w(q, bytes((n[1], kl.PB_ID[n[0]])))
+            for pb in s.p.prog_banks():
+                for pi in range(s.locuri('prog', pb)):
+                    o = s._off('prog', pb, pi)[0]
+                    n = harta.get((kl.ID_PB.get(s.d[o + P_TOBE_BANCA]), s.d[o + P_TOBE_NR]))
+                    if n:
+                        s._w(o + P_TOBE_NR, bytes((n[1], kl.PB_ID[n[0]])))
+        for L in range(s.nr_liste):
+            for i in range(SLOTURI):
+                t = s.slot_tinta(L, i)
+                if t and t[0] == tip and t[1:] in harta:
+                    s._pune_tinta(s._slot(L, i), tip, *harta[t[1:]])
+
+    def muta_bloc(s, tip, b, sel, poz):
+        """Mută în aceeași bancă; celelalte se dau la o parte."""
+        n = s.locuri(tip, b)
+        ordine = bloc(n, sel, poz)
+        with s.actiune('mutarea'):
+            s._permuta(tip, {(b, v): (b, k) for k, v in enumerate(ordine)})
+        return [ordine.index(i) for i in sorted(sel)]
+
+    def schimba(s, tip, A, B):
+        """Schimbă locurile între ele, pereche cu pereche."""
+        if set(A) & set(B):
+            raise ValueError('Locurile se suprapun.')
+        h = {}
+        for a, b in zip(A, B):
+            h[a] = b
+            h[b] = a
+        with s.actiune('mutarea'):
+            s._permuta(tip, h)
+
+    def strange(s, tip, b):
+        n = s.locuri(tip, b)
+        ordine = sorted(range(n), key=lambda i: s.e_gol(tip, b, i))
+        with s.actiune('strângerea golurilor'):
+            s._permuta(tip, {(b, v): (b, k) for k, v in enumerate(ordine)})
+
+    def ordoneaza(s, tip, b):
+        n = s.locuri(tip, b)
+        ordine = sorted(range(n), key=lambda i: (s.e_gol(tip, b, i), s.nume(tip, b, i).lower(), i))
+        with s.actiune('ordonarea'):
+            s._permuta(tip, {(b, v): (b, k) for k, v in enumerate(ordine)})
+
+    def _init(s, tip, b):
+        for c in ([b] + (s.p.prog_banks() if tip == 'prog' else s.p.combi_banks())):
+            if tip == 'prog' and s.p.is_exi_bank(c) != s.p.is_exi_bank(b):
+                continue
+            for i in range(s.locuri(tip, c)):
+                if s.e_gol(tip, c, i):
+                    o, sz = s._off(tip, c, i)
+                    return bytes(s.d[o:o + sz])
+        raise ValueError('Nu am în set niciun loc gol de unde să iau un sunet Init.')
+
+    def sterge(s, tip, b, sel):
+        g = s._init(tip, b)
+        with s.actiune('ștergerea'):
+            for i in sel:
+                s._w(s._off(tip, b, i)[0], g)
+
+    def duplica(s, tip, A, B):
+        with s.actiune('copierea'):
+            for a, b in zip(A, B):
+                if not s.e_gol(tip, *b):
+                    raise ValueError('%s e ocupat.' % s.poz(*b))
+                if tip == 'prog' and s.p.is_exi_bank(a[0]) != s.p.is_exi_bank(b[0]):
+                    raise ValueError('%s și %s sunt bănci de feluri diferite (HD-1 și EXi).' % (a[0], b[0]))
+                o, sz = s._off(tip, *a)
+                s._w(s._off(tip, *b)[0], s.d[o:o + sz])
+
+    def _nume_bytes(s, off, t):
+        pad = b' ' if s.d[off + LUNG_NUME - 1] == 32 else b'\0'
+        return t.encode('ascii').ljust(LUNG_NUME, pad)
+
+    def redenumeste(s, tip, b, i, t, si_sloturi=True):
+        t = ascii_nume(t, LUNG_NUME)
+        if not t:
+            raise ValueError('Numele e gol.')
+        o = s._off(tip, b, i)[0]
+        vechi = s.nume(tip, b, i)
+        sl = [(x, y) for ce, x, y, _ in s._indexuri().get((tip, b, i), []) if ce == 'slot'] if si_sloturi else []
+        with s.actiune('redenumirea'):
+            s._w(o, s._nume_bytes(o, t))
+            for L, k in sl:
+                if s.slot_nume(L, k) == vechi:
+                    s._nume_slot(L, k, t)
+        return t
+
+    def sw_octava(s, tip, b, sel):
+        with s.actiune('SW1 și SW2 pe octavă'):
+            for i in sel:
+                if not s.e_gol(tip, b, i):
+                    s._w(s._off(tip, b, i)[0] + (kl.P_SW1 if tip == 'prog' else kl.C_SW1), b'\x03\x04')
+
+    # ------------------------------------------------------------------ timbrele unui combi
+    def timbre(s, b, i):
+        o = s._off('combi', b, i)[0] + kl.TIMBRES
+        out = []
+        for t in range(16):
+            q = o + t * kl.TIMBRE_SIZE
+            if (s.d[q + 2] >> 5) & 7 in (1, 2):
+                out.append((t, kl.ID_PB.get(s.d[q + 1]), s.d[q]))
+        return out
+
+    def pune_timbru(s, b, i, t, pb, pi):
+        q = s._off('combi', b, i)[0] + kl.TIMBRES + t * kl.TIMBRE_SIZE
+        with s.actiune('schimbarea timbrului'):
+            s._w(q, bytes((pi, kl.PB_ID[pb])))
+
+    # ------------------------------------------------------------------ sample-uri
+    def zone(s, b, i):
+        """Zonele active ale unui program: ce sample folosește fiecare."""
+        o = s._off('prog', b, i)[0]
+        mode = s.d[o + kl.OSCMODE] & 7
+        out = []
+        if mode == 3:
+            return out
+        for osc in range(2):
+            if osc and mode not in (1, 5):
+                continue
+            for z in range(8):
+                q = o + kl.ZONE0 + osc * kl.OSC_STRIDE + z * kl.ZONE_STRIDE
+                r = s.d[q:q + 22]
+                if r[0] not in (1, 2) or (mode in (2, 5) and not r[0]):
+                    continue
+                num = r[18] | r[19] << 8
+                e = dict(osc=osc, zona=z, ms=None)
+                if mode in (2, 5):
+                    e['text'] = 'set de tobe'
+                    if z:
+                        continue
+                elif r[0] == 2:
+                    e['text'] = 'wave sequence'
+                elif (s.k.U and bytes(r[1:16]) == s.k.U[:15]) or (r[1:5] == b'KORG' and r[16] == 2):
+                    e['ms'] = num
+                    e['text'] = '%s, %s' % (s.ss.nume_ms(num), kl.mb(s.ss.size(num))) if s.ss.has(num) else 'sample lipsă, numărul %d' % num
+                elif r[1:5] == b'KORG':
+                    e['text'] = 'sample Korg, %s, numărul %d' % ('ROM' if r[16] == 0 else 'banca EXs %d' % r[16], num)
+                else:
+                    e['text'] = 'sample din alt set, lipsă'
+                out.append(e)
+        return out
+
+    def leaga(s, b, i, osc, z, ms):
+        """Pune multisample-ul ms din set pe o zonă activă a programului."""
+        o = s._off('prog', b, i)[0]
+        if (s.d[o + kl.OSCMODE] & 7) not in (0, 1):
+            raise ValueError('Doar programele HD-1 obișnuite folosesc multisample-uri.')
+        if not s.k.U:
+            raise ValueError('Setul nu are sample-uri proprii.')
+        q = o + kl.ZONE0 + osc * kl.OSC_STRIDE + z * kl.ZONE_STRIDE
+        with s.actiune('legătura cu sample-ul'):
+            s._w(q, bytes((1,)) + s.k.U + bytes((0, ms & 255, ms >> 8)))
+
+    def folosiri_ms(s):
+        """multisample -> programele care îl folosesc."""
+        if s._ms is None:
+            m = collections.defaultdict(list)
+            for b in s.p.prog_banks():
+                for i in range(s.locuri('prog', b)):
+                    if not s.e_gol('prog', b, i):
+                        for k in s.k.ms_program(b, i)[0]:
+                            m[k].append((b, i))
+            s._ms = m
+        return s._ms
+
+    def sampleuri(s):
+        """[(id, nume, octeți, nr. programe)]"""
+        f = s.folosiri_ms()
+        return [(i, s.ss.nume_ms(i), s.ss.size(i), len(f.get(i, []))) for i in sorted(s.ss.idx)]
+
+    def cine_sample(s, ms):
+        out = []
+        idx = s._indexuri()
+        for b, i in s.folosiri_ms().get(ms, []):
+            out.append('Program %s %s' % (s.poz(b, i), s.nume('prog', b, i)))
+            vazut = set()
+            for ce, x, y, t in idx.get(('prog', b, i), []):
+                if ce == 'timbru' and (x, y) not in vazut:
+                    vazut.add((x, y))
+                    out.append('Combi %s %s, prin %s' % (s.poz(x, y), s.nume('combi', x, y), s.nume('prog', b, i)))
+        return out
+
+    def bucati(s, ms):
+        """Sample-urile unui multisample: [(text, fișier sau None)]."""
+        out = []
+        try:
+            b = open(s.ss.kmp_path(ms), 'rb').read()
+        except OSError:
+            return out
+        jos = 0
+        for n, o, l in kl.kchunks(b):
+            if n != b'RLP1':
+                continue
+            for j in range(o + 8, o + 8 + l, 18):
+                sus = b[j + 1] & 127
+                fn = b[j + 6:j + 18].decode('latin1').strip('\0 ')
+                cale = None
+                nume = 'fără sample'
+                if fn and fn != 'SKIPPEDSAMPL':
+                    cale = os.path.join(s.ss.ksf_folder(ms), fn)
+                    nume = nume_ksf(cale) or fn
+                    if not os.path.exists(cale):
+                        cale, nume = None, fn + ', lipsă'
+                out.append(('%s până la %s, %s' % (nota(jos), nota(sus), nume), cale))
+                jos = sus + 1
+        return out
+
+    # ------------------------------------------------------------------ set list-uri
+    def _gaseste_liste(s):
+        s.sbk = s.sdb = None
+        s.nr_liste = 0
+        if b'SLS1' not in s.p.top:
+            return
+        o, l = s.p.top[b'SLS1']
+        c = o + 12
+        while c + 12 < o + 12 + l:
+            n = s.p.gi(c + 4, 4)
+            q = c + 12
+            if s.d[q:q + 4] == b'SBK1' and s.p.gi(q + 16, 4) == LISTA:
+                s.sbk = q
+                s.nr_liste = s.p.gi(q + 12, 4)
+            elif s.d[q:q + 4] == b'SDB1' and s.p.gi(q + 16, 4) == SDB_LISTA:
+                s.sdb = q
+            c += 12 + n
+        if s.sbk is None:
+            return
+        # cum arată un slot gol în setul acesta (cel mai des întâlnit)
+        c = collections.Counter(bytes(s.d[s._slot(L, i):s._slot(L, i) + SLOT]) for L in range(s.nr_liste) for i in range(SLOTURI))
+        rec, n = c.most_common(1)[0]
+        s.gol = rec if n > 500 else bytes(24) + bytes((1, 0, 0, 6, 127)) + bytes(SLOT - 29)
+
+    def _lista(s, L):
+        return s.sbk + 24 + L * LISTA
+
+    def _slot(s, L, i):
+        return s._lista(L) + LUNG_NUME + i * SLOT
+
+    def lista_nume(s, L):
+        return kl.pname(s.d, s._lista(L))
+
+    def slot_nume(s, L, i):
+        return kl.pname(s.d, s._slot(L, i))
+
+    def slot_gol(s, L, i):
+        o = s._slot(L, i)
+        if s.d[o:o + 27] == s.gol[:27]:
+            return True
+        return not s.slot_nume(L, i) and not any(s.d[o + 25:o + 27])
+
+    def slot_tinta(s, L, i):
+        o = s._slot(L, i)
+        t, b, n = s.d[o + 24] & 3, s.d[o + 25] & 31, s.d[o + 26]
+        if t == 1 and b in kl.ID_PB:
+            return 'prog', kl.ID_PB[b], n
+        if t == 0 and b < len(kl.CB):
+            return 'combi', kl.CB[b], n
+        return None
+
+    def ultimul(s, L):
+        """Ultimul slot folosit, sau -1."""
+        for i in range(SLOTURI - 1, -1, -1):
+            if not s.slot_gol(L, i):
+                return i
+        return -1
+
+    def liste(s):
+        return [('%03d' % L, s.lista_nume(L) or 'fără nume', 'goală' if not (n := sum(not s.slot_gol(L, i) for i in range(SLOTURI))) else '1 sunet' if n == 1 else '%d sunete' % n)
+                for L in range(s.nr_liste)]
+
+    def sloturi(s, L):
+        u = s.ultimul(L)
+        out = []
+        for i in range(SLOTURI):
+            t = s.slot_tinta(L, i)
+            if s.slot_gol(L, i) and (i > u or not s.slot_nume(L, i)):
+                out.append(('%03d' % i, 'gol', '', ''))
+            else:
+                v = s.d[s._slot(L, i) + 28]
+                out.append(('%03d' % i, s.slot_nume(L, i) or 'fără nume',
+                            '%s %s' % (NUME_TIP[t[0]], s.poz(*t[1:])) if t else 'song', '' if v == 127 else 'volum %d' % v))
+        return out
+
+    def _sdb_nume(s, L, i=None):
+        o = s.sdb + 24 + L * SDB_LISTA
+        return o if i is None else o + LUNG_NUME + i * SDB_SLOT + 4
+
+    def _nume_slot(s, L, i, t):
+        o = s._slot(L, i)
+        s._w(o, s._nume_bytes(o, t))
+        if s.sdb:
+            s._w(s._sdb_nume(L, i), t.encode('ascii').ljust(LUNG_NUME, b'\0'))
+
+    def _pune_tinta(s, o, tip, b, n):
+        idb = kl.PB_ID[b] if tip == 'prog' else kl.CB.index(b)
+        s._w(o + 24, bytes(((s.d[o + 24] & 0xfc) | (1 if tip == 'prog' else 0), (s.d[o + 25] & 0xe0) | idb, n)))
+
+    def _rescrie(s, L, recs):
+        """Pune în lista L sloturile date (toate 128)."""
+        for i, r in enumerate(recs):
+            s._w(s._slot(L, i), r)
+            if s.sdb:
+                s._w(s._sdb_nume(L, i), r[:24].rstrip(b' \0').ljust(24, b'\0'))
+
+    def slot_rec(s, L, i):
+        o = s._slot(L, i)
+        return bytes(s.d[o:o + SLOT])
+
+    def _toate(s, L):
+        return [s.slot_rec(L, i) for i in range(SLOTURI)]
+
+    def muta_sloturi(s, L, sel, poz):
+        R = s._toate(L)
+        ordine = bloc(SLOTURI, sel, poz)
+        with s.actiune('mutarea sloturilor'):
+            s._rescrie(L, [R[i] for i in ordine])
+        return [ordine.index(i) for i in sorted(sel)]
+
+    def insereaza(s, L, poz, recs, eticheta='punerea în set list'):
+        """Pune sloturi la poziția poz; ce era de acolo în jos se împinge."""
+        R = s._toate(L)
+        poz = min(poz, SLOTURI)
+        while len(R) > poz and recs and s.slot_gol(L, len(R) - 1) and len(R) + len(recs) > SLOTURI:
+            R.pop()
+        N = R[:poz] + list(recs) + R[poz:]
+        if len(N) > SLOTURI:
+            raise ValueError('Nu mai încap în set list, are deja toate cele 128 de sloturi.')
+        with s.actiune(eticheta):
+            s._rescrie(L, N + [s.gol] * (SLOTURI - len(N)))
+
+    def muta_in_lista(s, L, sel, L2, poz):
+        recs = [s.slot_rec(L, i) for i in sorted(sel)]
+        s.insereaza(L2, poz, recs, 'mutarea sloturilor')
+        e2 = s._istoric.pop()[1]
+        R = [r for i, r in enumerate(s._toate(L)) if i not in set(sel)]
+        with s.actiune('mutarea sloturilor'):
+            s._tr.extend(e2)
+            s._rescrie(L, R + [s.gol] * (SLOTURI - len(R)))
+
+    def rec_pentru(s, tip, b, i):
+        """Un slot nou pentru un program sau combi."""
+        r = bytearray(SLOT)
+        r[:24] = s.nume(tip, b, i).encode('latin1')[:24].ljust(24, b'\0')
+        r[24] = 1 if tip == 'prog' else 0
+        r[25] = kl.PB_ID[b] if tip == 'prog' else kl.CB.index(b)
+        r[26], r[27], r[28] = i, 6, 127
+        return bytes(r)
+
+    def pune_in_slot(s, L, i, tip, b, n):
+        with s.actiune('punerea în slot'):
+            o = s._slot(L, i)
+            if s.slot_gol(L, i):
+                s._w(o, s.rec_pentru(tip, b, n))
+            else:
+                s._pune_tinta(o, tip, b, n)
+            s._nume_slot(L, i, ascii_nume(s.nume(tip, b, n), 24))
+
+    def goleste(s, L, sel):
+        R = s._toate(L)
+        for i in sel:
+            R[i] = s.gol
+        with s.actiune('golirea sloturilor'):
+            s._rescrie(L, R)
+
+    def scoate(s, L, sel):
+        R = [r for i, r in enumerate(s._toate(L)) if i not in set(sel)]
+        with s.actiune('scoaterea sloturilor'):
+            s._rescrie(L, R + [s.gol] * (SLOTURI - len(R)))
+
+    def redenumeste_slot(s, L, i, t):
+        t = ascii_nume(t, LUNG_NUME)
+        if not t:
+            raise ValueError('Numele e gol.')
+        with s.actiune('redenumirea slotului'):
+            s._nume_slot(L, i, t)
+        return t
+
+    def volum(s, L, sel, v):
+        with s.actiune('volumul'):
+            for i in sel:
+                s._w(s._slot(L, i) + 28, bytes((max(0, min(127, v)),)))
+
+    def redenumeste_lista(s, L, t):
+        t = ascii_nume(t, LUNG_NUME)
+        with s.actiune('redenumirea set list-ului'):
+            o = s._lista(L)
+            s._w(o, s._nume_bytes(o, t))
+            if s.sdb:
+                s._w(s._sdb_nume(L), t.encode('ascii').ljust(24, b'\0'))
+        return t
+
+    def muta_lista(s, L, poz):
+        ordine = bloc(s.nr_liste, [L], poz)
+        a, z = min(L, ordine.index(L)), max(L, ordine.index(L))
+        R = {i: bytes(s.d[s._lista(i):s._lista(i) + LISTA]) for i in range(a, z + 1)}
+        Q = {i: bytes(s.d[s._sdb_nume(i):s._sdb_nume(i) + SDB_LISTA]) for i in range(a, z + 1)} if s.sdb else {}
+        with s.actiune('mutarea set list-ului'):
+            for k in range(a, z + 1):
+                s._w(s._lista(k), R[ordine[k]])
+                if Q:
+                    s._w(s._sdb_nume(k), Q[ordine[k]])
+        return ordine.index(L)
+
+    # ------------------------------------------------------------------ verificare
+    def verifica(s):
+        out = []
+        idx = s._indexuri()
+        for (tip, b, i), L in idx.items():
+            L = [x for x in L if x[0] != 'tobe']
+            if not L or b is None:
+                continue
+            banci = s.p.pidx if tip == 'prog' else s.p.cidx
+            if tip == 'prog' and (b, i) == ('I-A', 0):      # locul de la care pornește un timbru gol
+                L = [x for x in L if x[0] != 'timbru']
+            gol = b not in banci or i >= s.locuri(tip, b) or s.e_gol(tip, b, i)
+            if gol:
+                for ce, x, y, t in L:
+                    if ce == 'timbru':
+                        out.append('Combi %s %s, timbrul %d cere %s, care e gol' % (s.poz(x, y), s.nume('combi', x, y), t + 1, s.poz(b, i)))
+                    else:
+                        out.append('Set list %s, slotul %d %s cere %s, care e gol' % (s.lista_nume(x), y, s.slot_nume(x, y), s.poz(b, i)))
+        for b in s.p.prog_banks():
+            for i in range(s.locuri('prog', b)):
+                if s.e_gol('prog', b, i):
+                    continue
+                for z in s.zone(b, i):
+                    if 'lipsă' in z['text']:
+                        out.append('Program %s %s, oscilatorul %d, zona %d: %s' % (s.poz(b, i), s.nume('prog', b, i), z['osc'] + 1, z['zona'] + 1, z['text']))
+        for m in sorted(s.ss.idx):
+            if not os.path.exists(s.ss.kmp_path(m)):
+                out.append('Lipsește fișierul multisample-ului %s' % s.ss.nume_ms(m))
+                continue
+            lipsa = [f for f in s.ss.kmp_ksfs(m) if not os.path.exists(os.path.join(s.ss.ksf_folder(m), f))]
+            if lipsa:
+                out.append('Multisample-ului %s îi lipsesc %d fișiere' % (s.ss.nume_ms(m), len(lipsa)))
+        return out
+
+    # ------------------------------------------------------------------ salvare
+    def _sume(s):
+        s.p.fix_checksums()
+        for o in (s.sbk, s.sdb):
+            if o:
+                n = s.p.gi(o + 4, 4)
+                s.d[o + 11] = sum(memoryview(s.d)[o + 12:o + 12 + n]) % 256
+
+    def schimbat_pe_disc(s):
+        try:
+            return os.path.getmtime(s.id) != s.stampila
+        except OSError:
+            return True
+
+    def salveaza(s, folder_nou=None, progres=None):
+        progres = progres or (lambda p, m=None: None)
+        s._sume()
+        if folder_nou:
+            if os.path.exists(folder_nou):
+                raise ValueError('Există deja un folder cu numele %s.' % os.path.basename(folder_nou))
+            try:
+                kl.copiaza_folder(s.folder, folder_nou, lambda p: progres(p * 95 // 100))
+            except Exception:
+                import shutil
+                shutil.rmtree(folder_nou, ignore_errors=True)
+                raise
+            cale = os.path.join(folder_nou, s.base + '.PCG')
+        else:
+            cale = s.id
+        scrie_sigur(cale, s.d)
+        progres(100)
+        if folder_nou:
+            return cale
+        s.stampila = os.path.getmtime(cale)
+        s._salvat = len(s._istoric)
+        return cale
+
+
+def scrie_sigur(cale, date):
+    """Scrie întâi alături, apoi înlocuiește: dacă se întrerupe, fișierul vechi rămâne întreg."""
+    tmp = cale + '.tmp'
+    try:
+        with open(tmp, 'wb') as f:
+            f.write(date)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, cale)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def nume_ksf(cale):
+    try:
+        with open(cale, 'rb') as f:
+            b = f.read(120)
+    except OSError:
+        return ''
+    for n, o, l in kl.kchunks(b):
+        if n == b'NAME':
+            return re.sub(r'[^ -~]', '', b[o + 8:o + 32].decode('latin1')).strip()
+    return b[8:24].decode('latin1').strip('\0 ')
+
+
+def ksf_wav(cale):
+    """Un sample KSF, ca WAV (octeți)."""
+    b = open(cale, 'rb').read()
+    for n, o, l in kl.kchunks(b):
+        if n == b'SMD1':
+            rata = struct.unpack('>I', b[o + 8:o + 12])[0]
+            atr, _, canale, biti = b[o + 12:o + 16]
+            if biti != 16 or atr & 0x10:
+                break
+            d = bytearray(b[o + 20:o + 8 + l])
+            d = d[:len(d) // 2 * 2]
+            d[0::2], d[1::2] = d[1::2], d[0::2]
+            f = io.BytesIO()
+            w = wave.open(f, 'wb')
+            w.setnchannels(max(1, canale))
+            w.setsampwidth(2)
+            w.setframerate(rata or 48000)
+            w.writeframes(bytes(d))
+            w.close()
+            return f.getvalue()
+    raise ValueError('Sample-ul acesta nu poate fi ascultat.')

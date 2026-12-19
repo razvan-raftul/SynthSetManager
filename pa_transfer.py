@@ -226,14 +226,14 @@ class Transfer:
         """Aduce sunetele (și pad-urile) user folosite și schimbă referințele în date."""
         d = bytearray(d)
         if self.cu_sunete:
-            for off, msb, lsb, pc in pl.refs_sunete(bytes(d)):
+            for off, msb, lsb, pc, opc in pl.refs_sunete_poz(bytes(d)):
                 fn = pl.DUPA_MSB_LSB[(msb, lsb)]
                 F = self.src.fisier('SOUND/%s.PCG' % fn)
                 if F is None or F.dupa_slot(pc) is None:
                     continue                      # lipsește și în sursă: rămâne cum e
                 tfn, tslot = self.sunet(fn, pc)
                 _, m2, l2 = pl.BANCI_SUNET[tfn]
-                d[off] = m2; d[off + 1] = l2; d[off + 3] = tslot
+                d[off] = m2; d[off + 1] = l2; d[opc] = tslot
             for off, b, sl in pl.refs_paduri(bytes(d)):
                 if 0x14 <= b <= 0x1d:
                     r = self.pad_ref(b, sl)

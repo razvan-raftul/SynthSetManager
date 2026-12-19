@@ -1,0 +1,596 @@
+"""Taburile comune celor două secțiuni: băncile, sample-urile, adusul din alt set și verificarea."""
+import os
+import wx
+import kronos_edit as ke, kronos_lib as kl, pa_ops as po
+from comun import *
+from comun import A, C, S
+
+
+class Banci(Pagina):
+    """Un fel de sunete (combi-uri, programe, performance-uri...), bancă cu bancă."""
+
+    def __init__(s, parinte, sec, tip, sg):
+        super().__init__(parinte, sec)
+        s.tip, s.sg = tip, sg
+        s.ch = eticheta(s, s.b, 'Banca:', lambda: wx.Choice(s))
+        s.ch.Bind(wx.EVT_CHOICE, lambda e: s.incarca(0))
+        cu_mb = tip in ('combi', 'prog', 'sunet')
+        s.l = eticheta(s, s.b, 'Sunete:' if tip in ('combi', 'prog', 'sunet') else sg + '-uri:',
+                       lambda: Lista(s, [('Loc', 60), ('Nume', 300)] + ([('Sample-uri', 110)] if cu_mb else [])), 1)
+        L = [('Redenumește', 'F2', (0, wx.WXK_F2), s.redenumeste)]
+        if tip in ('combi', 'prog', 'sunet'):
+            L.append(('Sample-uri', 'Enter', (0, wx.WXK_RETURN), s.detalii))
+        elif tip in ('perf', 'style', 'pad'):
+            L.append(('Sunete folosite', 'Enter', (0, wx.WXK_RETURN), s.sunete))
+        if tip in ('combi', 'prog', 'sunet', 'pad'):
+            L.append(('Unde e folosit', 'Ctrl+U', (C, ord('U')), s.unde))
+        L += [('Mută în sus', 'Alt+Sus', (A, wx.WXK_UP), lambda: s.pas(-1)),
+              ('Mută în jos', 'Alt+Jos', (A, wx.WXK_DOWN), lambda: s.pas(1)),
+              ('Mută la…', 'Ctrl+M', (C, ord('M')), s.muta_la),
+              ('Taie', 'Ctrl+X', (C, ord('X')), lambda: s.tine(True)),
+              ('Copiază', 'Ctrl+C', (C, ord('C')), lambda: s.tine(False)),
+              ('Lipește', 'Ctrl+V', (C, ord('V')), s.lipeste),
+              ('Șterge', 'Delete', (0, wx.WXK_DELETE), s.sterge),
+              ('Strânge golurile', '', None, lambda: s.tot('strange')),
+              ('Ordonează alfabetic', '', None, lambda: s.tot('ordoneaza'))]
+        if tip in ('combi', 'prog'):
+            L.append(('SW1 și SW2 pe octavă', '', None, s.sw))
+        s.comenzi(s.l, L, ('Redenumește', 'Sample-uri', 'Sunete folosite', 'Unde e folosit', 'Mută la…', 'Șterge'))
+        s.taste[s.l][(C, ord('A'))] = lambda: s.l.alege(range(s.l.GetItemCount()), s.l.GetFocusedItem())
+
+    @property
+    def banca(s):
+        return s.B[s.ch.GetSelection()]
+
+    def reincarca(s):
+        L = s.ed.banci(s.tip)
+        vechi = s.ch.GetSelection()
+        s.B = [x[0] for x in L]
+        s.ch.Set([x[1] for x in L])
+        if vechi < 0:
+            vechi = s.B.index('U-A') if 'U-A' in s.B else 0
+        s.ch.SetSelection(min(vechi, len(s.B) - 1))
+        s.incarca()
+
+    def goleste(s):
+        super().goleste()
+        s.l.DeleteAllItems()
+
+    def incarca(s, focus=None, sel=None):
+        s.l.pune(s.ed.randuri(s.tip, s.banca), focus, sel)
+
+    def schimbat(s, focus=None, sel=None):
+        s.sec.schimbat(s)
+        k = s.ch.GetSelection()
+        for i, (b, t) in enumerate(s.ed.banci(s.tip)):
+            if s.ch.GetString(i) != t:
+                s.ch.SetString(i, t)
+        s.ch.SetSelection(k)
+        s.incarca(focus, sel)
+
+    def du_te(s, b, i):
+        s.arata()
+        s.ch.SetSelection(s.B.index(b))
+        s.incarca(i)
+        s.l.SetFocus()
+
+    def alese(s, pline=True):
+        L = s.l.alese()
+        if pline:
+            L = [i for i in L if not s.ed.e_gol(s.tip, s.banca, i)]
+            if not L:
+                raise ValueError('Locul e gol.')
+        return L
+
+    def redenumeste(s):
+        i = s.alese()[0]
+        t = cere_text(s, 'Numele nou:', s.ed.nume(s.tip, s.banca, i))
+        if t:
+            s.ed.redenumeste(s.tip, s.banca, i, t, SETARI['nume_in_liste'])
+            s.schimbat(i)
+
+    def pas(s, d):
+        L = s.l.alese()
+        if not L or (d < 0 and L[0] == 0) or (d > 0 and L[-1] == s.l.GetItemCount() - 1):
+            return
+        s.muta(L, L[0] + d)
+
+    def muta(s, L, poz):
+        N = s.ed.muta_bloc(s.tip, s.banca, L, poz)
+        s.schimbat(N[0], N)
+
+    def muta_la(s):
+        L = s.l.alese()
+        d = Fereastra(s, 'Mută la', (380, 260))
+        ch = eticheta(d, d.b, 'Banca:', lambda: wx.Choice(d, choices=[s.ch.GetString(i) for i in range(len(s.B))]))
+        ch.SetSelection(s.ch.GetSelection())
+        t = eticheta(d, d.b, 'Locul:', lambda: wx.TextCtrl(d, value=str(L[0] + s.ed.baza)))
+        ok = []
+
+        def gata():
+            ok.append((s.B[ch.GetSelection()], t.GetValue().strip()))
+            d.EndModal(wx.ID_OK)
+        d.butoane(('Mută', gata), ('Renunță', None))
+        d.FindWindowByLabel('Mută', d).SetDefault()
+        t.SetFocus(); t.SelectAll()
+        d.arata()
+        if not ok:
+            return
+        b, n = ok[0]
+        if not n.isdigit() or not 0 <= int(n) - s.ed.baza < s.ed.locuri(s.tip, b):
+            raise ValueError('Locul nu există.')
+        s.du([(s.banca, i) for i in L], b, int(n) - s.ed.baza)
+
+    def du(s, A_, b, poz):
+        """Duce locurile A_ la (b, poz): în aceeași bancă se dau la o parte, în alta fac schimb."""
+        if all(x[0] == b for x in A_):
+            if s.banca != b:
+                s.ch.SetSelection(s.B.index(b))
+            s.muta([x[1] for x in A_], poz)
+            return
+        B_ = [(b, poz + k) for k in range(len(A_))]
+        if B_[-1][1] >= s.ed.locuri(s.tip, b):
+            raise ValueError('Nu încap până la capătul băncii.')
+        ocup = [x for x in B_ if not s.ed.e_gol(s.tip, *x)]
+        if ocup and not intreaba(s, '%s: %s. Fac schimb de locuri?' % (
+                'Loc ocupat' if len(ocup) == 1 else 'Locuri ocupate', ', '.join('%s %s' % (s.ed.poz(*x), s.ed.nume(s.tip, *x)) for x in ocup[:4])), 'Schimbă', 'Renunță'):
+            return
+        s.ed.schimba(s.tip, A_, B_)
+        s.ch.SetSelection(s.B.index(b))
+        s.schimbat(poz, [x[1] for x in B_])
+        s.l.SetFocus()
+
+    def tine(s, taie):
+        L = s.alese()
+        s.sec.clip = dict(fel='sunet', tip=s.tip, taie=taie, L=[(s.banca, i) for i in L], ed=s.ed)
+        spune('%s %s' % ('Tăiat' if taie else 'Copiat', s.ed.nume(s.tip, s.banca, L[0]) if len(L) == 1 else '%d sunete' % len(L)))
+
+    def lipeste(s):
+        c = s.sec.clip
+        if not c or c['fel'] != 'sunet' or c['tip'] != s.tip or c['ed'] is not s.ed:
+            raise ValueError('Nu ai tăiat și nu ai copiat nimic de aici.')
+        i = max(0, s.l.GetFocusedItem())
+        if c['taie']:
+            s.sec.clip = None
+            s.du(c['L'], s.banca, i)
+            return
+        n = s.ed.locuri(s.tip, s.banca)
+        lib = [k for k in list(range(i, n)) + list(range(i)) if s.ed.e_gol(s.tip, s.banca, k)][:len(c['L'])]
+        if len(lib) < len(c['L']):
+            raise ValueError('Nu sunt destule locuri goale în bancă.')
+        s.ed.duplica(s.tip, c['L'], [(s.banca, k) for k in lib])
+        s.schimbat(lib[0], lib)
+
+    def sterge(s):
+        L = s.alese()
+        f = sum(len(s.ed.folosiri(s.tip, s.banca, i) or []) for i in L) if s.tip in ('combi', 'prog', 'sunet', 'pad') else 0
+        t = 'Șterg %s?' % (s.ed.nume(s.tip, s.banca, L[0]) if len(L) == 1 else '%d sunete' % len(L))
+        if f:
+            t += ' E folosit în %d %s.' % (f, 'loc' if f == 1 else 'locuri')
+        if intreaba(s, t, 'Șterge', 'Renunță'):
+            s.ed.sterge(s.tip, s.banca, L)
+            s.schimbat(L[0])
+
+    def tot(s, ce):
+        getattr(s.ed, ce)(s.tip, s.banca)
+        s.schimbat(0)
+        spune('Gata')
+
+    def sw(s):
+        s.ed.sw_octava(s.tip, s.banca, s.alese())
+        s.schimbat()
+        spune('Gata')
+
+    def unde(s):
+        i = s.alese()[0]
+        n = s.ed.nume(s.tip, s.banca, i)
+        arata_lista(s, 'Unde e folosit ' + n, s.ed.folosiri(s.tip, s.banca, i), 'Nicăieri.')
+
+    def sunete(s):
+        i = s.alese()[0]
+        L = s.ed.sunete_de(s.tip, s.banca, i)
+        arata_lista(s, 'Sunetele user din ' + s.ed.nume(s.tip, s.banca, i),
+                    ['%s %s' % (s.ed.poz(*k), s.ed.nume('sunet', *k) or 'gol') for k in L], 'Niciun sunet user.')
+
+    def detalii(s):
+        i = s.alese()[0]
+        (Timbre if s.tip == 'combi' else Zone)(s, s.ed, s.banca, i).arata()
+        s.schimbat(i)
+
+
+class Timbre(Fereastra):
+    """Timbrele unui combi, cu programul și sample-urile fiecăruia."""
+
+    def __init__(s, parinte, ed, b, i):
+        super().__init__(parinte, 'Timbrele din ' + ed.nume('combi', b, i), (700, 480))
+        s.ed, s.loc = ed, (b, i)
+        s.l = eticheta(s, s.b, 'Timbre:', lambda: Lista(s, [('Timbru', 70), ('Program', 260), ('Sample-uri', 320)], multi=False), 1)
+        s.butoane(('Sample-urile programului', s.zone), ('Alt program…', s.alt), ('Închide', None))
+        s.Bind(wx.EVT_CHAR_HOOK, lambda e: s.zone() if e.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and wx.Window.FindFocus() is s.l else e.Skip())
+        s.umple()
+        s.l.SetFocus()
+
+    def umple(s):
+        s.T = s.ed.timbre(*s.loc)
+        R = []
+        for t, pb, pi in s.T:
+            if pb not in s.ed.p.pidx:
+                R.append(('%d' % (t + 1), 'program GM %d' % pi, ''))
+                continue
+            ms = []
+            for z in s.ed.zone(pb, pi):
+                if z['ms'] is not None and z['text'] not in ms:
+                    ms.append(z['text'])
+            R.append(('%d' % (t + 1), '%s %s' % (s.ed.poz(pb, pi), s.ed.nume('prog', pb, pi)), '; '.join(ms) or 'fără sample-uri user'))
+        s.l.pune(R)
+
+    def ales(s):
+        i = s.l.GetFocusedItem()
+        return s.T[i] if 0 <= i < len(s.T) else None
+
+    def zone(s):
+        t = s.ales()
+        if t and t[1] in s.ed.p.pidx:
+            Zone(s, s.ed, t[1], t[2]).arata()
+            s.umple()
+
+    def alt(s):
+        t = s.ales()
+        if not t:
+            return
+        v = alege_sunet(s, s.ed, ('prog',), 'Program pentru timbrul %d' % (t[0] + 1))
+        if v:
+            s.ed.pune_timbru(*s.loc, t[0], v[1], v[2])
+            s.umple()
+
+
+class Zone(Fereastra):
+    """Sample-urile unui program sau sunet și legătura cu altele."""
+
+    def __init__(s, parinte, ed, b, i):
+        s.kronos = hasattr(ed, 'k')
+        super().__init__(parinte, 'Sample-urile din ' + ed.nume('prog' if s.kronos else 'sunet', b, i), (620, 440))
+        s.ed, s.loc = ed, (b, i)
+        s.l = eticheta(s, s.b, 'Sample-uri:', lambda: Lista(s, [('Unde', 170), ('Sample', 400)] if s.kronos else [('Sample', 560)], multi=False), 1)
+        s.butoane(('Leagă alt sample…', s.leaga), *([('Ascultă', s.asculta)] if s.kronos else []), ('Închide', None))
+        s.Bind(wx.EVT_CHAR_HOOK, s.tasta)
+        s.umple()
+        s.l.SetFocus()
+
+    def tasta(s, e):
+        if wx.Window.FindFocus() is s.l and e.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            s.leaga()
+        elif wx.Window.FindFocus() is s.l and e.GetKeyCode() == wx.WXK_SPACE and s.kronos:
+            s.asculta()
+        else:
+            e.Skip()
+
+    def umple(s):
+        s.Z = s.ed.zone(*s.loc)
+        s.l.pune([('Oscilator %d, zona %d' % (z['osc'] + 1, z['zona'] + 1), z['text']) if s.kronos else (z['text'],) for z in s.Z]
+                 or [('Niciun sample', '')])
+
+    def ales(s):
+        i = s.l.GetFocusedItem()
+        return s.Z[i] if 0 <= i < len(s.Z) else None
+
+    def asculta(s):
+        z = s.ales()
+        if z and z['ms'] is not None:
+            canta(s, s.ed, z['ms'])
+
+    def leaga(s):
+        z = s.ales()
+        if not z:
+            return
+        try:
+            v = alege_sample(s, s.ed, None if s.kronos else z['fel'])
+            if v is None:
+                return
+            if s.kronos:
+                s.ed.leaga(*s.loc, z['osc'], z['zona'], v)
+            else:
+                s.ed.leaga(*s.loc, z['fel'], z['ms'], v[1])
+        except Exception as e:
+            eroare(s, e)
+        s.umple()
+
+
+def canta(parinte, ed, ms):
+    """Cântă sample-ul din mijlocul claviaturii."""
+    try:
+        L = [c for _, c in ed.bucati(ms) if c]
+        if not L:
+            raise ValueError('Sample-ul nu are sunet.')
+        asculta(ke.ksf_wav(L[len(L) // 2]))
+    except Exception as e:
+        eroare(parinte, e)
+
+
+def alege_sample(parinte, ed, fel=None):
+    toate = [('%s, %s' % (n, kl.mb(o)), k) for k, n, o, f in ed.sampleuri() if fel is None or k[0] == fel]
+    d = Alege(parinte, 'Alege sample-ul', lambda t: [x for x in toate if t.lower() in x[0].lower()],
+              (lambda m: canta(parinte, ed, m)) if hasattr(ed, 'k') else None)
+    v = d.cere()
+    taci()
+    return v
+
+
+def alege_sunet(parinte, ed, tipuri, titlu):
+    return Alege(parinte, titlu, lambda t: [('%s, %s %s' % (ed.nume(*x), ke.NUME_TIP[x[0]], ed.poz(*x[1:])), x) for x in ed.cauta(t, tipuri)]).cere()
+
+
+class Sampleuri(Pagina):
+    def __init__(s, parinte, sec):
+        super().__init__(parinte, sec)
+        kr = sec.fel == 'kronos'
+        s.filtru = eticheta(s, s.b, 'Arată:', lambda: wx.Choice(s, choices=['Toate', 'Folosite', 'Nefolosite de niciun ' + ('program' if kr else 'sunet')]))
+        s.filtru.SetSelection(0)
+        s.filtru.Bind(wx.EVT_CHOICE, lambda e: s.ed and s.reincarca())
+        s.l = eticheta(s, s.b, 'Sample-uri:', lambda: Lista(s, [('Nume', 320), ('Mărime', 100), ('Folosit', 170)], multi=False), 1)
+        L = [('Cine îl folosește', 'Enter', (0, wx.WXK_RETURN), s.cine)]
+        if kr:
+            L += [('Ascultă', 'Spațiu', (0, wx.WXK_SPACE), lambda: s.ales() is not None and canta(s, s.ed, s.ales())),
+                  ('Ce are pe clape', 'Ctrl+K', (C, ord('K')), s.clape)]
+        s.comenzi(s.l, L)
+        s.total = eticheta(s, s.b, 'Memorie:', lambda: wx.TextCtrl(s, style=wx.TE_READONLY))
+
+    def ales(s):
+        i = s.l.GetFocusedItem()
+        return s.K[i] if 0 <= i < len(s.K) else None
+
+    def goleste(s):
+        super().goleste()
+        s.l.DeleteAllItems()
+
+    def reincarca(s):
+        T = s.ed.sampleuri()
+        f = s.filtru.GetSelection()
+        L = [x for x in T if f == 0 or (f == 1) == bool(x[3])]
+        s.K = [x[0] for x in L]
+        ce, unul = ('programe', '1 program') if s.sec.fel == 'kronos' else ('sunete', '1 sunet')
+        s.l.pune([(n, kl.mb(o), 'nefolosit' if not k else unul if k == 1 else '%d %s' % (k, ce)) for _, n, o, k in L])
+        if s.sec.fel == 'kronos':
+            s.total.SetValue('%d multisample-uri, %s; nefolosite %s' % (len(T), kl.mb(sum(x[2] for x in T)), kl.mb(sum(x[2] for x in T if not x[3]))))
+        else:
+            s.total.SetValue('%s din 256 MB' % kl.mb(s.ed.s.marime_pcm()))
+
+    def cine(s):
+        k = s.ales()
+        if k is not None:
+            arata_lista(s, 'Folosit de', s.ed.cine_sample(k), 'Nimeni.')
+
+    def clape(s):
+        k = s.ales()
+        if k is None:
+            return
+        L = s.ed.bucati(k)
+        d = Fereastra(s, 'Ce are pe clape')
+        d.l = l = eticheta(d, d.b, 'Clape:', lambda: wx.ListBox(d, choices=[x[0] for x in L] or ['Nimic']), 1)
+        l.SetSelection(0)
+
+        def canta1():
+            c = L[l.GetSelection()][1] if L else None
+            if c:
+                try:
+                    asculta(ke.ksf_wav(c))
+                except Exception as e:
+                    eroare(d, e)
+        d.butoane(('Ascultă', canta1), ('Închide', None))
+        d.Bind(wx.EVT_CHAR_HOOK, lambda e: canta1() if e.GetKeyCode() == wx.WXK_SPACE and wx.Window.FindFocus() is l else e.Skip())
+        l.SetFocus()
+        d.arata()
+        taci()
+
+
+class Adu(Pagina):
+    """Aduce sunete dintr-un alt set în cel deschis, cu tot cu sample-uri."""
+
+    def __init__(s, parinte, sec):
+        super().__init__(parinte, sec)
+        s.kr = sec.fel == 'kronos'
+        s.src = None
+        s.alesi = {}
+        s.din = eticheta(s, s.b, 'Din setul:', lambda: wx.Choice(s))
+        s.din.Bind(wx.EVT_CHOICE, lambda e: s.goleste_sursa())
+        x = wx.Button(s, label='Deschide setul ales')
+        x.Bind(wx.EVT_BUTTON, lambda e: s.sigur(s.deschide))
+        s.b.Add(x, 0, wx.LEFT, 6)
+        s.tipuri = ['combi', 'prog'] if s.kr else ['perf', 'style', 'sunet', 'pad']
+        s.ce = eticheta(s, s.b, 'Ce aduc:', lambda: wx.Choice(s, choices=['Combi-uri', 'Programe'] if s.kr else ['Performance-uri', 'Style-uri', 'Sunete', 'Pad-uri']))
+        s.ce.SetSelection(0)
+        s.ce.Bind(wx.EVT_CHOICE, lambda e: s.banci())
+        s.bc = eticheta(s, s.b, 'Banca:', lambda: wx.Choice(s))
+        s.bc.Bind(wx.EVT_CHOICE, lambda e: s.umple())
+        s.l = eticheta(s, s.b, 'Bifează ce vrei:', lambda: Lista(s, [('Loc', 90), ('Nume', 300), ('Cât adaugă', 110)], multi=False, bife=True), 1)
+        s.l.Bind(wx.EVT_LIST_ITEM_CHECKED, lambda e: s.bifa(e.GetIndex(), True))
+        s.l.Bind(wx.EVT_LIST_ITEM_UNCHECKED, lambda e: s.bifa(e.GetIndex(), False))
+        s.ct = eticheta(s, s.b, 'Ales:', lambda: wx.TextCtrl(s, style=wx.TE_READONLY, value='Nimic'))
+        s.unde = eticheta(s, s.b, 'Pun în banca:', lambda: wx.Choice(s))
+        s.comenzi(s.l, [('Ce am ales', '', None, s.lista_alese), ('Renunță la tot', '', None, s.nimic),
+                        ('Adu în setul deschis', '', None, lambda: s.adu(False)), ('Adu într-un set nou…', '', None, lambda: s.adu(True))])
+        s.umplu = False
+
+    def reincarca(s):
+        s.S = [x for x in s.sec.seturi() if os.path.normcase(x['id']) != os.path.normcase(s.ed.id)]
+        v = s.din.GetStringSelection()
+        s.din.Set([x['nume'] for x in s.S])
+        if v and s.din.FindString(v) >= 0:
+            s.din.SetStringSelection(v)
+        elif s.S:
+            s.din.SetSelection(0)
+            s.goleste_sursa()
+        s.locuri()
+
+    def goleste_sursa(s):
+        s.src = None
+        s.alesi = {}
+        s.l.DeleteAllItems()
+        s.bc.Clear()
+        s.ct.SetValue('Nimic')
+
+    def deschide(s):
+        if s.din.GetSelection() < 0:
+            raise ValueError('Nu am găsit alt set. Adaugă folderul lui din Setări.')
+        sid = s.S[s.din.GetSelection()]['id']
+        s.goleste_sursa()
+        s.src = lucreaza(s, 'Deschid setul', lambda p: s.sec.Editor(sid, p))
+        if not s.kr:
+            s.info = lucreaza(s, 'Citesc sample-urile', lambda p: (po.Info(s.src.id), po.Info(s.ed.id)))
+        s.banci()
+        s.l.SetFocus()
+
+    def tip(s):
+        return s.tipuri[s.ce.GetSelection()]
+
+    def locuri(s):
+        if not s.ed:
+            return
+        if s.kr:
+            L = [x for x in (s.ed.p.combi_banks() if s.tip() == 'combi' else s.ed.p.prog_banks()) if x.startswith('U-')]
+            s.unde.Set(L)
+            s.unde.SetSelection(L.index('U-A') if 'U-A' in L else 0)
+        else:
+            s.unde.Set(['Aceeași bancă'] + po.TIPURI[s.tip()][2])
+            s.unde.SetSelection(0)
+
+    def banci(s):
+        s.locuri()
+        if not s.src:
+            return
+        L = s.src.banci(s.tip())
+        s.B = [x[0] for x in L]
+        s.bc.Set([x[1] for x in L])
+        s.bc.SetSelection(next((i for i, x in enumerate(L) if ' 0 ocupate' not in x[1]), 0))
+        s.umple()
+
+    def umple(s):
+        b = s.B[s.bc.GetSelection()]
+        if s.kr:
+            L = kl.lista_elemente(s.src.k, s.ed.k, s.tip(), b)
+        else:
+            L = po.elemente(s.info[0], s.info[1], s.tip(), b)
+        s.E = L
+        s.umplu = True
+        s.l.DeleteAllItems()
+        s.l.pune([(s.src.poz(b, e['nr']), e['nume'], ', '.join([kl.mb(e['cost'])] + e.get('note', []))) for e in L], 0)
+        for i, e in enumerate(L):
+            if s.cheie(e) in s.alesi:
+                s.l.CheckItem(i, True)
+        s.umplu = False
+
+    @staticmethod
+    def cheie(e):
+        return e['tip'], e['banca'], e['nr']
+
+    def rezumat(s):
+        L = list(s.alesi.values())
+        return kl.rezumat_cost(s.src.k, s.ed.k, L) if s.kr else po.rezumat_cost(s.info[0], s.info[1], L)
+
+    def bifa(s, i, da):
+        if s.umplu:
+            return
+        e = s.E[i]
+        if da:
+            s.alesi[s.cheie(e)] = e
+        else:
+            s.alesi.pop(s.cheie(e), None)
+        if not s.alesi:
+            s.ct.SetValue('Nimic')
+            return
+        r = s.rezumat()
+        t = '%d, împreună %s' % (len(s.alesi), kl.mb(r['impreuna']))
+        s.ct.SetValue(t)
+        if da:
+            k = list(s.alesi).index(s.cheie(e))
+            imp = r['linii'][k]['imparte']
+            t = kl.mb(r['linii'][k]['cost']) + (', împarte sample-uri cu ' + ', '.join(imp) if imp else '') + '. Total ' + kl.mb(r['impreuna'])
+        spune(t)
+
+    def lista_alese(s):
+        if not s.alesi:
+            raise ValueError('Nu ai bifat nimic.')
+        r = s.rezumat()
+        arata_lista(s, 'Ce am ales', ['%s, %s%s' % (x['eticheta'], kl.mb(x['cost']), ', împarte sample-uri cu ' + ', '.join(x['imparte']) if x['imparte'] else '') for x in r['linii']]
+                    + ['Împreună ' + kl.mb(r['impreuna'])])
+
+    def nimic(s):
+        s.alesi = {}
+        s.ct.SetValue('Nimic')
+        if s.src:
+            s.umple()
+
+    def adu(s, nou):
+        if not s.alesi:
+            raise ValueError('Nu ai bifat nimic.')
+        if s.ed.modificat and not s.sec.intreaba_salvare('Înainte de asta setul trebuie salvat. Îl salvez?', obligatoriu=True):
+            return
+        L = list(s.alesi.values())
+        unde = s.unde.GetStringSelection()
+        opt = dict(in_loc=not nou)
+        if nou:
+            n = s.sec.cere_nume_nou()
+            if not n:
+                return
+            opt['folder_nou'] = opt['nou'] = n
+        elif not intreaba(s, 'Aduc %d în %s și salvez setul?' % (len(L), s.ed.nume_set), 'Adu', 'Renunță'):
+            return
+        if s.kr:
+            bt = SETARI['banca_timbre']
+            opt.update(sw_octava=SETARI['sw_octava'], banca_prog=unde if s.tip() == 'prog' else 'U-A', banca_combi=unde if s.tip() == 'combi' else 'U-A',
+                       banca_timbre=[bt] + [x for x in kl.BANCI_TIMBRE if x != bt])
+            f = lambda p: kl.Transfer(s.src.id, s.ed.id, opt, p).ruleaza(L)
+        else:
+            opt.update(peste=False, cu_sunete=True, banca={s.tip(): '' if s.unde.GetSelection() <= 0 else unde})
+            f = lambda p: po.transfer(s.src.id, s.ed.id, L, opt, p)
+        J = lucreaza(s, 'Aduc', f)
+        if not nou:
+            s.sec.deschide(s.ed.id, pastreaza=True)
+        s.nimic()
+        arata_lista(s, 'Rezultat', [x.strip() for x in J if x.strip()])
+        if s.src and s.kr is False:
+            s.info = (s.info[0], po.Info(s.ed.id))
+
+
+class Verificare(Pagina):
+    def __init__(s, parinte, sec):
+        super().__init__(parinte, sec)
+        L = [('Verifică setul', s.verifica)]
+        if sec.fel == 'pa':
+            L += [('Raport pe sample-uri', s.raport), ('Scoate sample-urile nefolosite…', s.curata)]
+        h = wx.WrapSizer(wx.HORIZONTAL)
+        for t, f in L:
+            x = wx.Button(s, label=t)
+            x.Bind(wx.EVT_BUTTON, lambda e, f=f: s.sigur(f))
+            h.Add(x, 0, wx.ALL, 5)
+        s.b.Add(h)
+        s.l = eticheta(s, s.b, 'Rezultat:', lambda: wx.ListBox(s), 1)
+
+    def goleste(s):
+        super().goleste()
+        s.l.Clear()
+
+    def pune(s, L):
+        s.l.Set([x.strip() for x in L if x.strip()] or ['Totul e în regulă.'])
+        s.l.SetSelection(0)
+        s.l.SetFocus()
+
+    def _salvat(s):
+        return not s.ed.modificat or s.sec.intreaba_salvare('Verific ce e pe disc. Salvez întâi?', obligatoriu=True)
+
+    def verifica(s):
+        if s.sec.fel == 'kronos':
+            s.pune(lucreaza(s, 'Verific', lambda p: s.ed.verifica()))
+        elif s._salvat():
+            s.pune(lucreaza(s, 'Verific', lambda p: po.verifica(s.ed.cale)))
+
+    def raport(s):
+        if s._salvat():
+            s.pune(lucreaza(s, 'Fac raportul', lambda p: po.raport(s.ed.cale)))
+
+    def curata(s):
+        if not s._salvat():
+            return
+        n = s.sec.cere_nume_nou()
+        if n:
+            s.pune(lucreaza(s, 'Curăț', lambda p: po.curatenie(s.ed.cale, [], dict(in_loc=False, nou=n), p)))
