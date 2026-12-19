@@ -58,9 +58,11 @@ jobs:
           & $iscc installer.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC a esuat" }
       - name: Proba de instalare
+        timeout-minutes: 4
         shell: pwsh
         run: |
-          Start-Process out\SynthSetManager-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/AUTOUPDATE' -Wait
+          $i = Start-Process out\SynthSetManager-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/AUTOUPDATE' -PassThru
+          if (-not $i.WaitForExit(120000)) { throw "instalarea nu s-a terminat" }
           Start-Sleep 8
           $p = Get-Process SynthSetManager -ErrorAction SilentlyContinue
           if (-not $p) { throw "aplicatia nu a repornit dupa actualizare" }
