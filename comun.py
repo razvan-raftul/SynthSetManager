@@ -29,6 +29,10 @@ def documente():
 def _implicite():
     l = os.path.join(documente(), 'Claude working')
     k, p = os.path.join(l, 'Kronos'), os.path.join(l, 'Korg Pa Manager')
+    if not os.path.isdir(l):        # alt calculator: seturile noi merg în Documente
+        k = p = documente()
+        return dict(kronos_dirs=[], pa_dirs=[], kronos_out=k, pa_out=p, kronos_set='', pa_set='',
+                    nume_in_liste=True, sw_octava=False, banca_timbre='U-D', tab=0)
     return dict(kronos_dirs=[k], pa_dirs=[p], kronos_out=k, pa_out=p, kronos_set='', pa_set='',
                 nume_in_liste=True, sw_octava=True, banca_timbre='U-D', tab=0)
 

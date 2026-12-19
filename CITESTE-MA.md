@@ -12,7 +12,7 @@ Claude poate urca direct în depozit (add_repo cu acces push).
 Control+1 Kronos, Control+2 Seria Pa, Control+3 Setări. Alt+1, Alt+2... taburile din secțiune.
 Kronos: Set list-uri, Combi-uri, Programe, Sample-uri, Adu din alt set, Verificare.
 Seria Pa: Performance-uri, Style-uri, Sunete, Pad-uri, Sample-uri, Adu din alt set, Verificare.
-În liste: Alt+săgeți mută, F2 redenumește, Control+M mută la, Control+X/C/V taie, copiază, lipește, Delete șterge, Enter arată sample-urile, Control+U unde e folosit, tasta Aplicații = toate comenzile.
+În liste: Alt+săgeți mută, F2 redenumește, Control+M mută la, Control+X/C/V taie, copiază, lipește, Delete șterge, Enter arată sample-urile, Spațiu ascultă un sample (Control+L în Adu din alt set), Control+U unde e folosit, tasta Aplicații = toate comenzile.
 Control+S salvează, Control+Shift+S set nou, Control+Z anulează, Control+Y reface, Control+F caută. Fără F12 (îl folosește un add-on NVDA).
 Textele: scurte, fără explicații.
 
@@ -24,11 +24,13 @@ Legătura cu sample-uri: pe zonele active ale unui program HD-1 (tip 1, UUID-ul 
 
 ## Nu face încă
 Song-urile din .SNG (Kronos) și SongBook-ul (Pa) nu urmează sunetele mutate. Legătura performance – style nu se schimbă la mutarea unui style.
-Nu face multisample-uri noi din WAV. Nu aduce drum kit-uri și wave sequence-uri cu sample-uri user. Sample-urile de Pa sunt comprimate și nu se pot asculta.
+Nu face multisample-uri noi din WAV. Nu aduce drum kit-uri și wave sequence-uri cu sample-uri user.
 
 ## Aflat pe 19 decembrie 2026
 Numele băncii vine din ID-ul ei din PCG (0–4, 0x8000 = I-F, 0x20000+ = U-A...), nu din ordine: setului de fabrică îi lipsește U-G, iar codul vechi citea greșit băncile de după ea.
 Pa: la style și pad PC-ul sunetului e la +2 față de MSB (la performance și STS la +3). Vechiul pa_transfer scria la +3 și la style-uri: nu schimba sunetul, ci strica octetul de după. Reparat aici; copia din Korg Pa Manager\Pa Tools are încă greșeala. Cele 5 style-uri din Ceamakito PA3X 2027 au octetul acela schimbat (sunetele lor sunt corecte, fiindcă au rămas pe același loc).
+Sample-urile Pa comprimate (codul 0x80 la octetul 9; 0x10 = 16 biți): 8 biți pe punct, diferența față de punctul dinainte, pas e^(|cod|/23,3)-1, aflat din bucle și din sunetele cu înălțime; bun pentru ascultat, nu e tabelul exact (pa_sunet.py).
+Originalele celor 5 style-uri: 4 în Luis last, FAVORITE01 locurile 5, 11, 13, 14; ES PAM în Mugurel, FAVORITE11 locul 4. Copia reparată: Ceamakito PA3X 2027 reparat.SET.
 SDB1 (numele vechi din set list) are și el octet de control la +11.
 KSF: SMD1 = rata (4), atribute (bitul 0x10 = comprimat), canale, biți, număr de sample-uri, apoi date pe 16 biți big endian.
 

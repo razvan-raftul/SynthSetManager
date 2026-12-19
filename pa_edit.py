@@ -6,7 +6,7 @@ import collections, os
 from contextlib import contextmanager
 import pa_lib as pl
 import pa_ops as po
-import pa_verifica
+import pa_sunet, pa_verifica
 from kronos_edit import ascii_nume, bloc, scrie_sigur
 
 LUNG_NUME = 16
@@ -354,6 +354,26 @@ class Editor:
 
     def cine_sample(s, key):
         return ['%s %s %s' % ('Trusa de tobe' if b == 'USERDK' else 'Sunetul', s.poz(b, i), s.nume('sunet', b, i)) for b, i in s._folosite().get(tuple(key), [])]
+
+    def bucati(s, key):
+        """Sample-urile unui multisample sau ale unei tobe: [(text, locul în PCM sau None)]."""
+        fel, i = key
+        k = s.s.kmp
+        out = []
+        for x in (k.samples_ms(i) if fel == 'ms' else k.d_samples(k.D[i])):
+            if x >= len(k.S):
+                continue
+            are = s.marime.get(x, 0)
+            out.append(('%s, %s' % (k.s_nume(k.S[x]).strip() or 'fără nume', pl.mb(are) if are else 'lipsă'), k.s_pcm(k.S[x]) if are else None))
+        return out
+
+    def wav(s, loc):
+        return pa_sunet.wav(s.s.pcm()[loc][3].chunk)
+
+    def prima(s, tip, b, i):
+        """Primul sample al unui sunet, pentru ascultare."""
+        z = s.zone(b, i) if tip == 'sunet' else []
+        return (z[0]['fel'], z[0]['ms']) if z else None
 
     def verifica(s):
         return pa_verifica.verifica(s.cale)

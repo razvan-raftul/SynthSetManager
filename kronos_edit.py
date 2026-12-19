@@ -433,6 +433,18 @@ class Editor:
                 jos = sus + 1
         return out
 
+    def wav(s, cale):
+        return ksf_wav(cale)
+
+    def prima(s, tip, b, i):
+        """Primul sample user al unui program sau combi, pentru ascultare."""
+        for pb, pi in ([(b, i)] if tip == 'prog' else [t[1:] for t in s.timbre(b, i)]):
+            if pb in s.p.pidx:
+                for z in s.zone(pb, pi):
+                    if z['ms'] is not None and s.ss.has(z['ms']):
+                        return z['ms']
+        return None
+
     # ------------------------------------------------------------------ set list-uri
     def _gaseste_liste(s):
         s.sbk = s.sdb = None

@@ -22,6 +22,8 @@ class Banci(Pagina):
             L.append(('Sample-uri', 'Enter', (0, wx.WXK_RETURN), s.detalii))
         elif tip in ('perf', 'style', 'pad'):
             L.append(('Sunete folosite', 'Enter', (0, wx.WXK_RETURN), s.sunete))
+        if tip in ('combi', 'prog', 'sunet'):
+            L.append(('Ascultă un sample', 'Spațiu', (0, wx.WXK_SPACE), lambda: asculta_sunet(s, s.ed, s.tip, s.banca, s.alese()[0])))
         if tip in ('combi', 'prog', 'sunet', 'pad'):
             L.append(('Unde e folosit', 'Ctrl+U', (C, ord('U')), s.unde))
         L += [('Mută în sus', 'Alt+Sus', (A, wx.WXK_UP), lambda: s.pas(-1)),
@@ -252,7 +254,7 @@ class Zone(Fereastra):
         super().__init__(parinte, 'Sample-urile din ' + ed.nume('prog' if s.kronos else 'sunet', b, i), (620, 440))
         s.ed, s.loc = ed, (b, i)
         s.l = eticheta(s, s.b, 'Sample-uri:', lambda: Lista(s, [('Unde', 170), ('Sample', 400)] if s.kronos else [('Sample', 560)], multi=False), 1)
-        s.butoane(('Leagă alt sample…', s.leaga), *([('Ascultă', s.asculta)] if s.kronos else []), ('Închide', None))
+        s.butoane(('Leagă alt sample…', s.leaga), ('Ascultă', s.asculta), ('Închide', None))
         s.Bind(wx.EVT_CHAR_HOOK, s.tasta)
         s.umple()
         s.l.SetFocus()
@@ -260,7 +262,7 @@ class Zone(Fereastra):
     def tasta(s, e):
         if wx.Window.FindFocus() is s.l and e.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
             s.leaga()
-        elif wx.Window.FindFocus() is s.l and e.GetKeyCode() == wx.WXK_SPACE and s.kronos:
+        elif wx.Window.FindFocus() is s.l and e.GetKeyCode() == wx.WXK_SPACE:
             s.asculta()
         else:
             e.Skip()
@@ -277,7 +279,7 @@ class Zone(Fereastra):
     def asculta(s):
         z = s.ales()
         if z and z['ms'] is not None:
-            canta(s, s.ed, z['ms'])
+            canta(s, s.ed, z['ms'] if s.kronos else (z['fel'], z['ms']))
 
     def leaga(s):
         z = s.ales()
@@ -302,15 +304,22 @@ def canta(parinte, ed, ms):
         L = [c for _, c in ed.bucati(ms) if c]
         if not L:
             raise ValueError('Sample-ul nu are sunet.')
-        asculta(ke.ksf_wav(L[len(L) // 2]))
+        asculta(ed.wav(L[len(L) // 2]))
     except Exception as e:
         eroare(parinte, e)
+
+
+def asculta_sunet(parinte, ed, tip, b, i):
+    k = ed.prima(tip, b, i)
+    if k is None:
+        raise ValueError('Nu are sample-uri user.')
+    canta(parinte, ed, k)
 
 
 def alege_sample(parinte, ed, fel=None):
     toate = [('%s, %s' % (n, kl.mb(o)), k) for k, n, o, f in ed.sampleuri() if fel is None or k[0] == fel]
     d = Alege(parinte, 'Alege sample-ul', lambda t: [x for x in toate if t.lower() in x[0].lower()],
-              (lambda m: canta(parinte, ed, m)) if hasattr(ed, 'k') else None)
+              lambda m: canta(parinte, ed, m))
     v = d.cere()
     taci()
     return v
@@ -329,9 +338,8 @@ class Sampleuri(Pagina):
         s.filtru.Bind(wx.EVT_CHOICE, lambda e: s.ed and s.reincarca())
         s.l = eticheta(s, s.b, 'Sample-uri:', lambda: Lista(s, [('Nume', 320), ('Mărime', 100), ('Folosit', 170)], multi=False), 1)
         L = [('Cine îl folosește', 'Enter', (0, wx.WXK_RETURN), s.cine)]
-        if kr:
-            L += [('Ascultă', 'Spațiu', (0, wx.WXK_SPACE), lambda: s.ales() is not None and canta(s, s.ed, s.ales())),
-                  ('Ce are pe clape', 'Ctrl+K', (C, ord('K')), s.clape)]
+        L += [('Ascultă', 'Spațiu', (0, wx.WXK_SPACE), lambda: s.ales() is not None and canta(s, s.ed, s.ales())),
+              ('Ce are pe clape' if kr else 'Sample pe sample', 'Ctrl+K', (C, ord('K')), s.clape)]
         s.comenzi(s.l, L)
         s.total = eticheta(s, s.b, 'Memorie:', lambda: wx.TextCtrl(s, style=wx.TE_READONLY))
 
@@ -365,15 +373,15 @@ class Sampleuri(Pagina):
         if k is None:
             return
         L = s.ed.bucati(k)
-        d = Fereastra(s, 'Ce are pe clape')
-        d.l = l = eticheta(d, d.b, 'Clape:', lambda: wx.ListBox(d, choices=[x[0] for x in L] or ['Nimic']), 1)
+        d = Fereastra(s, 'Ce are pe clape' if s.sec.fel == 'kronos' else 'Sample pe sample')
+        d.l = l = eticheta(d, d.b, 'Clape:' if s.sec.fel == 'kronos' else 'Sample-uri:', lambda: wx.ListBox(d, choices=[x[0] for x in L] or ['Nimic']), 1)
         l.SetSelection(0)
 
         def canta1():
             c = L[l.GetSelection()][1] if L else None
             if c:
                 try:
-                    asculta(ke.ksf_wav(c))
+                    asculta(s.ed.wav(c))
                 except Exception as e:
                     eroare(d, e)
         d.butoane(('Ascultă', canta1), ('Închide', None))
@@ -407,7 +415,7 @@ class Adu(Pagina):
         s.l.Bind(wx.EVT_LIST_ITEM_UNCHECKED, lambda e: s.bifa(e.GetIndex(), False))
         s.ct = eticheta(s, s.b, 'Ales:', lambda: wx.TextCtrl(s, style=wx.TE_READONLY, value='Nimic'))
         s.unde = eticheta(s, s.b, 'Pun în banca:', lambda: wx.Choice(s))
-        s.comenzi(s.l, [('Ce am ales', '', None, s.lista_alese), ('Renunță la tot', '', None, s.nimic),
+        s.comenzi(s.l, [('Ascultă', 'Ctrl+L', (C, ord('L')), s.asculta), ('Ce am ales', '', None, s.lista_alese), ('Renunță la tot', '', None, s.nimic),
                         ('Adu în setul deschis', '', None, lambda: s.adu(False)), ('Adu într-un set nou…', '', None, lambda: s.adu(True))])
         s.umplu = False
 
@@ -506,6 +514,11 @@ class Adu(Pagina):
             imp = r['linii'][k]['imparte']
             t = kl.mb(r['linii'][k]['cost']) + (', împarte sample-uri cu ' + ', '.join(imp) if imp else '') + '. Total ' + kl.mb(r['impreuna'])
         spune(t)
+
+    def asculta(s):
+        i = s.l.GetFocusedItem()
+        if s.src and 0 <= i < len(s.E):
+            asculta_sunet(s, s.src, s.E[i]['tip'], s.E[i]['banca'], s.E[i]['nr'])
 
     def lista_alese(s):
         if not s.alesi:
