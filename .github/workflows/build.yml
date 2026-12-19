@@ -77,3 +77,18 @@ jobs:
           files: |
             out/SynthSetManager-Setup.exe
             version.txt
+      - name: Proba de actualizare (o versiune veche trebuie sa ajunga singura la cea noua)
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $d = "$env:LOCALAPPDATA\Programs\Synth Set Manager"
+          Set-Content "$d\_internal\versiune.txt" "1.0.0" -NoNewline
+          Start-Process "$d\SynthSetManager.exe"
+          for ($k = 0; $k -lt 36; $k++) {
+            Start-Sleep 5
+            $v = Get-Content "$d\_internal\versiune.txt" -ErrorAction SilentlyContinue
+            $p = Get-Process SynthSetManager -ErrorAction SilentlyContinue
+            if ($v -eq $env:VER -and $p) { "ACTUALIZARE OK $v dupa $(5*($k+1)) s"; Start-Sleep 5; if (-not (Get-Process SynthSetManager -ErrorAction SilentlyContinue)) { throw "nu a ramas deschisa" }; Stop-Process -Name SynthSetManager -Force; exit 0 }
+          }
+          Get-Content "$env:APPDATA\SynthSetManager\erori.txt" -ErrorAction SilentlyContinue
+          throw "nu s-a actualizat: $v"
