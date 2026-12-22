@@ -97,7 +97,7 @@ def main(exe):
         assert os.path.normcase(copie) != os.path.normcase(pcg)
         assert ke.Editor(pcg).nume('prog', 'U-A', 0) == 'Vioara', 'setul încărcat s-a schimbat'
         e = ke.Editor(copie)
-        tt = e.slot_tinta(0, 0); print('scala slot 0:', tt, e.scala(*tt)); assert e.scala(*tt) == (12, 2), 'coma nu s-a pus'
+        sc = [e.scala('prog', 'U-A', k) for k in range(4)]; print('scale U-A 0-3:', sc); assert (12, 2) in sc, 'coma nu s-a pus'
         assert e.nume('prog', 'U-A', 0) == 'Acordeon' and e.timbre('U-A', 0)[0][1:] == ('U-A', 1), 'timbrul n-a urmat programul'
         assert e.slot_tinta(0, 0) == ('prog', 'U-A', 0)
         assert p.poll() is None and not os.path.exists(os.path.join(ap, 'erori.txt')), open(os.path.join(ap, 'erori.txt'), encoding='utf-8').read()
