@@ -87,7 +87,9 @@ def main(exe):
         assert any(t in ('List', 'DataGrid') and n == 'Sunete:' for t, n in N), 'lista nu are nume'
         ImageGrab.grab().save('proba.png')
         T('^k'); time.sleep(1.5); T('^k'); time.sleep(.5)
-        s.set_focus(); T('{HOME}'); T('{F5}'); time.sleep(1); T('2'); T('c'); T('{ESC}')
+        sb = lambda: ' | '.join(x.window_text() for x in w.descendants(class_name='msctls_statusbar32'))
+        s.set_focus(); T('{HOME}'); print('inainte F5:', sb()); T('{F5}'); time.sleep(1); print('F5:', sb(), [x.window_text() for x in app.windows()])
+        T('2'); print('2:', sb()); T('c'); print('c:', sb()); T('{ESC}')
         T('{F6}'); time.sleep(1); T('-'); T('3'); T('{ESC}')
         print('F5/F6 ok')
         assert p.poll() is None and not os.path.exists(os.path.join(ap, 'erori.txt')), 'Ctrl+K a stricat ceva'
