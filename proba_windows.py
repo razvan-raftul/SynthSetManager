@@ -43,7 +43,7 @@ def main(exe):
     ap = os.path.join(d, 'appdata', 'SynthSetManager')
     os.makedirs(ap)
     json.dump(dict(kronos_dirs=[d], pa_dirs=[], kronos_out=d, pa_out=d, kronos_set=pcg, pa_set='', tab=0), open(os.path.join(ap, 'setari.json'), 'w'))
-    env = dict(os.environ, APPDATA=os.path.join(d, 'appdata'))
+    env = dict(os.environ, APPDATA=os.path.join(d, 'appdata'), SSM_JURNAL='1')
     p = subprocess.Popen([exe, '--fara-actualizare'], env=env)
     try:
         app = Application(backend='win32').connect(process=p.pid, timeout=40)
@@ -104,6 +104,7 @@ def main(exe):
         assert os.path.normcase(copie) != os.path.normcase(pcg)
         assert ke.Editor(pcg).nume('prog', 'U-A', 0) == 'Vioara', 'setul încărcat s-a schimbat'
         e = ke.Editor(copie)
+        tj = os.path.join(ap, 'taste.txt'); print('taste:', open(tj).read() if os.path.exists(tj) else 'nimic')
         sc = [e.scala('prog', 'U-A', k) for k in range(4)]; print('scale U-A 0-3:', sc); assert (12, 2) in sc, 'coma nu s-a pus'
         assert e.nume('prog', 'U-A', 0) == 'Acordeon' and e.timbre('U-A', 0)[0][1:] == ('U-A', 1), 'timbrul n-a urmat programul'
         assert e.slot_tinta(0, 0) == ('prog', 'U-A', 0)
