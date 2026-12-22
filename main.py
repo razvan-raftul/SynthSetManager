@@ -88,11 +88,11 @@ class Sectiune(wx.Panel):
 
     def seturi(s):
         mod = kl if s.fel == 'kronos' else po
-        mele = mod.gaseste_seturi([lucru(s.fel)])
+        ascunse = set(SETARI.get('ascunse', []))
+        mele = [x for x in mod.gaseste_seturi([lucru(s.fel)]) if os.path.normcase(os.path.abspath(x['id'])) not in ascunse]
         for x in mele:
             x['nume'] += ', copia mea'
         ids = {os.path.normcase(os.path.abspath(x['id'])) for x in mele}
-        ascunse = set(SETARI.get('ascunse', []))
         return mele + [x for x in mod.gaseste_seturi(SETARI[s.fel + '_dirs'])
                        if os.path.normcase(os.path.abspath(x['id'])) not in ids and os.path.normcase(os.path.abspath(x['id'])) not in ascunse]
 
@@ -134,6 +134,10 @@ class Sectiune(wx.Panel):
 
     def deschide(s, sid, pastreaza=False):
         sid = s.copie_de_lucru(sid)
+        A = SETARI.get('ascunse', [])
+        for k in (os.path.normcase(os.path.abspath(sid)),):
+            if k in A:
+                A.remove(k)          # îl deschizi din nou: reapare în listă
         ed = lucreaza(s.cadru, 'Deschid setul', lambda p: s.Editor(sid, p))
         s.ed, s.clip = ed, None
         for p in s.pagini:
@@ -193,7 +197,8 @@ class Sectiune(wx.Panel):
     def mele(s):
         """Seturile încărcate în aplicație (copiile tale de lucru)."""
         return [(x['nume'][:-len(', copia mea')] if x['nume'].endswith(', copia mea') else x['nume'], x['id'])
-                for x in (kl if s.fel == 'kronos' else po).gaseste_seturi([lucru(s.fel)])]
+                for x in (kl if s.fel == 'kronos' else po).gaseste_seturi([lucru(s.fel)])
+                if os.path.normcase(os.path.abspath(x['id'])) not in set(SETARI.get('ascunse', []))]
 
     def _tasta_buton(s, e):
         """Pe butonul setului: stânga și dreapta trec prin seturile încărcate, Delete îl scoate din aplicație."""
@@ -241,40 +246,23 @@ class Sectiune(wx.Panel):
             eroare(s, x)
 
     def sterge_set(s, parinte, sid):
-        """Delete în lista de seturi: copia ta de lucru merge în Coșul de reciclare; un set original doar dispare din listă."""
+        """Delete: setul dispare doar din aplicație. Fișierele rămân pe laptop, neatinse."""
         nume = os.path.basename(os.path.dirname(sid) if s.fel == 'kronos' else sid)
-        if not in_lucru(s.fel, sid):
-            if not intreaba(parinte, 'Setul %s nu e copia ta de lucru, așa că nu îl șterg de pe calculator. Îl scot doar din listă?' % nume, 'Scoate din listă', 'Renunță'):
-                return False
-            SETARI.setdefault('ascunse', []).append(os.path.normcase(os.path.abspath(sid)))
-            scrie_setari()
-            spune('Scos din listă')
-            return True
-        if not intreaba(parinte, 'Șterg setul %s? Merge în Coșul de reciclare, de unde îl poți recupera.' % nume, 'Șterge', 'Renunță'):
+        if not intreaba(parinte, 'Scot setul %s din aplicație? Pe laptop rămâne cum e.' % nume, 'Scoate', 'Renunță'):
             return False
-        deschis = s.ed and os.path.normcase(os.path.abspath(s.ed.id)) == os.path.normcase(os.path.abspath(sid))
-        if deschis:
+        cheie = os.path.normcase(os.path.abspath(sid))
+        if s.ed and os.path.normcase(os.path.abspath(s.ed.id)) == cheie:
             s.ed, s.clip = None, None
             for p in s.pagini:
                 p.goleste()
             s.but.SetLabel('Deschide un set…')
             SETARI[s.fel + '_set'] = ''
-        tinta = sid
-        if s.fel == 'kronos':
-            f = os.path.dirname(sid)
-            tinta = f if os.path.normcase(f) != os.path.normcase(lucru(s.fel)) else sid
-        la_cos(tinta)
-        if s.fel == 'kronos' and tinta == sid:
-            b = os.path.splitext(sid)[0]
-            for x in (b + '.KSC', b + '_UserBank.KSC'):
-                if os.path.exists(x):
-                    la_cos(x)
-        copii = SETARI.get('copii', {})
-        for k in [k for k, v in copii.items() if os.path.normcase(os.path.abspath(v)) == os.path.normcase(os.path.abspath(sid))]:
-            del copii[k]
+        A = SETARI.setdefault('ascunse', [])
+        if cheie not in A:
+            A.append(cheie)
         scrie_setari()
         s.cadru.titlu()
-        spune('Șters')
+        spune('Scos din aplicație')
         return True
 
     # --- salvare

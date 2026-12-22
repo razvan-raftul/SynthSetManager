@@ -108,7 +108,8 @@ def main(exe):
         assert e.nume('prog', 'U-A', 0) == 'Acordeon' and e.timbre('U-A', 0)[0][1:] == ('U-A', 1), 'timbrul n-a urmat programul'
         assert e.slot_tinta(0, 0) == ('prog', 'U-A', 0)
         w.set_focus(); T('^o'); time.sleep(1.5); T('{DELETE}'); time.sleep(1); T('{ENTER}'); time.sleep(2); T('{ESC}'); time.sleep(.5)
-        print('dupa Delete:', os.path.exists(copie), titlu()); assert not os.path.exists(copie), 'copia nu s-a sters'
+        print('dupa Delete:', os.path.exists(copie), titlu()); assert os.path.exists(copie), 'copia a disparut de pe disc'
+        assert os.path.normcase(os.path.abspath(copie)) in json.load(open(os.path.join(ap, 'setari.json'), encoding='utf-8'))['ascunse']
         assert os.path.exists(pcg), 'originalul a disparut'
         assert p.poll() is None and not os.path.exists(os.path.join(ap, 'erori.txt')), open(os.path.join(ap, 'erori.txt'), encoding='utf-8').read()
         w.close(); time.sleep(2)
