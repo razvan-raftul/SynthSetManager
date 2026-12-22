@@ -1,5 +1,5 @@
 """Ferestrele pentru cântare: F5 scala (coma, terța, tonul), F6 transpunerea."""
-import os, time
+import time
 import wx
 from comun import *
 
@@ -36,8 +36,11 @@ class Mica(wx.Dialog):
 
     def _tasta(s, e):
         k = e.GetKeyCode()
-        if os.environ.get('SSM_JURNAL'):
-            open(os.path.join(DATE, 'taste.txt'), 'a').write('%s %d alt=%s\n' % (type(s).__name__, k, e.AltDown()))
+        if k == 0 or k == wx.WXK_NONE:          # tastele trimise ca text (unele programe, cititoare)
+            k = e.GetUnicodeKey()
+            if 97 <= k <= 122:
+                k -= 32
+            e.GetKeyCode = lambda k=k: k
         if k == wx.WXK_ESCAPE:
             s.EndModal(wx.ID_CANCEL)
             return
