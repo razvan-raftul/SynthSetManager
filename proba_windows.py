@@ -89,8 +89,13 @@ def main(exe):
         T('^k'); time.sleep(1.5); T('^k'); time.sleep(.5)
         sb = lambda: ' | '.join(x.window_text() for x in w.descendants(class_name='msctls_statusbar32'))
         s.set_focus(); T('{HOME}'); print('inainte F5:', sb()); T('{F5}'); time.sleep(1); print('F5:', sb(), [x.window_text() for x in app.windows()])
-        T('2'); print('2:', sb()); T('c'); print('c:', sb()); T('{ESC}')
-        T('{F6}'); time.sleep(1); T('-'); T('3'); T('{ESC}')
+        T('2'); print('2:', sb())
+        try:
+            dl = app.window(title='Scala'); print('focus dialog:', dl.has_keyboard_focus() if hasattr(dl, 'has_keyboard_focus') else '?'); dl.set_focus()
+        except Exception as x:
+            print('dialog?', x)
+        T('2'); print('2 bis:', sb()); T('c'); print('c:', sb()); T('{ESC}')
+        T('{F6}'); time.sleep(1); T('-'); T('3'); print('F6:', sb()); T('{ESC}')
         print('F5/F6 ok')
         assert p.poll() is None and not os.path.exists(os.path.join(ap, 'erori.txt')), 'Ctrl+K a stricat ceva'
         T('^s'); time.sleep(1.5); print('titlu:', titlu()); assert 'nesalvat' not in titlu()
