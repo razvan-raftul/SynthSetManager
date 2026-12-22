@@ -1,5 +1,5 @@
 """Lucruri folosite în toată aplicația: setările, vorbirea prin NVDA, listele, ferestrele mici și lucrările în fundal."""
-import ctypes, json, os, sys, tempfile, threading, time, traceback
+import ctypes, json, os, re, shutil, sys, tempfile, threading, time, traceback
 import wx
 
 AICI = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
@@ -24,6 +24,18 @@ def documente():
     except Exception:
         pass
     return os.path.join(os.path.expanduser('~'), 'Documents')
+
+
+def lucru(fel):
+    """Folderul unde stau copiile de lucru; seturile încărcate de altundeva nu se modifică niciodată."""
+    p = os.path.join(documente(), 'Synth Set Manager', 'Kronos' if fel == 'kronos' else 'Seria Pa')
+    os.makedirs(p, exist_ok=True)
+    return p
+
+
+def in_lucru(fel, cale):
+    a, b = os.path.normcase(os.path.abspath(cale)), os.path.normcase(os.path.abspath(lucru(fel)))
+    return a == b or a.startswith(b + os.sep)
 
 
 def _implicite():
@@ -208,6 +220,29 @@ class Lista(wx.ListCtrl):
             s.InsertColumn(k, n, width=w)
         if bife:
             s.EnableCheckBoxes(True)
+        s._cifre, s._ceas = '', None
+        s.Bind(wx.EVT_CHAR, s._car)
+
+    def _car(s, e):
+        """Scrii un număr (2, 11, 127) și sari la rândul cu numărul acela."""
+        k = e.GetUnicodeKey()
+        if e.GetModifiers() or not (48 <= k <= 57):
+            e.Skip()
+            return
+        s._cifre += chr(k)
+        if s._ceas:
+            s._ceas.Stop()
+        s._ceas = wx.CallLater(700, s._sari)
+
+    def _sari(s):
+        n, s._cifre = s._cifre, ''
+        tinta = int(n)
+        for i in range(s.GetItemCount()):
+            m = re.search(r'(\d+)\D*$', s.GetItemText(i, 0).split(',')[0])
+            if m and int(m.group(1)) == tinta:
+                s.alege([i], i)
+                return
+        spune('Nu există %s' % n)
 
     def pune(s, randuri, focus=None, sel=None):
         """Schimbă doar ce e diferit, ca să nu se piardă locul."""
@@ -367,10 +402,6 @@ class Pagina(wx.Panel):
                 h.Add(x, 0, wx.ALL, 3)
             if tasta:
                 s.taste.setdefault(lista, {})[tasta] = f
-        if butoane:
-            x = wx.Button(s, label='Mai multe…')
-            x.Bind(wx.EVT_BUTTON, lambda e: meniu(e))
-            h.Add(x, 0, wx.ALL, 3)
         s.b.Add(h, 0, wx.LEFT, 4)
 
         def meniu(e):
@@ -379,7 +410,7 @@ class Pagina(wx.Panel):
                 it = m.Append(wx.ID_ANY, text + ('\t' + sc if sc else ''))
                 m.Bind(wx.EVT_MENU, lambda e, f=f: wx.CallAfter(s.sigur, f), it)
             w = e.GetEventObject()
-            s.PopupMenu(m, s.ScreenToClient(w.ClientToScreen((10, 10))))
+            s.PopupMenu(m, s.ScreenToClient(w.ClientToScreen((10, 10))) if isinstance(w, wx.Window) else wx.DefaultPosition)
             m.Destroy()
         lista.Bind(wx.EVT_CONTEXT_MENU, meniu)
 

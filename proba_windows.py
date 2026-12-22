@@ -57,8 +57,9 @@ def main(exe):
         L = [x for x in w.descendants(class_name='SysListView32') if x.is_visible()]
         assert len(L) == 2, L
         a, s = sorted(L, key=lambda x: x.rectangle().top)
-        print('liste:', a.get_item(0).text(), a.item_count(), '|', [s.get_item(i).text(1) if hasattr(s.get_item(i), 'sub') else s.item(i, 1).text() for i in range(4)])
-        nume = lambda n=4: [s.item(i, 1).text() for i in range(n)]
+        print('liste:', a.get_item(0).text(), a.item_count(), '|', [s.item(i, 0).text() for i in range(4)])
+        assert s.item(0, 0).text() == '000, Vioara', s.item(0, 0).text()
+        nume = lambda n=4: [s.item(i, 0).text().split(', ', 1)[1] for i in range(n)]
         s.set_focus()
         time.sleep(.5)
         T = lambda k: (keyboard.send_keys(k, pause=.08), time.sleep(.6))
@@ -70,6 +71,10 @@ def main(exe):
         print('dupa taie si lipeste:', nume()); assert nume() == ['Acordeon', 'Sax', 'Vioara', 'Tambal']
         T('^z'); assert nume() == ['Acordeon', 'Vioara', 'Sax', 'Tambal']
         T('{F2}'); T('^aLautar{ENTER}'); print('redenumit:', nume()); assert 'Lautar' in nume()
+        T('12'); time.sleep(1)
+        f = [i for i in range(s.item_count()) if s.get_item(i).is_selected()]
+        print('dupa 12:', f); assert f == [12], f
+        T('{HOME}')
         T('%3')
         B = [x for x in w.descendants(class_name='SysListView32') if x.is_visible()][0]
         B.set_focus(); T('{HOME}'); T('%{DOWN}')
@@ -82,7 +87,11 @@ def main(exe):
         assert any(t in ('List', 'DataGrid') and n == 'Sunete:' for t, n in N), 'lista nu are nume'
         ImageGrab.grab().save('proba.png')
         T('^s'); time.sleep(1.5); print('titlu:', titlu()); assert 'nesalvat' not in titlu()
-        e = ke.Editor(pcg)
+        copie = list(json.load(open(os.path.join(ap, 'setari.json'), encoding='utf-8'))['copii'].values())[0]
+        print('copia:', copie)
+        assert os.path.normcase(copie) != os.path.normcase(pcg)
+        assert ke.Editor(pcg).nume('prog', 'U-A', 0) == 'Vioara', 'setul încărcat s-a schimbat'
+        e = ke.Editor(copie)
         assert e.nume('prog', 'U-A', 0) == 'Acordeon' and e.timbre('U-A', 0)[0][1:] == ('U-A', 1), 'timbrul n-a urmat programul'
         assert e.slot_tinta(0, 0) == ('prog', 'U-A', 0)
         assert p.poll() is None and not os.path.exists(os.path.join(ap, 'erori.txt')), open(os.path.join(ap, 'erori.txt'), encoding='utf-8').read()

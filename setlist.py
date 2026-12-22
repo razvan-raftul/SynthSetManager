@@ -1,4 +1,5 @@
 """Tabul Set list-uri (Kronos)."""
+import time
 import wx
 from comun import *
 from comun import A, C, S
@@ -13,8 +14,8 @@ class SetListuri(Pagina):
         s.comenzi(s.a, [('Redenumește set list-ul', 'F2', (0, wx.WXK_F2), s.nume_lista),
                         ('Mută set list-ul în sus', 'Alt+Sus', (A, wx.WXK_UP), lambda: s.pas_lista(-1)),
                         ('Mută set list-ul în jos', 'Alt+Jos', (A, wx.WXK_DOWN), lambda: s.pas_lista(1)),
-                        ('Mută set list-ul la…', 'Ctrl+M', (C, ord('M')), s.lista_la)], ('Redenumește set list-ul', 'Mută set list-ul la…'))
-        s.l = eticheta(s, s.b, 'Sloturi:', lambda: Lista(s, [('Slot', 60), ('Nume', 280), ('Sunet', 150), ('Volum', 90)]), 2)
+                        ('Mută set list-ul la…', 'Ctrl+M', (C, ord('M')), s.lista_la)], ('Mută set list-ul la…',))
+        s.l = eticheta(s, s.b, 'Sloturi:', lambda: Lista(s, [('Slot', 420)]), 2)
         s.comenzi(s.l, [('Pune un sunet…', 'Enter', (0, wx.WXK_RETURN), s.pune),
                         ('Inserează un sunet…', 'Insert', (0, wx.WXK_INSERT), s.insereaza),
                         ('Redenumește', 'F2', (0, wx.WXK_F2), s.redenumeste),
@@ -27,8 +28,12 @@ class SetListuri(Pagina):
                         ('Volum…', '', None, s.volum),
                         ('Golește', 'Delete', (0, wx.WXK_DELETE), s.goleste_sel),
                         ('Scoate și strânge', 'Shift+Delete', (S, wx.WXK_DELETE), s.scoate),
-                        ('Du-te la sunet', 'Ctrl+G', (C, ord('G')), s.du_te)],
-                  ('Pune un sunet…', 'Redenumește', 'Mută la…', 'Volum…', 'Golește'))
+                        ('Du-te la sunet', 'Ctrl+G', (C, ord('G')), s.du_te),
+                        ('Spune din ce bancă e (de două ori: combi sau program)', 'F3', (0, wx.WXK_F3), s.f3),
+                        ('Spune volumul', 'F4', (0, wx.WXK_F4), s.f4),
+                        ('Ia numele din bancă', 'Ctrl+B', (C, ord('B')), s.nume_din_banca)],
+                  ('Pune un sunet…', 'Redenumește', 'Mută la…', 'Golește'))
+        s.R, s._f3, s._f3t = [], None, 0
         s.taste[s.l][(C, ord('A'))] = lambda: s.l.alege(range(s.l.GetItemCount()), s.l.GetFocusedItem())
         s.L = -1
         s.a.Bind(wx.EVT_LIST_ITEM_FOCUSED, s._alta)
@@ -36,7 +41,7 @@ class SetListuri(Pagina):
     def _alta(s, e):
         if e.GetIndex() != s.L and s.ed and not s.veche:
             s.L = e.GetIndex()
-            s.l.pune(s.ed.sloturi(s.L), 0)
+            s.pune_sloturi(0)
 
     def goleste(s):
         super().goleste()
@@ -50,12 +55,16 @@ class SetListuri(Pagina):
             return
         s.L = max(0, min(s.L, s.ed.nr_liste - 1))
         s.a.pune(s.ed.liste(), s.L)
-        s.l.pune(s.ed.sloturi(s.L))
+        s.pune_sloturi()
+
+    def pune_sloturi(s, focus=None, sel=None):
+        s.R = s.ed.sloturi(s.L)
+        s.l.pune([('%s, %s' % (r[0], r[1]),) for r in s.R], focus, sel)
 
     def schimbat(s, focus=None, sel=None):
         s.sec.schimbat(s)
         s.a.pune(s.ed.liste(), s.L)
-        s.l.pune(s.ed.sloturi(s.L), focus, sel)
+        s.pune_sloturi(focus, sel)
 
     # --- liste
     def nume_lista(s):
@@ -82,7 +91,7 @@ class SetListuri(Pagina):
         return max(0, s.l.GetFocusedItem())
 
     def pline(s):
-        L = [i for i in s.l.alese() if s.l.GetItemText(i, 1) != 'gol']
+        L = [i for i in s.l.alese() if i < len(s.R) and s.R[i][1] != 'gol']
         if not L:
             raise ValueError('Slotul e gol.')
         return L
@@ -103,10 +112,64 @@ class SetListuri(Pagina):
 
     def redenumeste(s):
         i = s.pline()[0]
-        t = cere_text(s, 'Numele slotului:', s.ed.slot_nume(s.L, i))
-        if t:
-            s.ed.redenumeste_slot(s.L, i, t)
-            s.schimbat(i)
+        tt = s.ed.slot_tinta(s.L, i)
+        vol = s.ed.d[s.ed._slot(s.L, i) + 28]
+        d = Fereastra(s, 'Slotul %03d' % i, (460, 300))
+        a = eticheta(d, d.b, 'Numele slotului din set list:', lambda: wx.TextCtrl(d, value=s.ed.slot_nume(s.L, i)))
+        b = eticheta(d, d.b, 'Numele din bancă, %s %s:' % (ke.NUME_TIP[tt[0]], s.ed.poz(*tt[1:])) if tt else 'Numele din bancă:',
+                     lambda: wx.TextCtrl(d, value=s.ed.nume(*tt) if tt else ''))
+        b.Enable(bool(tt))
+        v = eticheta(d, d.b, 'Volumul, de la 0 la 127:', lambda: wx.SpinCtrl(d, min=0, max=127, initial=vol))
+        h = wx.StdDialogButtonSizer()
+        ok = wx.Button(d, wx.ID_OK, 'Gata'); ok.SetDefault(); h.AddButton(ok)
+        h.AddButton(wx.Button(d, wx.ID_CANCEL, 'Renunță')); h.Realize()
+        d.b.Add(h, 0, wx.ALL | wx.ALIGN_RIGHT, 6)
+        d.Layout(); d.CentreOnParent()
+        a.SetFocus(); a.SelectAll()
+        if d.ShowModal() != wx.ID_OK:
+            d.Destroy()
+            return
+        n1, n2, nv = a.GetValue().strip(), b.GetValue().strip(), v.GetValue()
+        d.Destroy()
+        if n1 and n1 != s.ed.slot_nume(s.L, i):
+            s.ed.redenumeste_slot(s.L, i, n1)
+        if tt and n2 and n2 != s.ed.nume(*tt):
+            s.ed.redenumeste(tt[0], tt[1], tt[2], n2, si_sloturi=False)
+        if nv != vol:
+            s.ed.volum(s.L, [i], nv)
+        s.schimbat(i)
+
+    def f3(s):
+        acum = time.monotonic()
+        if s._f3 and acum - s._f3t < 0.4:
+            s._f3.Stop(); s._f3 = None
+            tt = s.ed.slot_tinta(s.L, s.foc())
+            spune('combi' if tt and tt[0] == 'combi' else 'program' if tt else 'song')
+            return
+        s._f3t = acum
+        s._f3 = wx.CallLater(400, s._spune_banca, s.foc())
+
+    def _spune_banca(s, i):
+        s._f3 = None
+        tt = s.ed.slot_tinta(s.L, i) if not s.ed.slot_gol(s.L, i) else None
+        if not tt:
+            spune('gol' if s.ed.slot_gol(s.L, i) else 'song')
+            return
+        spune('%s %03d, %s' % (tt[1].replace('-', ''), tt[2], s.ed.nume(*tt)))
+
+    def f4(s):
+        i = s.foc()
+        spune('gol' if s.ed.slot_gol(s.L, i) else 'volum %d' % s.ed.d[s.ed._slot(s.L, i) + 28])
+
+    def nume_din_banca(s):
+        L = [i for i in s.pline() if s.ed.slot_tinta(s.L, i)]
+        if not L:
+            raise ValueError('Slotul nu are un combi sau un program.')
+        with s.ed.actiune('numele luat din bancă'):
+            for i in L:
+                s.ed._nume_slot(s.L, i, ke.ascii_nume(s.ed.nume(*s.ed.slot_tinta(s.L, i)), ke.LUNG_NUME))
+        s.schimbat(L[0], L)
+        spune('%s, numele luat din bancă' % s.ed.slot_nume(s.L, L[0]) if len(L) == 1 else '%d sloturi au luat numele din bancă' % len(L))
 
     def _muta(s, L, poz):
         N = s.ed.muta_sloturi(s.L, L, poz)
@@ -126,7 +189,7 @@ class SetListuri(Pagina):
     def tine(s, taie):
         L = s.pline()
         s.sec.clip = dict(fel='slot', taie=taie, lista=s.L, L=L, recs=[s.ed.slot_rec(s.L, i) for i in L], ed=s.ed, pas=len(s.ed._istoric))
-        spune('%s %s' % ('Tăiat' if taie else 'Copiat', s.ed.slot_nume(s.L, L[0]) if len(L) == 1 else '%d sloturi' % len(L)))
+        spune('%s %s' % (s.ed.slot_nume(s.L, L[0]) or 'fără nume' if len(L) == 1 else '%d sloturi' % len(L), 'tăiat' if taie else 'copiat'))
 
     def lipeste(s):
         c = s.sec.clip
@@ -145,11 +208,14 @@ class SetListuri(Pagina):
                 raise ValueError('Sloturile tăiate s-au schimbat între timp. Taie-le din nou.')
             s.sec.clip = None
             if c['lista'] == s.L:
-                s._muta(c['L'], i - sum(k < i for k in c['L']))
+                p = i - sum(k < i for k in c['L'])
+                s._muta(c['L'], p)
+                spune('%s lipit pe poziția %03d' % (s.ed.slot_nume(s.L, p) or 'fără nume', p) if len(c['L']) == 1 else '%d sloturi lipite de la poziția %03d' % (len(c['L']), p))
                 return
             recs = c['recs']
             s.ed.muta_in_lista(c['lista'], c['L'], s.L, i)
         s.schimbat(i, list(range(i, i + len(recs))))
+        spune('%s lipit pe poziția %03d' % (s.ed.slot_nume(s.L, i) or 'fără nume', i) if len(recs) == 1 else '%d sloturi lipite de la poziția %03d' % (len(recs), i))
 
     def volum(s):
         L = s.pline()

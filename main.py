@@ -7,6 +7,40 @@ from pagini import Adu, Banci, Sampleuri, Verificare
 from setlist import SetListuri
 
 
+def copiaza_kronos(pcg, dst, progres):
+    """Copiază doar fișierele setului: PCG, KSC-urile lui și folderele cu sample-uri din KSC (nu tot folderul, care poate avea și alte seturi)."""
+    folder, base = os.path.dirname(pcg), os.path.splitext(os.path.basename(pcg))[0]
+    nume = set()
+    for f in os.listdir(folder):
+        if f.lower().startswith(base.lower()):
+            nume.add(f)
+    for k in (base + '.KSC', base + '_UserBank.KSC'):
+        p = os.path.join(folder, k)
+        if os.path.exists(p):
+            for l in open(p, encoding='latin1').read().splitlines():
+                l = l.strip().replace('/', os.sep).replace('\\', os.sep)
+                if l and not l.startswith('#'):
+                    nume.add(l.split(os.sep)[0])
+    fis = []
+    for n in nume:
+        p = os.path.join(folder, n)
+        if os.path.isdir(p):
+            for c, _, F in os.walk(p):
+                fis += [os.path.join(c, f) for f in F]
+        elif os.path.isfile(p):
+            fis.append(p)
+    tot = sum(os.path.getsize(f) for f in fis) or 1
+    facut = 0
+    for f in fis:
+        q = os.path.join(dst, os.path.relpath(f, folder))
+        os.makedirs(os.path.dirname(q), exist_ok=True)
+        import shutil
+        shutil.copy2(f, q)
+        facut += os.path.getsize(f)
+        progres(facut * 100 // tot)
+    os.makedirs(dst, exist_ok=True)
+
+
 class Sectiune(wx.Panel):
     """O claviatură: setul deschis și taburile lui."""
 
@@ -51,9 +85,51 @@ class Sectiune(wx.Panel):
         s.cadru.titlu()
 
     def seturi(s):
-        return (kl if s.fel == 'kronos' else po).gaseste_seturi(SETARI[s.fel + '_dirs'])
+        mod = kl if s.fel == 'kronos' else po
+        mele = mod.gaseste_seturi([lucru(s.fel)])
+        for x in mele:
+            x['nume'] += ', copia mea'
+        ids = {os.path.normcase(os.path.abspath(x['id'])) for x in mele}
+        return mele + [x for x in mod.gaseste_seturi(SETARI[s.fel + '_dirs']) if os.path.normcase(os.path.abspath(x['id'])) not in ids]
+
+    def copie_de_lucru(s, sid):
+        """Setul ales de altundeva nu se atinge: lucrăm pe o copie din Documente\\Synth Set Manager (una singură pentru fiecare set)."""
+        if in_lucru(s.fel, sid):
+            return sid
+        copii = SETARI.setdefault('copii', {})
+        cheie = os.path.normcase(os.path.abspath(sid))
+        c = copii.get(cheie)
+        if c and os.path.exists(c):
+            spune('Deschid copia ta de lucru')
+            return c
+        if s.fel == 'kronos':
+            src = os.path.dirname(sid)
+            nume = nume_folder(os.path.basename(src)) or 'Set'
+        else:
+            src = sid
+            nume = nume_folder(os.path.basename(sid))
+        dst, k = os.path.join(lucru(s.fel), nume), 2
+        while os.path.exists(dst):
+            baza, ext = os.path.splitext(nume) if s.fel == 'pa' else (nume, '')
+            dst = os.path.join(lucru(s.fel), '%s %d%s' % (baza, k, ext))
+            k += 1
+        try:
+            if s.fel == 'kronos':
+                lucreaza(s.cadru, 'Fac copia de lucru', lambda p: copiaza_kronos(sid, dst, p))
+            else:
+                lucreaza(s.cadru, 'Fac copia de lucru', lambda p: kl.copiaza_folder(src, dst, p))
+        except Exception:
+            import shutil
+            shutil.rmtree(dst, ignore_errors=True)
+            raise
+        c = os.path.join(dst, os.path.basename(sid)) if s.fel == 'kronos' else dst
+        copii[cheie] = c
+        scrie_setari()
+        spune('Am făcut copia de lucru în Documente, Synth Set Manager')
+        return c
 
     def deschide(s, sid, pastreaza=False):
+        sid = s.copie_de_lucru(sid)
         ed = lucreaza(s.cadru, 'Deschid setul', lambda p: s.Editor(sid, p))
         s.ed, s.clip = ed, None
         for p in s.pagini:
@@ -119,7 +195,7 @@ class Sectiune(wx.Panel):
             return None
         if s.fel == 'pa' and not t.upper().endswith('.SET'):
             t += '.SET'
-        c = os.path.join(SETARI[s.fel + '_out'], t)
+        c = os.path.join(lucru(s.fel), t)
         if os.path.exists(c):
             raise ValueError('Există deja %s.' % t)
         return c

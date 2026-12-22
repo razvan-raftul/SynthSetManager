@@ -340,7 +340,7 @@ class Sampleuri(Pagina):
         L = [('Cine îl folosește', 'Enter', (0, wx.WXK_RETURN), s.cine)]
         L += [('Ascultă', 'Spațiu', (0, wx.WXK_SPACE), lambda: s.ales() is not None and canta(s, s.ed, s.ales())),
               ('Ce are pe clape' if kr else 'Sample pe sample', 'Ctrl+K', (C, ord('K')), s.clape)]
-        s.comenzi(s.l, L)
+        s.comenzi(s.l, L, ('Cine îl folosește', 'Ce are pe clape', 'Sample pe sample'))
         s.total = eticheta(s, s.b, 'Memorie:', lambda: wx.TextCtrl(s, style=wx.TE_READONLY))
 
     def ales(s):
