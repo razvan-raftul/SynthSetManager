@@ -31,8 +31,7 @@ class Mica(wx.Dialog):
         s.l.SetFocus()
 
     def arata_stare(s, text, vorbeste_tot=True):
-        s.l.SetString(0, text)
-        spune(text)
+        spune(text)             # doar vocea; lista nu se schimbă, ca NVDA să nu citească de două ori
 
     def _tasta(s, e):
         k = e.GetKeyCode()
@@ -136,7 +135,7 @@ class Scala(Mica):
         if k == ord('C') and not e.ControlDown():
             s.coma = not s.coma
             s.pune_coma()
-            s.spune('Comă pe %s' % TONURI[s.ton] if s.coma else 'Comă oprită')
+            s.spune('Comă pornită' if s.coma else 'Comă oprită')
             return True
         if k == ord('T') and not e.ControlDown():
             if s.sunet[0] != 'combi':
