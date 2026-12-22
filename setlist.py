@@ -34,7 +34,7 @@ class SetListuri(Pagina):
                         ('Spune din ce bancă e (de două ori: combi sau program)', 'F3', (0, wx.WXK_F3), s.f3),
                         ('Spune volumul', 'F4', (0, wx.WXK_F4), s.f4),
                         ('Ia numele din bancă', 'Ctrl+B', (C, ord('B')), s.nume_din_banca)],
-                  ('Pune un sunet…', 'Redenumește', 'Mută la…', 'Golește'))
+                  ('Pune un sunet…',))
         s.R, s._f3, s._f3t = [], None, 0
         # Enter pe set list duce la sloturi, Escape din sloturi te întoarce
         s.taste[s.a][(0, wx.WXK_RETURN)] = s.l.SetFocus

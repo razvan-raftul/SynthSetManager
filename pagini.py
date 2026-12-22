@@ -343,6 +343,56 @@ def alege_sample(parinte, ed, fel=None):
 
 
 def alege_sunet(parinte, ed, tipuri, titlu):
+    """Întâi felul (combi sau program), apoi banca, apoi sunetul. Enter îl alege."""
+    d = Fereastra(parinte, titlu, (480, 460))
+    NT = {'combi': 'Combi', 'prog': 'Program'}
+    tip = eticheta(d, d.b, 'Ce pui:', lambda: wx.Choice(d, choices=[NT[x] for x in tipuri]))
+    banca = eticheta(d, d.b, 'Banca:', lambda: wx.Choice(d))
+    lst = eticheta(d, d.b, 'Sunetul:', lambda: wx.ListBox(d), 1)
+    st = dict(B=[], K=[], v=None)
+
+    def umple_banci():
+        t = tipuri[max(0, tip.GetSelection())]
+        st['B'] = [x[0] for x in ed.banci(t)]
+        banca.Set([b.replace('-', '') for b in st['B']])
+        if st['B']:
+            banca.SetSelection(st['B'].index('U-A') if 'U-A' in st['B'] else 0)
+        umple()
+
+    def umple():
+        t = tipuri[max(0, tip.GetSelection())]
+        b = st['B'][banca.GetSelection()] if st['B'] and banca.GetSelection() >= 0 else None
+        st['K'] = [i for i in range(ed.locuri(t, b)) if not ed.e_gol(t, b, i)] if b else []
+        lst.Set(['%03d, %s' % (i, ed.nume(t, b, i)) for i in st['K']] or ['Banca e goală'])
+        lst.SetSelection(0)
+
+    def gata():
+        if st['K'] and lst.GetSelection() >= 0:
+            st['v'] = (tipuri[tip.GetSelection()], st['B'][banca.GetSelection()], st['K'][lst.GetSelection()])
+            d.EndModal(wx.ID_OK)
+
+    def tasta(e):
+        f = wx.Window.FindFocus()
+        if e.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            if f is lst:
+                gata()
+            else:
+                lst.SetFocus()
+            return
+        e.Skip()
+    tip.SetSelection(0)
+    tip.Bind(wx.EVT_CHOICE, lambda e: umple_banci())
+    banca.Bind(wx.EVT_CHOICE, lambda e: umple())
+    lst.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: gata())
+    d.Bind(wx.EVT_CHAR_HOOK, tasta)
+    d.butoane(('Alege', gata), ('Renunță', None))
+    umple_banci()
+    tip.SetFocus()
+    d.arata()
+    return st['v']
+
+
+def cauta_sunet(parinte, ed, tipuri, titlu):
     return Alege(parinte, titlu, lambda t: [('%s, %s %s' % (ed.nume(*x), ke.NUME_TIP[x[0]], ed.poz(*x[1:])), x) for x in ed.cauta(t, tipuri)]).cere()
 
 
