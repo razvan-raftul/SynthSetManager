@@ -392,6 +392,11 @@ def alege_sunet(parinte, ed, tipuri, titlu):
     return st['v']
 
 
+def liber_kronos():
+    """Memoria liberă pe Kronos fără set (din Setări), în octeți; 0 dacă nu e scrisă."""
+    return int(SETARI.get('kronos_liber_mb', 0)) * 1024 * 1024
+
+
 def cauta_sunet(parinte, ed, tipuri, titlu):
     return Alege(parinte, titlu, lambda t: [('%s, %s %s' % (ed.nume(*x), ke.NUME_TIP[x[0]], ed.poz(*x[1:])), x) for x in ed.cauta(t, tipuri)]).cere()
 
@@ -429,7 +434,11 @@ class Sampleuri(Pagina):
         ce, unul = ('programe', '1 program') if s.sec.fel == 'kronos' else ('sunete', '1 sunet')
         s.l.pune([(n, kl.mb(o), 'nefolosit' if not k else unul if k == 1 else '%d %s' % (k, ce)) for _, n, o, k in L])
         if s.sec.fel == 'kronos':
-            s.total.SetValue('%d multisample-uri, %s; nefolosite %s' % (len(T), kl.mb(sum(x[2] for x in T)), kl.mb(sum(x[2] for x in T if not x[3]))))
+            ocupat = sum(x[2] for x in T)
+            t = '%d multisample-uri, ocupat %s' % (len(T), kl.mb(ocupat))
+            if liber_kronos():
+                t += ', liber %s' % kl.mb(liber_kronos() - ocupat)
+            s.total.SetValue(t + '; nefolosite %s' % kl.mb(sum(x[2] for x in T if not x[3])))
         else:
             s.total.SetValue('%s din 256 MB' % kl.mb(s.ed.s.marime_pcm()))
 
@@ -662,6 +671,9 @@ class Adu(Pagina):
             return
         r = s.rezumat()
         t = '%d, împreună %s' % (len(s.alesi), kl.mb(r['impreuna']))
+        if s.kr and liber_kronos() and s.ed:
+            ramane = liber_kronos() - sum(x[2] for x in s.ed.sampleuri()) - r['impreuna']
+            t += ', după aducere rămân liberi %s' % kl.mb(ramane) if ramane >= 0 else ', nu încap: lipsesc %s' % kl.mb(-ramane)
         s.ct.SetValue(t)
         if da:
             k = list(s.alesi).index(s.cheie(e))
