@@ -52,7 +52,7 @@ class Sectiune(wx.Panel):
         b = wx.BoxSizer(wx.VERTICAL)
         s.but = wx.Button(s, label='Deschide un set…')
         s.but.Bind(wx.EVT_BUTTON, lambda e: s.alege())
-        s.but.Bind(wx.EVT_KEY_DOWN, s._tasta_buton)
+        s.Bind(wx.EVT_CHAR_HOOK, lambda e: s._tasta_buton(e) if wx.Window.FindFocus() is s.but else e.Skip())
         s._sari_ceas, s._sari_tinta = None, None
         b.Add(s.but, 0, wx.ALL, 6)
         s.nb = wx.Notebook(s)
@@ -205,9 +205,15 @@ class Sectiune(wx.Panel):
                 return
             ids = [os.path.normcase(os.path.abspath(x[1])) for x in L]
             acum = s._sari_tinta if s._sari_tinta is not None else (ids.index(os.path.normcase(os.path.abspath(s.ed.id))) if s.ed and os.path.normcase(os.path.abspath(s.ed.id)) in ids else -1)
-            n = max(0, min(len(L) - 1, acum + (1 if k == wx.WXK_RIGHT else -1)))
+            n = acum + (1 if k == wx.WXK_RIGHT else -1)
+            if len(L) == 1 and acum == 0:
+                spune('E singurul set încărcat')
+                return
+            if n < 0 or n >= len(L):
+                spune('Primul' if n < 0 else 'Ultimul')
+                return
             s._sari_tinta = n
-            spune(L[n][0] + ('' if 0 < n < len(L) - 1 or len(L) == 1 else ', primul' if n == 0 else ', ultimul'))
+            spune(L[n][0])
             if s._sari_ceas:
                 s._sari_ceas.Stop()
             s._sari_ceas = wx.CallLater(700, s._sari, L[n][1])
