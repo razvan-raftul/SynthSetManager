@@ -249,17 +249,25 @@ class Lista(wx.ListCtrl):
         s._cifre += chr(k)
         if s._ceas:
             s._ceas.Stop()
-        s._ceas = wx.CallLater(700, s._sari)
+        s._ceas = wx.CallLater(800, s._gata_cifre)
+        if not s._sari(s._cifre) and len(s._cifre) > 1:      # 1 apoi 9 cu slotul 19 inexistent: încep alt număr
+            s._cifre = chr(k)
+            s._sari(s._cifre)
 
-    def _sari(s):
-        n, s._cifre = s._cifre, ''
+    def _gata_cifre(s):
+        s._cifre = ''
+
+    def _sari(s, n):
+        """Sare imediat, la fiecare cifră: 1 merge la 1, apoi 12 la 12."""
         tinta = int(n)
         for i in range(s.GetItemCount()):
             m = re.search(r'(\d+)\D*$', s.GetItemText(i, 0).split(',')[0])
             if m and int(m.group(1)) == tinta:
                 s.alege([i], i)
-                return
-        spune('Nu există %s' % n)
+                return True
+        if len(n) == 1:
+            spune('Nu există %s' % n)
+        return False
 
     def pune(s, randuri, focus=None, sel=None):
         """Schimbă doar ce e diferit, ca să nu se piardă locul."""

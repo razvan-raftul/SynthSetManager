@@ -394,8 +394,15 @@ class Sampleuri(Pagina):
         d = Fereastra(s, 'Notele' if s.sec.fel == 'kronos' else 'Sample-urile', (460, 400))
         d.l = l = eticheta(d, d.b, 'Note:' if s.sec.fel == 'kronos' else 'Sample-uri:', lambda: wx.ListBox(d, choices=[x[0] for x in L] or ['Nimic']), 1)
         l.SetSelection(0)
-        # cu săgețile, fiecare notă se aude singură
-        l.Bind(wx.EVT_LISTBOX, lambda e: wx.CallAfter(canta1))
+
+        def tasta(e):
+            k = e.GetKeyCode()
+            if wx.Window.FindFocus() is l and k in (wx.WXK_LEFT, wx.WXK_RIGHT):
+                return                      # doar sus și jos, în ordine
+            if k == wx.WXK_SPACE and wx.Window.FindFocus() is l:
+                canta1()
+                return
+            e.Skip()
 
         def canta1():
             c = L[l.GetSelection()][1] if L else None
@@ -405,9 +412,8 @@ class Sampleuri(Pagina):
                 except Exception as e:
                     eroare(d, e)
         d.butoane(('Închide', None))
-        d.Bind(wx.EVT_CHAR_HOOK, lambda e: canta1() if e.GetKeyCode() == wx.WXK_SPACE and wx.Window.FindFocus() is l else e.Skip())
+        d.Bind(wx.EVT_CHAR_HOOK, tasta)
         l.SetFocus()
-        wx.CallAfter(canta1)
         d.arata()
         taci()
 
