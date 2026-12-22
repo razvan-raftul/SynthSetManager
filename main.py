@@ -90,7 +90,9 @@ class Sectiune(wx.Panel):
         for x in mele:
             x['nume'] += ', copia mea'
         ids = {os.path.normcase(os.path.abspath(x['id'])) for x in mele}
-        return mele + [x for x in mod.gaseste_seturi(SETARI[s.fel + '_dirs']) if os.path.normcase(os.path.abspath(x['id'])) not in ids]
+        ascunse = set(SETARI.get('ascunse', []))
+        return mele + [x for x in mod.gaseste_seturi(SETARI[s.fel + '_dirs'])
+                       if os.path.normcase(os.path.abspath(x['id'])) not in ids and os.path.normcase(os.path.abspath(x['id'])) not in ascunse]
 
     def copie_de_lucru(s, sid):
         """Setul ales de altundeva nu se atinge: lucrăm pe o copie din Documente\\Synth Set Manager (una singură pentru fiecare set)."""
@@ -150,6 +152,22 @@ class Sectiune(wx.Panel):
         L = [(x['nume'], x['id']) for x in s.seturi()]
         d = Alege(s, 'Deschide un set ' + s.nume, lambda t: [x for x in L if t.lower() in x[0].lower()])
 
+        def tasta(e):
+            if e.GetKeyCode() in (wx.WXK_DELETE, wx.WXK_NUMPAD_DELETE) and wx.Window.FindFocus() is d.l and d.val():
+                try:
+                    if s.sterge_set(d, d.val()):
+                        L[:] = [(x['nume'], x['id']) for x in s.seturi()]
+                        i = d.l.GetSelection()
+                        d.umple()
+                        if d.L:
+                            d.l.SetSelection(min(i, len(d.L) - 1))
+                        d.l.SetFocus()
+                except Exception as x:
+                    eroare(d, x)
+                return
+            d.tasta(e)
+        d.Bind(wx.EVT_CHAR_HOOK, tasta)
+
         def alt():
             if s.fel == 'kronos':
                 f = wx.FileDialog(d, 'Alege fișierul PCG', wildcard='Set Kronos (*.PCG)|*.PCG;*.pcg', style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST)
@@ -169,6 +187,43 @@ class Sectiune(wx.Panel):
                 s.nb.SetFocus()
             except Exception as e:
                 eroare(s, e)
+
+    def sterge_set(s, parinte, sid):
+        """Delete în lista de seturi: copia ta de lucru merge în Coșul de reciclare; un set original doar dispare din listă."""
+        nume = os.path.basename(os.path.dirname(sid) if s.fel == 'kronos' else sid)
+        if not in_lucru(s.fel, sid):
+            if not intreaba(parinte, 'Setul %s nu e copia ta de lucru, așa că nu îl șterg de pe calculator. Îl scot doar din listă?' % nume, 'Scoate din listă', 'Renunță'):
+                return False
+            SETARI.setdefault('ascunse', []).append(os.path.normcase(os.path.abspath(sid)))
+            scrie_setari()
+            spune('Scos din listă')
+            return True
+        if not intreaba(parinte, 'Șterg setul %s? Merge în Coșul de reciclare, de unde îl poți recupera.' % nume, 'Șterge', 'Renunță'):
+            return False
+        deschis = s.ed and os.path.normcase(os.path.abspath(s.ed.id)) == os.path.normcase(os.path.abspath(sid))
+        if deschis:
+            s.ed, s.clip = None, None
+            for p in s.pagini:
+                p.goleste()
+            s.but.SetLabel('Deschide un set…')
+            SETARI[s.fel + '_set'] = ''
+        tinta = sid
+        if s.fel == 'kronos':
+            f = os.path.dirname(sid)
+            tinta = f if os.path.normcase(f) != os.path.normcase(lucru(s.fel)) else sid
+        la_cos(tinta)
+        if s.fel == 'kronos' and tinta == sid:
+            b = os.path.splitext(sid)[0]
+            for x in (b + '.KSC', b + '_UserBank.KSC'):
+                if os.path.exists(x):
+                    la_cos(x)
+        copii = SETARI.get('copii', {})
+        for k in [k for k, v in copii.items() if os.path.normcase(os.path.abspath(v)) == os.path.normcase(os.path.abspath(sid))]:
+            del copii[k]
+        scrie_setari()
+        s.cadru.titlu()
+        spune('Șters')
+        return True
 
     # --- salvare
     def salveaza(s):

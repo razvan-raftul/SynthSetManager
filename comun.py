@@ -38,6 +38,23 @@ def in_lucru(fel, cale):
     return a == b or a.startswith(b + os.sep)
 
 
+def la_cos(cale):
+    """Trimite fișierul sau folderul în Coșul de reciclare (se poate recupera)."""
+    if sys.platform != 'win32':
+        shutil.rmtree(cale) if os.path.isdir(cale) else os.remove(cale)
+        return
+    from ctypes import wintypes
+
+    class SH(ctypes.Structure):
+        _fields_ = [('hwnd', wintypes.HWND), ('wFunc', wintypes.UINT), ('pFrom', wintypes.LPCWSTR), ('pTo', wintypes.LPCWSTR),
+                    ('fFlags', ctypes.c_ushort), ('fAnyOperationsAborted', wintypes.BOOL), ('hNameMappings', ctypes.c_void_p),
+                    ('lpszProgressTitle', wintypes.LPCWSTR)]
+    op = SH(None, 3, os.path.abspath(cale) + '\0', None, 0x40 | 0x10 | 0x400 | 0x04, False, None, None)  # DELETE, ALLOWUNDO, NOCONFIRMATION, NOERRORUI, SILENT
+    r = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+    if r or op.fAnyOperationsAborted or os.path.exists(cale):
+        raise OSError('Nu am putut muta setul în Coșul de reciclare (cod %d).' % r)
+
+
 def _implicite():
     l = os.path.join(documente(), 'Claude working')
     k, p = os.path.join(l, 'Kronos'), os.path.join(l, 'Korg Pa Manager')
