@@ -334,6 +334,8 @@ class Cadru(wx.Frame):
         s.inceput = False
         s.pregatita = None      # actualizarea descărcată, care se instalează la închidere
         s.kronos = None         # legătura prin cablu cu Kronos-ul (Ctrl+K)
+        s.k_scala, s.k_transp = 0, 0
+        s.k_ton = SETARI.get('kronos_ton', 2)   # re
         s.nb.SetSelection(SETARI['tab'] if SETARI['tab'] in (0, 1) else 0)
         s.nb.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, lambda e: (e.Skip(), e.GetEventObject() is s.nb and wx.CallAfter(s.arata)))
         s.Bind(wx.EVT_CLOSE, s.inchide)
@@ -358,7 +360,14 @@ class Cadru(wx.Frame):
         c = lambda f: lambda: s.sec() and getattr(s.sec(), f)()
         m('&Fișier', [('&Deschide un set…\tCtrl+O', c('alege')), ('&Salvează\tCtrl+S', c('salveaza')), ('Salvează ca set &nou…\tCtrl+Shift+S', c('salveaza_ca')),
                       (None, None), ('&Ieșire\tAlt+F4', s.Close)])
-        m('&Kronos', [('Leagă sau dezleagă Kronos-ul prin cablu\tCtrl+K', s.leaga_kronos)])
+        m('&Kronos', [('Leagă sau dezleagă Kronos-ul prin cablu\tCtrl+K', s.leaga_kronos), (None, None),
+                      ('Coma pornită sau oprită\tF5', lambda: s.scala_kronos(0)),
+                      ('Scala următoare: comă, terță, major armonic, arabă, fără\tF6', lambda: s.scala_kronos(1)),
+                      ('Tonul scalei mai jos\tF7', lambda: s.ton_kronos(-1)),
+                      ('Tonul scalei mai sus\tF8', lambda: s.ton_kronos(1)),
+                      ('Transpune un semiton în jos\tF9', lambda: s.transp_kronos(-1)),
+                      ('Transpune un semiton în sus\tF10', lambda: s.transp_kronos(1)),
+                      ('Fără transpunere\tF11', lambda: s.transp_kronos(0))])
         m('&Editare', [('&Anulează\tCtrl+Z', lambda: s.sec() and s.sec().pas_istoric(False)), ('&Refă\tCtrl+Y', lambda: s.sec() and s.sec().pas_istoric(True)),
                        (None, None), ('&Caută în set…\tCtrl+F', c('cauta'))])
         m('&Taburi', [('%s\tCtrl+%d' % (n, k + 1), lambda k=k: s.tab(k)) for k, n in enumerate(('Kronos', 'Seria Pa', 'Setări'))]
@@ -392,6 +401,57 @@ class Cadru(wx.Frame):
         spune('Kronos legat' + ('' if s.kronos.nume_in else ', dar nu primesc nimic de la el'))
         s.trimite_curent()
 
+    SCALE = [('fără scală', None), ('comă', 12), ('terță', 13), ('major armonic', 14), ('scala arabă', 3)]
+    TONURI = ['do', 'do diez', 're', 'mi bemol', 'mi', 'fa', 'fa diez', 'sol', 'la bemol', 'la', 'si bemol', 'si']
+
+    def _legat(s):
+        if not s.kronos:
+            spune('Kronos-ul nu e legat. Apasă Control+K.')
+            return False
+        return True
+
+    def _pune_scala(s):
+        nume, tip = s.SCALE[s.k_scala]
+        try:
+            if tip is None:
+                s.kronos.reaplica()
+                spune('Fără scală')
+            else:
+                s.kronos.scala(tip, s.k_ton)
+                spune('%s pe %s' % (nume.capitalize(), s.TONURI[s.k_ton]))
+        except Exception:
+            noteaza_eroarea()
+            spune('Kronos-ul nu a primit comanda')
+
+    def scala_kronos(s, urmatoarea):
+        if not s._legat():
+            return
+        if urmatoarea:
+            s.k_scala = (s.k_scala + 1) % len(s.SCALE)
+        else:
+            s.k_scala = 0 if s.k_scala else 1
+        s._pune_scala()
+
+    def ton_kronos(s, d):
+        if not s._legat():
+            return
+        s.k_ton = (s.k_ton + d) % 12
+        SETARI['kronos_ton'] = s.k_ton
+        if s.k_scala:
+            s._pune_scala()
+        else:
+            spune('Tonul %s' % s.TONURI[s.k_ton])
+
+    def transp_kronos(s, d):
+        if not s._legat():
+            return
+        s.k_transp = 0 if d == 0 else max(-12, min(12, s.k_transp + d))
+        try:
+            s.kronos.transpune(s.k_transp)
+        except Exception:
+            noteaza_eroarea()
+        spune('Fără transpunere' if not s.k_transp else 'Transpus %s %d' % ('plus' if s.k_transp > 0 else 'minus', abs(s.k_transp)))
+
     def trimite_curent(s):
         """Kronos-ul trece pe sunetul pe care stai acum în aplicație."""
         p = s.sectiuni[0].nb.GetCurrentPage() if s.sectiuni[0].ed else None
@@ -402,12 +462,14 @@ class Cadru(wx.Frame):
         if s.kronos:
             try:
                 s.kronos.trimite(tip, banca, nr)
+                s.k_scala = 0
             except Exception:
                 noteaza_eroarea()
                 s.kronos = None
                 spune('Kronos-ul nu mai răspunde, l-am dezlegat')
 
     def de_pe_kronos(s, tip, banca, nr):
+        s.k_scala = 0
         ed = s.sectiuni[0].ed
         nume = ''
         try:

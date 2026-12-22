@@ -8,7 +8,7 @@ BANCI = {}
 for k, l in enumerate(_LIT):
     BANCI['I-' + l] = (0, k)            # I-A..I-G: 0/0..6
     BANCI['U-' + l] = (0, 8 + k)        # U-A..U-G: 0/8..14
-    BANCI['U-' + l + l] = (0, 16 + k)   # U-AA..U-GG: 0/16..22
+    BANCI['U-' + l + l] = (0, 15 + k)   # U-AA..U-GG: 0/15..21 (Korg, KRONOS MIDI Implementation)
 INAPOI = {v: k for k, v in BANCI.items()}
 MOD = {'combi': 0, 'prog': 2}
 
@@ -86,6 +86,37 @@ class Kronos:
             s._ultim = (tip, banca, nr)
         return True
 
+    # ---------------------------------------------- scala și transpunerea (Korg: Parameter Change, func. 43)
+    def param(s, typ, soc, sub, pid, idx, val):
+        v = val & 0x1FFFFF
+        s.o.send_message([0xF0, 0x42, 0x30 | s.canal, 0x68, 0x43, typ, soc, sub, pid, idx, (v >> 14) & 127, (v >> 7) & 127, v & 127, 0xF7])
+
+    def scala(s, tip_scala, ton):
+        """Pune scala pe sunetul care cântă acum (doar în memoria Kronos-ului, nu se salvează)."""
+        with s._lacat:
+            if s.mod == 'prog':
+                s.param(0, 0, 0, 10, 0, tip_scala)
+                s.param(0, 0, 0, 11, 0, ton)
+            else:
+                for t in range(16):                     # timbrele ascultă de scala combi-ului
+                    s.param(4, t, 0, 28, 0, 0)
+                s.param(16, 0, 0, 1, 0, tip_scala)
+                s.param(16, 0, 0, 3, 0, ton)
+
+    def reaplica(s):
+        """Reîncarcă sunetul curent așa cum e salvat (scoate scala pusă live)."""
+        if s._ultim:
+            s.mod_trimis = None
+            return s.trimite(*s._ultim)
+        return False
+
+    def transpune(s, n):
+        """Transpunerea din Global, -12..+12 semitonuri."""
+        n = max(-12, min(12, n))
+        with s._lacat:
+            s.o.send_message([0xF0, 0x7F, s.canal, 0x04, 0x04, 0x00, 0x40 + n, 0xF7])
+        return n
+
     def _primit(s, ev, _=None):
         m = ev[0]
         if not m:
@@ -103,5 +134,7 @@ class Kronos:
                 s.lsb = m[2]
         elif st & 0xF0 == 0xC0 and len(m) >= 2:
             b = INAPOI.get((s.msb, s.lsb))
+            if b:
+                s._ultim = (s.mod, b, m[1])
             if b and s.la_schimbare:
                 s.la_schimbare(s.mod, b, m[1])
