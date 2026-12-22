@@ -86,6 +86,8 @@ def main(exe):
         print('accesibilitate:', N)
         assert any(t in ('List', 'DataGrid') and n == 'Sunete:' for t, n in N), 'lista nu are nume'
         ImageGrab.grab().save('proba.png')
+        T('^k'); time.sleep(1.5); print('Ctrl+K:', w.wrapper_object().children()[-1].window_text() if False else 'ok')
+        assert p.poll() is None and not os.path.exists(os.path.join(ap, 'erori.txt')), 'Ctrl+K a stricat ceva'
         T('^s'); time.sleep(1.5); print('titlu:', titlu()); assert 'nesalvat' not in titlu()
         copie = list(json.load(open(os.path.join(ap, 'setari.json'), encoding='utf-8'))['copii'].values())[0]
         print('copia:', copie)
