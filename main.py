@@ -248,7 +248,7 @@ class Sectiune(wx.Panel):
     def sterge_set(s, parinte, sid):
         """Delete: setul dispare doar din aplicație. Fișierele rămân pe laptop, neatinse."""
         nume = os.path.basename(os.path.dirname(sid) if s.fel == 'kronos' else sid)
-        if not intreaba(parinte, 'Scot setul %s din aplicație? Pe laptop rămâne cum e.' % nume, 'Scoate', 'Renunță'):
+        if not intreaba(parinte, 'Scot setul %s din aplicație?' % nume, 'Scoate', 'Renunță'):
             return False
         cheie = os.path.normcase(os.path.abspath(sid))
         if s.ed and os.path.normcase(os.path.abspath(s.ed.id)) == cheie:
