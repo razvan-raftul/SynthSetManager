@@ -23,7 +23,7 @@ class Mica(wx.Dialog):
         b.Add(s.l, 1, wx.EXPAND | wx.ALL, 8)
         s.SetSizer(b)
         s.Bind(wx.EVT_CHAR_HOOK, s._tasta)
-        s.l.Bind(wx.EVT_KEY_DOWN, s._tasta)
+        s.l.Bind(wx.EVT_CHAR, s._car)
         s.CentreOnParent()
 
     def _focus(s):
@@ -36,16 +36,29 @@ class Mica(wx.Dialog):
 
     def _tasta(s, e):
         k = e.GetKeyCode()
-        if k == 0 or k == wx.WXK_NONE:          # tastele trimise ca text (unele programe, cititoare)
-            k = e.GetUnicodeKey()
-            if 97 <= k <= 122:
-                k -= 32
-            e.GetKeyCode = lambda k=k: k
+        if k == 0 or k == wx.WXK_NONE:          # tastă trimisă ca text: vine apoi ca EVT_CHAR
+            e.Skip()
+            return
         if k == wx.WXK_ESCAPE:
             s.EndModal(wx.ID_CANCEL)
             return
         try:
             if not s.tasta(e):
+                e.Skip()
+        except Exception as x:
+            eroare(s, x)
+
+    def _car(s, e):
+        k = e.GetUnicodeKey()
+        if 97 <= k <= 122:
+            k -= 32
+
+        class T:
+            GetKeyCode = staticmethod(lambda: k)
+            AltDown = staticmethod(e.AltDown)
+            ControlDown = staticmethod(e.ControlDown)
+        try:
+            if not s.tasta(T):
                 e.Skip()
         except Exception as x:
             eroare(s, x)
