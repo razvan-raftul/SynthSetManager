@@ -356,9 +356,11 @@ class Sampleuri(Pagina):
         s.l = eticheta(s, s.b, 'Sample-uri:', lambda: Lista(s, [('Nume', 320), ('Mărime', 100), ('Folosit', 170)], multi=False), 1)
         s.t_note = 'Deschide lista notelor' if kr else 'Deschide lista sample-urilor'
         L = [(s.t_note, 'Ctrl+L', (C, ord('L')), s.clape),
+             ('Exportă în WAV', 'Ctrl+E', (C, ord('E')), s.exporta),
              ('Cine îl folosește', 'Enter', (0, wx.WXK_RETURN), s.cine),
-             ('Ascultă', 'Spațiu', (0, wx.WXK_SPACE), lambda: s.ales() is not None and canta(s, s.ed, s.ales()))]
-        s.comenzi(s.l, L, (s.t_note, 'Cine îl folosește'))
+             ('Ascultă', 'Spațiu', (0, wx.WXK_SPACE), lambda: s.ales() is not None and canta(s, s.ed, s.ales())),
+             ('Șterge', 'Delete', (0, wx.WXK_DELETE), s.sterge)]
+        s.comenzi(s.l, L, (s.t_note, 'Exportă în WAV', 'Cine îl folosește'))
         s.total = eticheta(s, s.b, 'Memorie:', lambda: wx.TextCtrl(s, style=wx.TE_READONLY))
 
     def ales(s):
@@ -386,6 +388,60 @@ class Sampleuri(Pagina):
         if k is not None:
             arata_lista(s, 'Folosit de', s.ed.cine_sample(k), 'Nimeni.')
 
+    def _nume_ales(s):
+        i = s.l.GetFocusedItem()
+        return s.l.GetItemText(i, 0) if i >= 0 else ''
+
+    def _intreaba_stergere(s, parinte, ce, k):
+        cine = s.ed.cine_sample(k)
+        t = 'Șterg %s?' % ce
+        if cine:
+            t += '\n\nÎl folosesc:\n' + '\n'.join(cine[:20]) + ('\nși încă %d' % (len(cine) - 20) if len(cine) > 20 else '')
+            t += '\n\nAcestea rămân fără sunetul lui.'
+        else:
+            t += '\n\nNu îl folosește nimic.'
+        t += '\nFișierele merg în Coșul de reciclare. Ștergerea nu se anulează cu Control+Z.'
+        return intreaba(parinte, t, 'Șterge', 'Renunță')
+
+    def sterge(s):
+        k = s.ales()
+        if k is None:
+            return
+        if s.sec.fel != 'kronos':
+            raise ValueError('La seria Pa, sample-urile se scot deocamdată din tabul Verificare, cu „Scoate sample-urile nefolosite”.')
+        if not s._intreaba_stergere(s, s._nume_ales(), k):
+            return
+        i = s.l.GetFocusedItem()
+        s.ed.sterge_ms(k, la_cos)
+        s.sec.schimbat(s)
+        s.reincarca()
+        if s.l.GetItemCount():
+            s.l.alege([min(i, s.l.GetItemCount() - 1)])
+        spune('Șters')
+
+    def exporta(s):
+        """Toate notele sample-ului ales, ca fișiere WAV, în Documente, Synth Set Manager, Exporturi."""
+        k = s.ales()
+        if k is None:
+            return
+        nume = nume_folder(s._nume_ales()) or 'Sample'
+        L = [x for x in s.ed.bucati(k) if x[1]]
+        if not L:
+            raise ValueError('Sample-ul nu are note de exportat.')
+        baza = os.path.join(documente(), 'Synth Set Manager', 'Exporturi')
+        dst, n = os.path.join(baza, nume), 2
+        while os.path.exists(dst):
+            dst = os.path.join(baza, '%s %d' % (nume, n)); n += 1
+
+        def f(p):
+            os.makedirs(dst)
+            for j, (text, c) in enumerate(L):
+                fis = '%02d %s.wav' % (j + 1, nume_folder(text.split(',')[0]))
+                open(os.path.join(dst, fis), 'wb').write(s.ed.wav(c))
+                p((j + 1) * 100 // len(L))
+        lucreaza(s, 'Export', f)
+        spune('Am exportat %d note în Documente, Synth Set Manager, Exporturi, %s' % (len(L), os.path.basename(dst)))
+
     def clape(s):
         k = s.ales()
         if k is None:
@@ -402,7 +458,28 @@ class Sampleuri(Pagina):
             if k == wx.WXK_SPACE and wx.Window.FindFocus() is l:
                 canta1()
                 return
+            if k in (wx.WXK_DELETE, wx.WXK_NUMPAD_DELETE) and wx.Window.FindFocus() is l and L:
+                try:
+                    sterge1()
+                except Exception as x:
+                    eroare(d, x)
+                return
             e.Skip()
+
+        def sterge1():
+            if s.sec.fel != 'kronos':
+                raise ValueError('La seria Pa nu se pot șterge încă note una câte una.')
+            j = l.GetSelection()
+            if not s._intreaba_stergere(d, 'nota %s din %s' % (L[j][0].split(',')[0], s._nume_ales()), k):
+                return
+            taci()
+            s.ed.sterge_nota(k, j, la_cos)
+            L[:] = s.ed.bucati(k)
+            l.Set([x[0] for x in L] or ['Nimic'])
+            l.SetSelection(min(j, len(L) - 1) if L else 0)
+            s.sec.schimbat(s)
+            s.veche = True
+            spune('Șters')
 
         def canta1():
             c = L[l.GetSelection()][1] if L else None

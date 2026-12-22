@@ -10,11 +10,13 @@ import kronos_edit as ke
 class SetListuri(Pagina):
     def __init__(s, parinte, sec):
         super().__init__(parinte, sec)
-        s.a = eticheta(s, s.b, 'Set list-uri:', lambda: Lista(s, [('Nr', 60), ('Nume', 300), ('Conține', 120)], multi=False), 1)
+        s.a = eticheta(s, s.b, 'Set list-uri:', lambda: Lista(s, [('Set list', 420)], multi=False), 1)
         s.comenzi(s.a, [('Redenumește set list-ul', 'F2', (0, wx.WXK_F2), s.nume_lista),
                         ('Mută set list-ul în sus', 'Alt+Sus', (A, wx.WXK_UP), lambda: s.pas_lista(-1)),
                         ('Mută set list-ul în jos', 'Alt+Jos', (A, wx.WXK_DOWN), lambda: s.pas_lista(1)),
-                        ('Mută set list-ul la…', 'Ctrl+M', (C, ord('M')), s.lista_la)], ('-',))
+                        ('Mută set list-ul la…', 'Ctrl+M', (C, ord('M')), s.lista_la),
+                        ('Copiază set list-ul', 'Ctrl+C', (C, ord('C')), s.copiaza_lista),
+                        ('Lipește set list-ul', 'Ctrl+V', (C, ord('V')), s.lipeste_lista)], ('-',))
         s.l = eticheta(s, s.b, 'Sloturi:', lambda: Lista(s, [('Slot', 420)]), 2)
         s.comenzi(s.l, [('Pune un sunet…', 'Enter', (0, wx.WXK_RETURN), s.pune),
                         ('Inserează un sunet…', 'Insert', (0, wx.WXK_INSERT), s.insereaza),
@@ -70,8 +72,11 @@ class SetListuri(Pagina):
             spune('Setul nu are set list-uri.')
             return
         s.L = max(0, min(s.L, s.ed.nr_liste - 1))
-        s.a.pune(s.ed.liste(), s.L)
+        s.pune_liste()
         s.pune_sloturi()
+
+    def pune_liste(s):
+        s.a.pune([('%s, %s, %s' % r,) for r in s.ed.liste()], s.L)
 
     def pune_sloturi(s, focus=None, sel=None):
         s.R = s.ed.sloturi(s.L)
@@ -79,7 +84,7 @@ class SetListuri(Pagina):
 
     def schimbat(s, focus=None, sel=None):
         s.sec.schimbat(s)
-        s.a.pune(s.ed.liste(), s.L)
+        s.pune_liste()
         s.pune_sloturi(focus, sel)
 
     # --- liste
@@ -88,6 +93,31 @@ class SetListuri(Pagina):
         if t is not None:
             s.ed.redenumeste_lista(s.L, t)
             s.schimbat()
+
+    def copiaza_lista(s):
+        s.sec.clip = dict(fel='lista', L=s.L, bloc=s.ed.lista_bloc(s.L), ed=s.ed)
+        spune('%s copiat' % (s.ed.lista_nume(s.L) or 'set list-ul %03d' % s.L))
+
+    def lipeste_lista(s):
+        c = s.sec.clip
+        if not c or c.get('fel') != 'lista' or c['ed'] is not s.ed:
+            raise ValueError('Nu ai copiat niciun set list.')
+        if c['L'] == s.L:
+            raise ValueError('Ești chiar pe set list-ul copiat.')
+        nume = s.ed.lista_nume(c['L']) or '%03d' % c['L']
+        gol = all(s.ed.slot_gol(s.L, i) for i in range(ke.SLOTURI))
+        if gol:
+            s.ed.pune_lista(s.L, c['bloc'])
+            spune('%s lipit pe %03d' % (nume, s.L))
+        else:
+            r = intreaba(s, 'Pe set list-ul %03d, %s, sunt deja sunete. Ce fac cu %s?\n\nÎnlocuiește: ce era pe %03d se pierde.\nSchimbă între ele: %s ajunge pe %03d, iar ce era aici ajunge pe %03d.'
+                         % (s.L, s.ed.lista_nume(s.L) or 'fără nume', nume, s.L, nume, s.L, c['L']), 'Înlocuiește', 'Schimbă între ele', renunta=True)
+            if r is None:
+                return
+            s.ed.pune_lista(s.L, c['bloc'], None if r else c['L'])
+            spune('%s lipit pe %03d' % (nume, s.L) if r else 'Schimbate între ele')
+            c['bloc'] = s.ed.lista_bloc(s.L)
+        s.schimbat()
 
     def _muta_lista(s, poz):
         if 0 <= poz < s.ed.nr_liste:

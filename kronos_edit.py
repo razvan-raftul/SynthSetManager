@@ -521,6 +521,61 @@ class Editor:
                 jos = sus + 1
         return out
 
+    # ------------------------------------------------------------------ ștergerea sample-urilor (direct pe disc, în copia de lucru)
+    def sterge_ms(s, ms, la_cos):
+        """Scoate multisample-ul din set: KMP-ul și folderul lui merg la coș, iar KSC-urile nu-l mai pomenesc.
+        Programele care îl foloseau rămân fără sunetul lui."""
+        ss = s.ss
+        nume = ss.idx[ms]
+        kmp, fold = ss.kmp_path(ms), ss.ksf_folder(ms)
+        L = list(ss.ksc)
+        for k, l in enumerate(L):
+            if l.strip() == nume:
+                del L[k]
+                break
+        U = [l for l in ss.ub if not re.match(r'#>>uuid:[0-9a-f-]+\.MS%d\.' % ms, l)]
+        kl.wr_lines(os.path.join(ss.folder, ss.base + '.KSC'), L)
+        if ss.ub:
+            kl.wr_lines(os.path.join(ss.folder, ss.base + '_UserBank.KSC'), U)
+        if os.path.exists(kmp):
+            la_cos(kmp)
+        if os.path.isdir(fold) and not any(os.path.splitext(x)[0] == os.path.splitext(nume)[0] for x in ss.kmps if x != nume):
+            la_cos(fold)
+        s._reia_sampleuri()
+
+    def sterge_nota(s, ms, k, la_cos):
+        """Scoate un sample (o notă) din multisample; zona de clape trece la sample-ul vecin."""
+        p = s.ss.kmp_path(ms)
+        b = bytearray(open(p, 'rb').read())
+        ch = {n: (o, l) for n, o, l in kl.kchunks(bytes(b))}
+        o, l = ch[b'RLP1']
+        n = l // 18
+        if n <= 1:
+            raise ValueError('E singurul sample din el. Șterge tot multisample-ul.')
+        fn = bytes(b[o + 8 + k * 18 + 6:o + 8 + k * 18 + 18]).decode('latin1').strip('\0 ')
+        out = bytearray()
+        for nume, oo, ll in kl.kchunks(bytes(b)):
+            date = bytearray(b[oo + 8:oo + 8 + ll])
+            pas = {b'RLP1': 18, b'RLP2': ll // n if ll % n == 0 else 0, b'RLP3': ll // n if ll % n == 0 else 0}.get(nume)
+            if pas:
+                del date[k * pas:(k + 1) * pas]
+                if nume == b'RLP1' and k == n - 1:          # ultimul acoperă iar până sus
+                    date[(n - 2) * 18 + 1] = (date[(n - 2) * 18 + 1] & 0x80) | 127
+            if nume == b'MSP1' and len(date) > 16:
+                date[16] = max(1, date[16] - 1)
+            out += nume + struct.pack('>I', len(date)) + date
+        open(p, 'wb').write(bytes(out))
+        if fn and fn != 'SKIPPEDSAMPL':
+            rest = [bytes(out[j + 6:j + 18]).decode('latin1').strip('\0 ') for nn, oo, ll in kl.kchunks(bytes(out)) if nn == b'RLP1' for j in range(oo + 8, oo + 8 + ll, 18)]
+            f = os.path.join(s.ss.ksf_folder(ms), fn)
+            if fn not in rest and os.path.exists(f):
+                la_cos(f)
+        s._reia_sampleuri()
+
+    def _reia_sampleuri(s):
+        s.k.ss = s.ss = kl.SampleSet(s.ss.folder, s.ss.base)
+        s._ms = None
+
     def wav(s, cale):
         return ksf_wav(cale)
 
@@ -727,6 +782,21 @@ class Editor:
                 if Q:
                     s._w(s._sdb_nume(k), Q[ordine[k]])
         return ordine.index(L)
+
+    def lista_bloc(s, L):
+        return (bytes(s.d[s._lista(L):s._lista(L) + LISTA]), bytes(s.d[s._sdb_nume(L):s._sdb_nume(L) + SDB_LISTA]) if s.sdb else b'')
+
+    def pune_lista(s, L, bloc, schimb_cu=None):
+        """Pune set list-ul copiat pe locul L; cu schimb_cu, ce era pe L ajunge pe acel loc."""
+        vechi = s.lista_bloc(L)
+        with s.actiune('lipirea set list-ului'):
+            s._w(s._lista(L), bloc[0])
+            if s.sdb and bloc[1]:
+                s._w(s._sdb_nume(L), bloc[1])
+            if schimb_cu is not None and schimb_cu != L:
+                s._w(s._lista(schimb_cu), vechi[0])
+                if s.sdb and vechi[1]:
+                    s._w(s._sdb_nume(schimb_cu), vechi[1])
 
     # ------------------------------------------------------------------ verificare
     def verifica(s):
