@@ -329,6 +329,94 @@ class Editor:
                 out.append((t, kl.ID_PB.get(s.d[q + 1]), s.d[q]))
         return out
 
+    # ------------------------------------------------------------------ scala, terța, transpunerea
+    def _tq(s, b, i, t):
+        return s._off('combi', b, i)[0] + kl.TIMBRES + t * kl.TIMBRE_SIZE
+
+    def scala(s, tip, b, i):
+        """(tipul scalei, tonul): 12 = User Octave 01 (coma)."""
+        o = s._off(tip, b, i)[0] + (4793 if tip == 'combi' else 2569)
+        return s.d[o], s.d[o + 1]
+
+    def pune_scala(s, tip, b, i, tipsc, ton):
+        o = s._off(tip, b, i)[0] + (4793 if tip == 'combi' else 2569)
+        with s.actiune('scala'):
+            s._w(o, bytes((tipsc, ton)))
+
+    def timbre_terta(s, b, i):
+        """Timbrele care fac terța: programul are în nume TERT, sau ascultă de scala lui și ea e User Octave."""
+        out = []
+        for t in range(16):
+            q = s._tq(b, i, t)
+            pb = kl.ID_PB.get(s.d[q + 1])
+            if pb not in s.p.pidx or s.e_gol('prog', pb, s.d[q]):
+                continue
+            nume = s.nume('prog', pb, s.d[q]).upper()
+            po = s._off('prog', pb, s.d[q])[0]
+            if 'TERT' in nume or 'TERȚ' in nume or ((s.d[q + 34] & 0x20) and s.d[po + 2569] >= 11 and (s.d[q + 2] >> 5) & 7):
+                out.append(t)
+        return out
+
+    def timbru_pornit(s, b, i, t):
+        return (s.d[s._tq(b, i, t) + 2] >> 5) & 7 != 0
+
+    def porneste_timbre(s, b, i, L, pornit):
+        with s.actiune('terța pornită' if pornit else 'terța oprită'):
+            for t in L:
+                q = s._tq(b, i, t)
+                s._w(q + 2, bytes(((s.d[q + 2] & 0x1F) | ((1 if pornit else 0) << 5),)))
+
+    def transpunere_timbre(s, b, i):
+        return [s.d[s._tq(b, i, t) + 7] - (256 if s.d[s._tq(b, i, t) + 7] > 127 else 0) for t in range(16)]
+
+    def transpune_combi(s, b, i, baza, n):
+        """Fiecare timbru = transpunerea lui de bază + n semitonuri."""
+        with s.actiune('transpunerea'):
+            for t in range(16):
+                v = max(-60, min(60, baza[t] + n))
+                s._w(s._tq(b, i, t) + 7, bytes((v & 255,)))
+
+    def ton_terta(s, b, i, ton):
+        """Mută terța pe alt ton fără să atingă alte combi-uri: copie a programului de terță în ultima bancă liberă de același fel."""
+        noi = []
+        with s.actiune('tonul terței'):
+            for t in s.timbre_terta(b, i):
+                q = s._tq(b, i, t)
+                pb, pi = kl.ID_PB.get(s.d[q + 1]), s.d[q]
+                po, sz = s._off('prog', pb, pi)
+                if s.d[po + 2570] == ton:
+                    continue
+                exi = s.p.is_exi_bank(pb)
+                loc = None
+                for bb in reversed(s.p.prog_banks()):
+                    if not bb.startswith('U-') or s.p.is_exi_bank(bb) != exi or s._off('prog', bb, 0)[1] != sz:
+                        continue
+                    for k in range(s.locuri('prog', bb) - 1, -1, -1):
+                        if s.e_gol('prog', bb, k):
+                            loc = (bb, k)
+                            break
+                    if loc:
+                        break
+                if not loc:
+                    raise ValueError('Nu mai e loc liber pentru copia programului de terță.')
+                no = s._off('prog', *loc)[0]
+                s._w(no, bytes(s.d[po:po + sz]))
+                s._w(no + 2570, bytes((ton,)))
+                TON = ['DO', 'DO#', 'RE', 'MIb', 'MI', 'FA', 'FA#', 'SOL', 'SOL#', 'LA', 'SIb', 'SI']
+                vechi = s.nume('prog', pb, pi).split()
+                for k, w in enumerate(vechi):           # TERTA LA MINOR -> TERTA RE MINOR
+                    if w.upper().rstrip('#B') in ('DO', 'RE', 'MI', 'FA', 'SOL', 'LA', 'SI') and len(w) <= 4:
+                        vechi[k] = TON[ton]
+                        break
+                else:
+                    vechi.append(TON[ton])
+                nume = ascii_nume(' '.join(vechi)[:LUNG_NUME], LUNG_NUME)
+                s._w(no, s._nume_bytes(no, nume))
+                s._w(q, bytes((loc[1], kl.PB_ID[loc[0]])))
+                noi.append(loc)
+        s._ms = None
+        return noi
+
     def pune_timbru(s, b, i, t, pb, pi):
         q = s._off('combi', b, i)[0] + kl.TIMBRES + t * kl.TIMBRE_SIZE
         with s.actiune('schimbarea timbrului'):

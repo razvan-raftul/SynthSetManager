@@ -92,16 +92,65 @@ class Kronos:
         s.o.send_message([0xF0, 0x42, 0x30 | s.canal, 0x68, 0x43, typ, soc, sub, pid, idx, (v >> 14) & 127, (v >> 7) & 127, v & 127, 0xF7])
 
     def scala(s, tip_scala, ton):
-        """Pune scala pe sunetul care cântă acum (doar în memoria Kronos-ului, nu se salvează)."""
+        """Pune scala sunetului care cântă acum (doar în memoria Kronos-ului)."""
         with s._lacat:
             if s.mod == 'prog':
                 s.param(0, 0, 0, 10, 0, tip_scala)
                 s.param(0, 0, 0, 11, 0, ton)
             else:
-                for t in range(16):                     # timbrele ascultă de scala combi-ului
-                    s.param(4, t, 0, 28, 0, 0)
                 s.param(16, 0, 0, 1, 0, tip_scala)
                 s.param(16, 0, 0, 3, 0, ton)
+
+    def timbre(s, L, pornit):
+        """Pornește sau oprește timbrele date (Status Int / Off) în combi-ul care cântă."""
+        with s._lacat:
+            for t in L:
+                s.param(4, t, 0, 11, 0, 1 if pornit else 0)
+
+    def transpune_timbre(s, valori):
+        with s._lacat:
+            for t, v in enumerate(valori):
+                s.param(4, t, 0, 22, 0, v)
+
+    # ---------------------------------------------- Write Program / Write Combi (Korg: func. 74, 75, 73, 76)
+    def _bank_cod(s, tip, banca):
+        if banca.startswith('I-'):
+            return 'ABCDEFG'.index(banca[2])
+        L = banca[2:]
+        return 0x40 + 'ABCDEFG'.index(L[0]) + (7 if len(L) == 2 else 0)
+
+    def _astept_sysex(s, f, timp=4.0):
+        import time
+        s._sx = None
+        s._sx_func = f
+        t0 = time.time()
+        while time.time() - t0 < timp:
+            if s._sx is not None:
+                return s._sx
+            time.sleep(0.02)
+        return None
+
+    def scrie_curent(s, tip, banca, nr):
+        """Ce se aude acum pe Kronos (cu schimbările live) se scrie în memoria lui, pe locul sunetului. Întoarce None sau eroarea."""
+        if not s.i:
+            return 'Nu primesc nimic de la Kronos, verifică cablul.'
+        obj = 1 if tip == 'combi' else 0
+        g = 0x30 | s.canal
+        s.o.send_message([0xF0, 0x42, g, 0x68, 0x74, obj, 0xF7])
+        m = s._astept_sysex(0x75)
+        if not m or m[5] != obj:
+            return 'Kronos-ul nu mi-a trimis sunetul.'
+        ver, date = m[6], list(m[7:-1])
+        bk = s._bank_cod(tip, banca)
+        s.o.send_message([0xF0, 0x42, g, 0x68, 0x73, obj, bk, (nr >> 7) & 127, nr & 127, ver] + date + [0xF7])
+        r = s._astept_sysex(0x24)
+        if r is not None and len(r) > 5 and r[5]:
+            return 'Kronos-ul a refuzat, cod %d.' % r[5]
+        s.o.send_message([0xF0, 0x42, g, 0x68, 0x76, obj, bk, 0xF7])
+        r = s._astept_sysex(0x24, 8.0)
+        if r is not None and len(r) > 5 and r[5]:
+            return 'Kronos-ul nu a scris, cod %d.' % r[5]
+        return None
 
     def reaplica(s):
         """Reîncarcă sunetul curent așa cum e salvat (scoate scala pusă live)."""
@@ -122,6 +171,9 @@ class Kronos:
         if not m:
             return
         st = m[0]
+        if st == 0xF0 and len(m) >= 6 and m[1] == 0x42 and m[3] == 0x68 and m[4] == getattr(s, '_sx_func', None):
+            s._sx = list(m)
+            return
         if st == 0xF0 and len(m) >= 7 and m[1] == 0x42 and m[3] == 0x68 and m[4] == 0x4E:
             s.mod = {0: 'combi', 2: 'prog'}.get(m[5], s.mod)
             return

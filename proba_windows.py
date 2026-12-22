@@ -86,7 +86,10 @@ def main(exe):
         print('accesibilitate:', N)
         assert any(t in ('List', 'DataGrid') and n == 'Sunete:' for t, n in N), 'lista nu are nume'
         ImageGrab.grab().save('proba.png')
-        T('^k'); time.sleep(1.5); print('Ctrl+K:', w.wrapper_object().children()[-1].window_text() if False else 'ok')
+        T('^k'); time.sleep(1.5); T('^k'); time.sleep(.5)
+        s.set_focus(); T('{HOME}'); T('{F5}'); time.sleep(1); T('2'); T('c'); T('{ESC}')
+        T('{F6}'); time.sleep(1); T('-'); T('3'); T('{ESC}')
+        print('F5/F6 ok')
         assert p.poll() is None and not os.path.exists(os.path.join(ap, 'erori.txt')), 'Ctrl+K a stricat ceva'
         T('^s'); time.sleep(1.5); print('titlu:', titlu()); assert 'nesalvat' not in titlu()
         copie = list(json.load(open(os.path.join(ap, 'setari.json'), encoding='utf-8'))['copii'].values())[0]
@@ -94,6 +97,7 @@ def main(exe):
         assert os.path.normcase(copie) != os.path.normcase(pcg)
         assert ke.Editor(pcg).nume('prog', 'U-A', 0) == 'Vioara', 'setul încărcat s-a schimbat'
         e = ke.Editor(copie)
+        tt = e.slot_tinta(0, 0); print('scala slot 0:', tt, e.scala(*tt)); assert e.scala(*tt) == (12, 2), 'coma nu s-a pus'
         assert e.nume('prog', 'U-A', 0) == 'Acordeon' and e.timbre('U-A', 0)[0][1:] == ('U-A', 1), 'timbrul n-a urmat programul'
         assert e.slot_tinta(0, 0) == ('prog', 'U-A', 0)
         assert p.poll() is None and not os.path.exists(os.path.join(ap, 'erori.txt')), open(os.path.join(ap, 'erori.txt'), encoding='utf-8').read()

@@ -44,12 +44,15 @@ class Banci(Pagina):
 
     def spre_kronos(s, i=None):
         """Cu Kronos-ul legat, fiecare săgeată îl trece pe combi-ul sau programul ales."""
-        c = s.sec.cadru
-        if not c.kronos or not s.ed or s.tip not in ('combi', 'prog'):
-            return
+        v = s.sunet_ales(i)
+        if v:
+            s.sec.cadru.la_kronos(*v)
+
+    def sunet_ales(s, i=None):
+        if not s.ed or s.tip not in ('combi', 'prog') or s.sec.fel != 'kronos':
+            return None
         i = max(0, s.l.GetFocusedItem()) if i is None else i
-        if not s.ed.e_gol(s.tip, s.banca, i):
-            c.la_kronos(s.tip, s.banca, i)
+        return (s.tip, s.banca, i) if not s.ed.e_gol(s.tip, s.banca, i) else None
 
     @property
     def banca(s):
