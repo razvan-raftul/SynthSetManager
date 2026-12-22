@@ -337,10 +337,11 @@ class Sampleuri(Pagina):
         s.filtru.SetSelection(0)
         s.filtru.Bind(wx.EVT_CHOICE, lambda e: s.ed and s.reincarca())
         s.l = eticheta(s, s.b, 'Sample-uri:', lambda: Lista(s, [('Nume', 320), ('Mărime', 100), ('Folosit', 170)], multi=False), 1)
-        L = [('Cine îl folosește', 'Enter', (0, wx.WXK_RETURN), s.cine)]
-        L += [('Ascultă', 'Spațiu', (0, wx.WXK_SPACE), lambda: s.ales() is not None and canta(s, s.ed, s.ales())),
-              ('Ce are pe clape' if kr else 'Sample pe sample', 'Ctrl+K', (C, ord('K')), s.clape)]
-        s.comenzi(s.l, L, ('Cine îl folosește', 'Ce are pe clape', 'Sample pe sample'))
+        s.t_note = 'Deschide lista notelor' if kr else 'Deschide lista sample-urilor'
+        L = [(s.t_note, 'Ctrl+K', (C, ord('K')), s.clape),
+             ('Cine îl folosește', 'Enter', (0, wx.WXK_RETURN), s.cine),
+             ('Ascultă', 'Spațiu', (0, wx.WXK_SPACE), lambda: s.ales() is not None and canta(s, s.ed, s.ales()))]
+        s.comenzi(s.l, L, (s.t_note, 'Cine îl folosește'))
         s.total = eticheta(s, s.b, 'Memorie:', lambda: wx.TextCtrl(s, style=wx.TE_READONLY))
 
     def ales(s):
@@ -373,9 +374,11 @@ class Sampleuri(Pagina):
         if k is None:
             return
         L = s.ed.bucati(k)
-        d = Fereastra(s, 'Ce are pe clape' if s.sec.fel == 'kronos' else 'Sample pe sample')
-        d.l = l = eticheta(d, d.b, 'Clape:' if s.sec.fel == 'kronos' else 'Sample-uri:', lambda: wx.ListBox(d, choices=[x[0] for x in L] or ['Nimic']), 1)
+        d = Fereastra(s, 'Notele' if s.sec.fel == 'kronos' else 'Sample-urile', (460, 400))
+        d.l = l = eticheta(d, d.b, 'Note:' if s.sec.fel == 'kronos' else 'Sample-uri:', lambda: wx.ListBox(d, choices=[x[0] for x in L] or ['Nimic']), 1)
         l.SetSelection(0)
+        # cu săgețile, fiecare notă se aude singură
+        l.Bind(wx.EVT_LISTBOX, lambda e: wx.CallAfter(canta1))
 
         def canta1():
             c = L[l.GetSelection()][1] if L else None
@@ -384,9 +387,10 @@ class Sampleuri(Pagina):
                     asculta(s.ed.wav(c))
                 except Exception as e:
                     eroare(d, e)
-        d.butoane(('Ascultă', canta1), ('Închide', None))
+        d.butoane(('Închide', None))
         d.Bind(wx.EVT_CHAR_HOOK, lambda e: canta1() if e.GetKeyCode() == wx.WXK_SPACE and wx.Window.FindFocus() is l else e.Skip())
         l.SetFocus()
+        wx.CallAfter(canta1)
         d.arata()
         taci()
 
