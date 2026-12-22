@@ -86,7 +86,28 @@ class Scala(Mica):
             if tip == 'combi':
                 s.terte = s.ed.timbre_terta(b, i)
                 s.terta = any(s.ed.timbru_pornit(b, i, t) for t in s.terte)
+        s.ton_t = s.ton_terta_din_set()
         s.spune()
+
+    def ton_terta_din_set(s):
+        """Tonul pe care e terța: din programul primului timbru de terță."""
+        if not s.ed or not s.terte:
+            return None
+        tip, b, i = s.sunet
+        for x in s.ed.timbre(b, i) + [(t, None, None) for t in s.terte]:
+            if x[0] in s.terte and x[1]:
+                return s.ed.scala('prog', x[1], x[2])[1]
+        return None
+
+    def stare(s):
+        st = 'Coma pe %s' % TONURI[s.ton] if s.coma else 'Fără comă'
+        if s.sunet[0] != 'combi':
+            return st
+        if not s.terte:
+            return st + ', fără timbru de terță'
+        if not s.terta:
+            return st + ', terța oprită'
+        return st + ', terța pe %s' % TONURI[s.ton_t] if s.ton_t is not None else st + ', terța pornită'
 
     def spune(s, ce=None):
         st = 'Comă pe %s' % TONURI[s.ton] if s.coma else 'Fără comă'
@@ -105,7 +126,12 @@ class Scala(Mica):
                 s.pune_coma()
             if s.terta and s.terte:
                 mesaj += s.ton_terta()
+                if s.in_set:
+                    s.ton_t = s.ton_terta_din_set()
             s.spune(mesaj)
+            return True
+        if k == ord('A') and not e.ControlDown():
+            s.arata_stare(s.stare())
             return True
         if k == ord('C') and not e.ControlDown():
             s.coma = not s.coma
