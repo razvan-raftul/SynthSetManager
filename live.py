@@ -23,7 +23,12 @@ class Mica(wx.Dialog):
         b.Add(s.l, 1, wx.EXPAND | wx.ALL, 8)
         s.SetSizer(b)
         s.Bind(wx.EVT_CHAR_HOOK, s._tasta)
+        s.l.Bind(wx.EVT_KEY_DOWN, s._tasta)
         s.CentreOnParent()
+
+    def _focus(s):
+        s.Raise()
+        s.l.SetFocus()
 
     def arata_stare(s, text, vorbeste_tot=True):
         s.l.SetString(0, text)
@@ -41,7 +46,7 @@ class Mica(wx.Dialog):
             eroare(s, x)
 
     def cere(s):
-        s.l.SetFocus()
+        wx.CallAfter(s._focus)
         s.ShowModal()
         s.Destroy()
 
