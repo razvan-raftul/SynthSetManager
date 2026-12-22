@@ -156,10 +156,11 @@ class Sectiune(wx.Panel):
         if not s.gata_de_inchis():
             return
         L = [(x['nume'], x['id']) for x in s.seturi()]
-        d = Alege(s, 'Deschide un set ' + s.nume, lambda t: [x for x in L if t.lower() in x[0].lower()])
+        INC = ('Încarcă un set de pe calculator…', '__cauta__')
+        d = Alege(s, 'Deschide un set ' + s.nume, lambda t: [INC] + [x for x in L if t.lower() in x[0].lower()])
 
         def tasta(e):
-            if e.GetKeyCode() in (wx.WXK_DELETE, wx.WXK_NUMPAD_DELETE) and wx.Window.FindFocus() is d.l and d.val():
+            if e.GetKeyCode() in (wx.WXK_DELETE, wx.WXK_NUMPAD_DELETE) and wx.Window.FindFocus() is d.l and d.val() and d.val() != '__cauta__':
                 try:
                     if s.sterge_set(d, d.val()):
                         L[:] = [(x['nume'], x['id']) for x in s.seturi()]
@@ -174,19 +175,15 @@ class Sectiune(wx.Panel):
             d.tasta(e)
         d.Bind(wx.EVT_CHAR_HOOK, tasta)
 
-        def alt():
-            if s.fel == 'kronos':
-                f = wx.FileDialog(d, 'Alege fișierul PCG', wildcard='Set Kronos (*.PCG)|*.PCG;*.pcg', style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST)
-            else:
-                f = wx.DirDialog(d, 'Alege folderul .SET', style=wx.DD_DIR_MUST_EXIST)
-            if f.ShowModal() == wx.ID_OK:
-                d.valoare = f.GetPath()
-                d.EndModal(wx.ID_OK)
-            f.Destroy()
-        d.butoane(('Caută pe calculator…', alt))
-        if L:
-            d.l.SetFocus()
+        d.l.SetFocus()
         v = d.cere()
+        if v == '__cauta__':
+            if s.fel == 'kronos':
+                f = wx.FileDialog(s, 'Alege fișierul PCG', wildcard='Set Kronos (*.PCG)|*.PCG;*.pcg', style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST)
+            else:
+                f = wx.DirDialog(s, 'Alege folderul .SET', style=wx.DD_DIR_MUST_EXIST)
+            v = f.GetPath() if f.ShowModal() == wx.ID_OK else None
+            f.Destroy()
         if v:
             try:
                 s.deschide(v)

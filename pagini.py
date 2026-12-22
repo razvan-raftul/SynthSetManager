@@ -11,6 +11,7 @@ class Banci(Pagina):
 
     def __init__(s, parinte, sec, tip, sg):
         super().__init__(parinte, sec)
+        s.B = []
         s.tip, s.sg = tip, sg
         s.ch = eticheta(s, s.b, 'Banca:', lambda: wx.Choice(s))
         s.ch.Bind(wx.EVT_CHOICE, lambda e: s.incarca(0))
@@ -52,7 +53,7 @@ class Banci(Pagina):
             s.sec.cadru.la_kronos(*v)
 
     def sunet_ales(s, i=None):
-        if not s.ed or s.tip not in ('combi', 'prog') or s.sec.fel != 'kronos':
+        if not s.ed or s.tip not in ('combi', 'prog') or s.sec.fel != 'kronos' or not s.B:
             return None
         i = max(0, s.l.GetFocusedItem()) if i is None else i
         return (s.tip, s.banca, i) if not s.ed.e_gol(s.tip, s.banca, i) else None
@@ -68,6 +69,9 @@ class Banci(Pagina):
         s.ch.Set([x[1] for x in L])
         if vechi < 0:
             vechi = s.B.index('U-A') if 'U-A' in s.B else 0
+        if not s.B:
+            s.l.pune([])
+            return
         s.ch.SetSelection(min(vechi, len(s.B) - 1))
         s.incarca()
 
@@ -76,6 +80,9 @@ class Banci(Pagina):
         s.l.DeleteAllItems()
 
     def incarca(s, focus=None, sel=None):
+        if not s.B:
+            s.l.pune([])
+            return
         s.l.pune(s.ed.randuri(s.tip, s.banca), focus, sel)
 
     def schimbat(s, focus=None, sel=None):

@@ -107,7 +107,7 @@ def main(exe):
         sc = [e.scala('prog', 'U-A', k) for k in range(4)]; print('scale U-A 0-3:', sc); assert (12, 2) in sc, 'coma nu s-a pus'
         assert e.nume('prog', 'U-A', 0) == 'Acordeon' and e.timbre('U-A', 0)[0][1:] == ('U-A', 1), 'timbrul n-a urmat programul'
         assert e.slot_tinta(0, 0) == ('prog', 'U-A', 0)
-        w.set_focus(); T('^o'); time.sleep(1.5); T('{DELETE}'); time.sleep(1); T('{ENTER}'); time.sleep(2); T('{ESC}'); time.sleep(.5)
+        w.set_focus(); T('^o'); time.sleep(1.5); T('{DOWN}'); T('{DELETE}'); time.sleep(1); T('{ENTER}'); time.sleep(2); T('{ESC}'); time.sleep(.5)
         print('dupa Delete:', os.path.exists(copie), titlu()); assert os.path.exists(copie), 'copia a disparut de pe disc'
         assert os.path.normcase(os.path.abspath(copie)) in json.load(open(os.path.join(ap, 'setari.json'), encoding='utf-8'))['ascunse']
         assert os.path.exists(pcg), 'originalul a disparut'
