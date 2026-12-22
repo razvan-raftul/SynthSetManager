@@ -39,6 +39,9 @@ class Banci(Pagina):
             L.append(('SW1 și SW2 pe octavă', '', None, s.sw))
         s.comenzi(s.l, L, ('Redenumește', 'Sample-uri', 'Sunete folosite', 'Unde e folosit', 'Mută la…', 'Șterge'))
         s.taste[s.l][(C, ord('A'))] = lambda: s.l.alege(range(s.l.GetItemCount()), s.l.GetFocusedItem())
+        # Enter pe bancă duce la sunete, Escape din sunete te întoarce la bancă
+        s.taste.setdefault(s.ch, {})[(0, wx.WXK_RETURN)] = s.l.SetFocus
+        s.taste[s.l][(0, wx.WXK_ESCAPE)] = s.ch.SetFocus
         if tip in ('combi', 'prog'):
             s.l.Bind(wx.EVT_LIST_ITEM_FOCUSED, lambda e: (e.Skip(), s.spre_kronos(e.GetIndex())))
 

@@ -52,6 +52,8 @@ class Sectiune(wx.Panel):
         b = wx.BoxSizer(wx.VERTICAL)
         s.but = wx.Button(s, label='Deschide un set…')
         s.but.Bind(wx.EVT_BUTTON, lambda e: s.alege())
+        s.but.Bind(wx.EVT_KEY_DOWN, s._tasta_buton)
+        s._sari_ceas, s._sari_tinta = None, None
         b.Add(s.but, 0, wx.ALL, 6)
         s.nb = wx.Notebook(s)
         P = ([('Set list-uri', lambda: SetListuri(s.nb, s)), ('Combi-uri', lambda: Banci(s.nb, s, 'combi', 'Combi')), ('Programe', lambda: Banci(s.nb, s, 'prog', 'Program'))]
@@ -187,6 +189,50 @@ class Sectiune(wx.Panel):
                 s.nb.SetFocus()
             except Exception as e:
                 eroare(s, e)
+
+    def mele(s):
+        """Seturile încărcate în aplicație (copiile tale de lucru)."""
+        return [(x['nume'][:-len(', copia mea')] if x['nume'].endswith(', copia mea') else x['nume'], x['id'])
+                for x in (kl if s.fel == 'kronos' else po).gaseste_seturi([lucru(s.fel)])]
+
+    def _tasta_buton(s, e):
+        """Pe butonul setului: stânga și dreapta trec prin seturile încărcate, Delete îl scoate din aplicație."""
+        k = e.GetKeyCode()
+        if k in (wx.WXK_LEFT, wx.WXK_RIGHT) and not e.HasAnyModifiers():
+            L = s.mele()
+            if not L:
+                spune('Nu ai seturi încărcate')
+                return
+            ids = [os.path.normcase(os.path.abspath(x[1])) for x in L]
+            acum = s._sari_tinta if s._sari_tinta is not None else (ids.index(os.path.normcase(os.path.abspath(s.ed.id))) if s.ed and os.path.normcase(os.path.abspath(s.ed.id)) in ids else -1)
+            n = max(0, min(len(L) - 1, acum + (1 if k == wx.WXK_RIGHT else -1)))
+            s._sari_tinta = n
+            spune(L[n][0] + ('' if 0 < n < len(L) - 1 or len(L) == 1 else ', primul' if n == 0 else ', ultimul'))
+            if s._sari_ceas:
+                s._sari_ceas.Stop()
+            s._sari_ceas = wx.CallLater(700, s._sari, L[n][1])
+            return
+        if k in (wx.WXK_DELETE, wx.WXK_NUMPAD_DELETE) and not e.HasAnyModifiers():
+            if s.ed:
+                try:
+                    s.sterge_set(s, s.ed.id)
+                except Exception as x:
+                    eroare(s, x)
+                s.but.SetFocus()
+            return
+        e.Skip()
+
+    def _sari(s, sid):
+        s._sari_tinta = None
+        if s.ed and os.path.normcase(os.path.abspath(s.ed.id)) == os.path.normcase(os.path.abspath(sid)):
+            return
+        if not s.gata_de_inchis():
+            return
+        try:
+            s.deschide(sid)
+            s.but.SetFocus()
+        except Exception as x:
+            eroare(s, x)
 
     def sterge_set(s, parinte, sid):
         """Delete în lista de seturi: copia ta de lucru merge în Coșul de reciclare; un set original doar dispare din listă."""

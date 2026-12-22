@@ -14,7 +14,7 @@ class SetListuri(Pagina):
         s.comenzi(s.a, [('Redenumește set list-ul', 'F2', (0, wx.WXK_F2), s.nume_lista),
                         ('Mută set list-ul în sus', 'Alt+Sus', (A, wx.WXK_UP), lambda: s.pas_lista(-1)),
                         ('Mută set list-ul în jos', 'Alt+Jos', (A, wx.WXK_DOWN), lambda: s.pas_lista(1)),
-                        ('Mută set list-ul la…', 'Ctrl+M', (C, ord('M')), s.lista_la)], ('Mută set list-ul la…',))
+                        ('Mută set list-ul la…', 'Ctrl+M', (C, ord('M')), s.lista_la)], ('-',))
         s.l = eticheta(s, s.b, 'Sloturi:', lambda: Lista(s, [('Slot', 420)]), 2)
         s.comenzi(s.l, [('Pune un sunet…', 'Enter', (0, wx.WXK_RETURN), s.pune),
                         ('Inserează un sunet…', 'Insert', (0, wx.WXK_INSERT), s.insereaza),
@@ -34,6 +34,9 @@ class SetListuri(Pagina):
                         ('Ia numele din bancă', 'Ctrl+B', (C, ord('B')), s.nume_din_banca)],
                   ('Pune un sunet…', 'Redenumește', 'Mută la…', 'Golește'))
         s.R, s._f3, s._f3t = [], None, 0
+        # Enter pe set list duce la sloturi, Escape din sloturi te întoarce
+        s.taste[s.a][(0, wx.WXK_RETURN)] = s.l.SetFocus
+        s.taste[s.l][(0, wx.WXK_ESCAPE)] = s.a.SetFocus
         s.taste[s.l][(C, ord('A'))] = lambda: s.l.alege(range(s.l.GetItemCount()), s.l.GetFocusedItem())
         s.L = -1
         s.a.Bind(wx.EVT_LIST_ITEM_FOCUSED, s._alta)
