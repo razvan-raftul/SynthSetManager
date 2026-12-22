@@ -39,6 +39,17 @@ class Banci(Pagina):
             L.append(('SW1 și SW2 pe octavă', '', None, s.sw))
         s.comenzi(s.l, L, ('Redenumește', 'Sample-uri', 'Sunete folosite', 'Unde e folosit', 'Mută la…', 'Șterge'))
         s.taste[s.l][(C, ord('A'))] = lambda: s.l.alege(range(s.l.GetItemCount()), s.l.GetFocusedItem())
+        if tip in ('combi', 'prog'):
+            s.l.Bind(wx.EVT_LIST_ITEM_FOCUSED, lambda e: (e.Skip(), s.spre_kronos(e.GetIndex())))
+
+    def spre_kronos(s, i=None):
+        """Cu Kronos-ul legat, fiecare săgeată îl trece pe combi-ul sau programul ales."""
+        c = s.sec.cadru
+        if not c.kronos or not s.ed or s.tip not in ('combi', 'prog'):
+            return
+        i = max(0, s.l.GetFocusedItem()) if i is None else i
+        if not s.ed.e_gol(s.tip, s.banca, i):
+            c.la_kronos(s.tip, s.banca, i)
 
     @property
     def banca(s):
@@ -338,7 +349,7 @@ class Sampleuri(Pagina):
         s.filtru.Bind(wx.EVT_CHOICE, lambda e: s.ed and s.reincarca())
         s.l = eticheta(s, s.b, 'Sample-uri:', lambda: Lista(s, [('Nume', 320), ('Mărime', 100), ('Folosit', 170)], multi=False), 1)
         s.t_note = 'Deschide lista notelor' if kr else 'Deschide lista sample-urilor'
-        L = [(s.t_note, 'Ctrl+K', (C, ord('K')), s.clape),
+        L = [(s.t_note, 'Ctrl+L', (C, ord('L')), s.clape),
              ('Cine îl folosește', 'Enter', (0, wx.WXK_RETURN), s.cine),
              ('Ascultă', 'Spațiu', (0, wx.WXK_SPACE), lambda: s.ales() is not None and canta(s, s.ed, s.ales()))]
         s.comenzi(s.l, L, (s.t_note, 'Cine îl folosește'))

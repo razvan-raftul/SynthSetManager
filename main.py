@@ -1,7 +1,7 @@
 """Synth Set Manager – fereastra principală."""
 import os, sys, traceback
 import wx
-import actualizare, kronos_edit, kronos_lib as kl, pa_edit, pa_ops as po
+import actualizare, kronos_edit, kronos_lib as kl, kronos_midi, pa_edit, pa_ops as po
 from comun import *
 from pagini import Adu, Banci, Sampleuri, Verificare
 from setlist import SetListuri
@@ -278,6 +278,9 @@ class Setari(wx.ScrolledWindow):
         c = eticheta(s, b, 'Programele timbrelor aduse pe Kronos merg în banca:', lambda: wx.Choice(s, choices=kl.BANCI_TIMBRE))
         c.SetStringSelection(SETARI['banca_timbre'])
         c.Bind(wx.EVT_CHOICE, lambda e: s.pune('banca_timbre', e.GetString()))
+        c = eticheta(s, b, 'Canalul global MIDI al Kronos-ului (Global, MIDI):', lambda: wx.Choice(s, choices=[str(i) for i in range(1, 17)]))
+        c.SetSelection(SETARI.get('kronos_canal', 0))
+        c.Bind(wx.EVT_CHOICE, lambda e: s.pune('kronos_canal', e.GetSelection()))
         x = wx.Button(s, label='Caută actualizări')
         x.Bind(wx.EVT_BUTTON, lambda e: cadru.actualizari(True))
         b.Add(x, 0, wx.ALL, 6)
@@ -330,6 +333,7 @@ class Cadru(wx.Frame):
         s.incercat = set()
         s.inceput = False
         s.pregatita = None      # actualizarea descărcată, care se instalează la închidere
+        s.kronos = None         # legătura prin cablu cu Kronos-ul (Ctrl+K)
         s.nb.SetSelection(SETARI['tab'] if SETARI['tab'] in (0, 1) else 0)
         s.nb.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, lambda e: (e.Skip(), e.GetEventObject() is s.nb and wx.CallAfter(s.arata)))
         s.Bind(wx.EVT_CLOSE, s.inchide)
@@ -354,6 +358,7 @@ class Cadru(wx.Frame):
         c = lambda f: lambda: s.sec() and getattr(s.sec(), f)()
         m('&Fișier', [('&Deschide un set…\tCtrl+O', c('alege')), ('&Salvează\tCtrl+S', c('salveaza')), ('Salvează ca set &nou…\tCtrl+Shift+S', c('salveaza_ca')),
                       (None, None), ('&Ieșire\tAlt+F4', s.Close)])
+        m('&Kronos', [('Leagă sau dezleagă Kronos-ul prin cablu\tCtrl+K', s.leaga_kronos)])
         m('&Editare', [('&Anulează\tCtrl+Z', lambda: s.sec() and s.sec().pas_istoric(False)), ('&Refă\tCtrl+Y', lambda: s.sec() and s.sec().pas_istoric(True)),
                        (None, None), ('&Caută în set…\tCtrl+F', c('cauta'))])
         m('&Taburi', [('%s\tCtrl+%d' % (n, k + 1), lambda k=k: s.tab(k)) for k, n in enumerate(('Kronos', 'Seria Pa', 'Setări'))]
@@ -366,6 +371,50 @@ class Cadru(wx.Frame):
             s.Bind(wx.EVT_MENU, lambda e, k=k: s.subtab(k), id=i)
             A_.append((wx.ACCEL_ALT, ord('1') + k, i))
         s.SetAcceleratorTable(wx.AcceleratorTable(A_))
+
+    def leaga_kronos(s):
+        if s.kronos:
+            s.kronos.inchide()
+            s.kronos = None
+            spune('Kronos dezlegat')
+            return
+        try:
+            s.kronos = kronos_midi.Kronos(lambda *a: wx.CallAfter(s.de_pe_kronos, *a), SETARI.get('kronos_canal', 0),
+                                          SETARI.get('kronos_out'), SETARI.get('kronos_in'))
+        except ImportError:
+            noteaza_eroarea()
+            spune('Lipsește partea MIDI a aplicației')
+            return
+        except Exception as e:
+            s.kronos = None
+            spune(str(e))
+            return
+        spune('Kronos legat' + ('' if s.kronos.nume_in else ', dar nu primesc nimic de la el'))
+        s.trimite_curent()
+
+    def trimite_curent(s):
+        """Kronos-ul trece pe sunetul pe care stai acum în aplicație."""
+        p = s.sectiuni[0].nb.GetCurrentPage() if s.sectiuni[0].ed else None
+        if p is not None and hasattr(p, 'spre_kronos'):
+            p.spre_kronos()
+
+    def la_kronos(s, tip, banca, nr):
+        if s.kronos:
+            try:
+                s.kronos.trimite(tip, banca, nr)
+            except Exception:
+                noteaza_eroarea()
+                s.kronos = None
+                spune('Kronos-ul nu mai răspunde, l-am dezlegat')
+
+    def de_pe_kronos(s, tip, banca, nr):
+        ed = s.sectiuni[0].ed
+        nume = ''
+        try:
+            nume = ed.nume(tip, banca, nr) if ed else ''
+        except Exception:
+            pass
+        spune('%s %s %03d%s' % ('combi' if tip == 'combi' else 'program', banca.replace('-', ''), nr, ', ' + nume if nume else ''))
 
     def sec(s):
         p = s.nb.GetCurrentPage()
@@ -473,6 +522,8 @@ class Cadru(wx.Frame):
                 e.Veto()
                 return
         taci()
+        if s.kronos:
+            s.kronos.inchide()
         scrie_setari()
         if s.pregatita:
             actualizare.instaleaza(s.pregatita, reporneste=False)

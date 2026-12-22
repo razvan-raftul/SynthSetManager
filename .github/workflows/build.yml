@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Unelte
-        run: pip install pyinstaller wxPython==4.4.0 pywinauto pillow
+        run: pip install pyinstaller wxPython==4.4.0 pywinauto pillow python-rtmidi
       - name: Versiune
         shell: pwsh
         run: |
@@ -38,7 +38,7 @@ jobs:
       - name: Exe
         run: >
           pyinstaller --noconfirm --windowed --name SynthSetManager
-          --add-data "versiune.txt;." --add-binary "nvdaControllerClient.dll;."
+          --add-data "versiune.txt;." --add-binary "nvdaControllerClient.dll;." --hidden-import rtmidi
           --exclude-module tkinter main.py
       - name: Proba de la tastatura
         timeout-minutes: 5

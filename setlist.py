@@ -37,6 +37,17 @@ class SetListuri(Pagina):
         s.taste[s.l][(C, ord('A'))] = lambda: s.l.alege(range(s.l.GetItemCount()), s.l.GetFocusedItem())
         s.L = -1
         s.a.Bind(wx.EVT_LIST_ITEM_FOCUSED, s._alta)
+        s.l.Bind(wx.EVT_LIST_ITEM_FOCUSED, lambda e: (e.Skip(), s.spre_kronos(e.GetIndex())))
+
+    def spre_kronos(s, i=None):
+        """Cu Kronos-ul legat, fiecare săgeată îl trece pe sunetul slotului."""
+        c = s.sec.cadru
+        if not c.kronos or not s.ed or s.L < 0:
+            return
+        i = s.foc() if i is None else i
+        tt = s.ed.slot_tinta(s.L, i) if not s.ed.slot_gol(s.L, i) else None
+        if tt:
+            c.la_kronos(*tt)
 
     def _alta(s, e):
         if e.GetIndex() != s.L and s.ed and not s.veche:

@@ -1,0 +1,107 @@
+"""Legătura cu Kronos-ul prin cablul USB (MIDI): îl trece pe sunetul ales în aplicație
+și spune ce sunet ai ales de pe claviatură."""
+import threading
+
+# banca -> (MSB, LSB), după tabelul de bănci al Kronos-ului
+_LIT = 'ABCDEFG'
+BANCI = {}
+for k, l in enumerate(_LIT):
+    BANCI['I-' + l] = (0, k)            # I-A..I-G: 0/0..6
+    BANCI['U-' + l] = (0, 8 + k)        # U-A..U-G: 0/8..14
+    BANCI['U-' + l + l] = (0, 16 + k)   # U-AA..U-GG: 0/16..22
+INAPOI = {v: k for k, v in BANCI.items()}
+MOD = {'combi': 0, 'prog': 2}
+
+
+def _rtmidi():
+    import rtmidi
+    return rtmidi
+
+
+def porturi():
+    """(ieșiri, intrări) cu numele lor din Windows."""
+    r = _rtmidi()
+    o, i = r.MidiOut(), r.MidiIn()
+    try:
+        return o.get_ports(), i.get_ports()
+    finally:
+        o.delete(); i.delete()
+
+
+def alege(nume, cuvinte):
+    """Primul port care conține KRONOS, de preferat cu unul din cuvinte."""
+    k = [n for n in nume if 'KRONOS' in n.upper()]
+    for c in cuvinte:
+        for n in k:
+            if c in n.upper():
+                return n
+    return k[0] if k else None
+
+
+class Kronos:
+    def __init__(s, la_schimbare, canal=0, iesire=None, intrare=None):
+        """la_schimbare(tip, banca, nr) se cheamă (din alt fir) când schimbi sunetul de pe Kronos."""
+        r = _rtmidi()
+        ies, intr = porturi()
+        s.nume_out = iesire if iesire in ies else alege(ies, ('SOUND', 'MIDI IN', ''))
+        if not s.nume_out:
+            raise ValueError('Nu găsesc Kronos-ul. Verifică cablul USB și că e pornit.')
+        s.nume_in = intrare if intrare in intr else alege(intr, ('KEYBOARD', 'MIDI OUT', ''))
+        s.canal, s.la_schimbare = canal & 15, la_schimbare
+        s.o = r.MidiOut(); s.o.open_port(ies.index(s.nume_out))
+        s.i = None
+        s.mod, s.msb, s.lsb = 'combi', 0, 0
+        s.mod_trimis = None     # primul sunet trimite mereu și schimbarea de mod
+        s._ultim = None
+        s._lacat = threading.Lock()
+        if s.nume_in:
+            s.i = r.MidiIn(); s.i.ignore_types(sysex=False, timing=True, active_sense=True)
+            s.i.open_port(intr.index(s.nume_in)); s.i.set_callback(s._primit)
+
+    def inchide(s):
+        for p in (s.o, s.i):
+            try:
+                if p:
+                    p.close_port(); p.delete()
+            except Exception:
+                pass
+        s.o = s.i = None
+
+    def _sysex_mod(s, tip):
+        return [0xF0, 0x42, 0x30 | s.canal, 0x68, 0x4E, MOD[tip], 0xF7]
+
+    def trimite(s, tip, banca, nr):
+        """Trece Kronos-ul pe combi-ul sau programul dat. Imediat, la fiecare apel."""
+        if tip not in MOD or banca not in BANCI or not s.o:
+            return False
+        msb, lsb = BANCI[banca]
+        with s._lacat:
+            if s.mod_trimis != tip or s.mod != tip:
+                s.o.send_message(s._sysex_mod(tip))
+                s.mod = s.mod_trimis = tip
+            c = s.canal
+            s.o.send_message([0xB0 | c, 0, msb])
+            s.o.send_message([0xB0 | c, 32, lsb])
+            s.o.send_message([0xC0 | c, nr & 127])
+            s._ultim = (tip, banca, nr)
+        return True
+
+    def _primit(s, ev, _=None):
+        m = ev[0]
+        if not m:
+            return
+        st = m[0]
+        if st == 0xF0 and len(m) >= 7 and m[1] == 0x42 and m[3] == 0x68 and m[4] == 0x4E:
+            s.mod = {0: 'combi', 2: 'prog'}.get(m[5], s.mod)
+            return
+        if st & 0x0F != s.canal:
+            return
+        if st & 0xF0 == 0xB0 and len(m) >= 3:
+            if m[1] == 0:
+                s.msb = m[2]
+            elif m[1] == 32:
+                s.lsb = m[2]
+        elif st & 0xF0 == 0xC0 and len(m) >= 2:
+            b = INAPOI.get((s.msb, s.lsb))
+            if b and s.la_schimbare:
+                s.la_schimbare(s.mod, b, m[1])
