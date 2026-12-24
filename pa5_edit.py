@@ -7,6 +7,16 @@ from kronos_edit import scrie_sigur
 
 PE_PAGINA = 12
 RAD = 'C:\\STARTUP\\ALL\\'
+STERS = 'șters'                 # în m['fis']: fișierul dispare la salvare
+FOLDERE = 'Nume foldere.txt'    # în rădăcina setului: numele date de om folderelor care stau pe butoane
+# butoanele KEYBOARD SET LIBRARY, în ordinea de pe orgă
+BUTOANE = ['Piano', 'E.Piano', 'Organ', 'Guitar', 'Strings', 'Brass', 'Trumpet', 'Sax', 'Woodwind', 'Synth', 'World']
+
+
+def _locul(k):
+    """Numele folderului pentru butonul k: Local01-Local10, apoi User01, User02…"""
+    return 'Local%02d' % (k + 1) if k < 10 else 'User%02d' % (k - 9)
+
 
 # paduri și performance-uri din fabrică, cu calea lor exactă (din seturi adevărate)
 FABRICA_PAD = [
@@ -194,9 +204,13 @@ class Editor:
     def octeti(s, x):
         x = s.rel(x)
         v = s.m['fis'].get(x)
+        if v is STERS:
+            raise ValueError('%s nu mai e în set.' % x)
         if v is not None:
             return v if isinstance(v, bytes) else v.octeti()
         if s._anulat(x):
+            if s._orig[x] is None:
+                raise ValueError('%s nu mai e în set.' % x)
             return s._orig[x]
         with open(os.path.join(s.cale, *x.split('/')), 'rb') as f:
             return f.read()
@@ -204,7 +218,7 @@ class Editor:
     def fis(s, x):
         x = s.rel(x)
         if x in s.m['fis']:
-            return s.m['fis'][x]
+            return None if s.m['fis'][x] is STERS else s.m['fis'][x]
         if s._anulat(x):
             return p5.Fisier(octeti=s._orig[x]) if s._orig[x] else None
         if x not in s._disc:
@@ -220,7 +234,9 @@ class Editor:
         f, ext = folder.upper() + '/', ext.upper()
         L = {x for k, x in s._nume.items() if k.startswith(f) and k.endswith(ext)}
         L |= {x for x in s.m['fis'] if x.upper().startswith(f) and x.upper().endswith(ext)}
+        L |= {x for x in s._salvat['fis'] if s._anulat(x) and s._orig[x] is not None and x.upper().startswith(f) and x.upper().endswith(ext)}
         L -= {x for x in s._salvat['fis'] if s._anulat(x) and s._orig[x] is None}
+        L -= {x for x, v in s.m['fis'].items() if v is STERS}
         return sorted(L, key=str.lower)
 
     def sunete(s):
@@ -261,7 +277,7 @@ class Editor:
     @property
     def alegeri(s):
         """Padurile și performance-urile din set, plus cele din fabrică pe care le știm: [(eticheta, calea)]"""
-        k = set(s.m['fis'])
+        k = {x: v is STERS for x, v in s.m['fis'].items()}, set(s._nume), s.nume_foldere()
         if s._aleg and s._aleg[0] == k:
             return s._aleg[1]
         out = {}
@@ -270,7 +286,7 @@ class Editor:
             for x in s.fisiere(folder, ext):
                 if x.count('/') == 2:
                     c = s.cale_orga(x)
-                    L.append(('%s, %s' % (p5.nume_cale(c), p5.nume_cale(x.split('/')[1])), c))
+                    L.append(('%s, %s' % (p5.nume_cale(c), s.nume_folder(x.split('/')[1]) if tip == 'perf' else p5.nume_cale(x.split('/')[1])), c))
             stiute = {c.lower() for _, c in L}
             for x in fab:
                 c = '%s%s\\FACTORY\\%s' % (RAD, folder, x)
@@ -483,7 +499,7 @@ class Editor:
     # ------------------------------------------------------------------ STS-uri
     def performance_uri(s):
         """[(eticheta, calea relativă)] cele din set (cele din fabrică nu au fișier, deci nu se pot pune)"""
-        return [('%s, %s' % (p5.nume_cale(x.split('/')[2]), p5.nume_cale(x.split('/')[1])), x) for x in s.fisiere('KEYBOARDSET', '.KSC') if x.count('/') == 2]
+        return [('%s, %s' % (p5.nume_cale(x.split('/')[2]), s.nume_folder(x.split('/')[1])), x) for x in s.fisiere('KEYBOARDSET', '.KSC') if x.count('/') == 2]
 
     def _intr_piesa(s, nume):
         """(fișierul, locul intrării 0x1a) al unei piese din SongBook"""
@@ -541,6 +557,119 @@ class Editor:
             s.m['fis'] = dict(s.m['fis'])
             s.m['fis'].update(noi)
         s._pas('STS-ul', f)
+
+    # ------------------------------------------------------------------ folderele cu performance-uri
+    # Un om de pe forumul Korg spune că butoanele KEYBOARD SET LIBRARY deschid folderele din User doar dacă se cheamă Local01, Local02…, User01.
+    # NU e încercat pe orgă. Numele adevărate le ține minte FOLDERE.
+    def nume_foldere(s):
+        """{folderul cu litere mari: numele dat de om}"""
+        try:
+            t = s.octeti(FOLDERE).decode('utf-8-sig')
+        except (OSError, ValueError):
+            return {}
+        return {a.strip().upper(): b.strip() for a, e, b in (x.partition('=') for x in t.splitlines()) if e and b.strip()}
+
+    def nume_folder(s, f):
+        return s.nume_foldere().get(f.upper()) or p5.nume_cale(f)
+
+    def _foldere(s):
+        """(câte sunt pe butoane, [[numele, [căile performance-urilor]]]), în ordinea butoanelor"""
+        D = {}
+        for x in s.fisiere('KEYBOARDSET', '.KSC'):
+            if x.count('/') == 2:
+                D.setdefault(x.split('/')[1].upper(), []).append(x)
+        n = 0
+        while _locul(n).upper() in D:
+            n += 1
+        pe = [_locul(k).upper() for k in range(n)]
+        N = s.nume_foldere()
+        L = [(f, N.get(f) or D[f][0].split('/')[1]) for f in D]
+        L.sort(key=lambda x: (pe.index(x[0]) if x[0] in pe else n, x[1].lower()))
+        return n, [[nume, D[f]] for f, nume in L]
+
+    def foldere(s):
+        """[(butonul sau '', numele, [performance-uri])]"""
+        n, L = s._foldere()
+        return [((BUTOANE[k] if k < len(BUTOANE) else '') if k < n else '', p5.nume_cale(a), P) for k, (a, P) in enumerate(L)]
+
+    @property
+    def pe_butoane(s):
+        return s._foldere()[0] > 0
+
+    def _nume_folder_bun(s, t, L, fara=None):
+        t = re.sub(r'\s+', ' ', t or '').strip().rstrip('.')
+        if not t:
+            raise ValueError('Scrie un nume.')
+        if re.search(r'[\\/:*?"<>|=%]', t) or len(t) > 24:
+            raise ValueError('Numele poate avea cel mult 24 de litere, fără semne ca / : * ? sau =.')
+        if any(k != fara and a.lower() == t.lower() for k, (a, _) in enumerate(L)):
+            raise ValueError('Există deja un folder cu numele %s.' % t)
+        return t
+
+    def _aseaza(s, eticheta, L, pe):
+        """Scrie folderele așa cum sunt în L; pe = pe butoane (Local01…) sau cu numele lor."""
+        L = [x for x in L if x[1]]
+        vechi = {x.split('/')[1].upper(): x.split('/')[1] for x in s.fisiere('KEYBOARDSET', '.KSC') if x.count('/') == 2}
+        M, N = {}, []
+        for k, (nume, P) in enumerate(L):
+            f = _locul(k) if pe else nume
+            f = vechi.get(f.upper(), f)
+            if pe:
+                N.append('%s=%s' % (f, nume))
+            for x in P:
+                M[x] = 'KEYBOARDSET/%s/%s' % (f, x.split('/')[2])
+        V = [x.upper() for x in M.values()]
+        if len(set(V)) != len(V):
+            raise ValueError('În folderul acela există deja un performance cu același nume.')
+        M = {a: b for a, b in M.items() if a != b}
+        stiute = {x.upper(): x for x in list(s._nume.values()) + list(s.m['fis'])}
+        noi = {}
+        for a, b in M.items():
+            if a.upper() not in V:
+                noi[a] = STERS
+        for a, b in M.items():
+            noi[stiute.get(b.upper(), b)] = s.octeti(a)
+        t = '\r\n'.join(N).encode('utf-8-sig') if N else None
+        if t:
+            noi[FOLDERE] = t
+        elif s.nume_foldere():
+            noi[FOLDERE] = STERS
+        C_ = {s.cale_orga(a).lower(): s.cale_orga(stiute.get(b.upper(), b)) for a, b in M.items()}
+
+        def f():
+            s.m['fis'] = dict(s.m['fis'])
+            s.m['fis'].update(noi)
+            s.m['pref'] = [C_.get(c.lower(), c) for c in s.m['pref']]
+        s._pas(eticheta, f)
+
+    def pune_pe_butoane(s, da=True):
+        L = s._foldere()[1]
+        if not L:
+            raise ValueError('Setul nu are performance-uri.')
+        s._aseaza('folderele pe butoane' if da else 'scoaterea de pe butoane', L, da)
+
+    def muta_folder(s, i, j):
+        n, L = s._foldere()
+        if not n:
+            raise ValueError('Pune întâi folderele pe butoane, cu Ctrl+B.')
+        L.insert(j, L.pop(i))
+        s._aseaza('mutarea folderului', L, True)
+
+    def redenumeste_folder(s, i, nume):
+        n, L = s._foldere()
+        L[i][0] = s._nume_folder_bun(nume, L, i)
+        s._aseaza('redenumirea folderului', L, n > 0)
+
+    def muta_performance(s, P, i=None, nume=None):
+        """P (căi) în folderul i sau într-unul nou, cu numele dat."""
+        n, L = s._foldere()
+        if i is None:
+            L.append([s._nume_folder_bun(nume, L), []])
+            i = len(L) - 1
+        for k, x in enumerate(L):
+            x[1] = [p for p in x[1] if k == i or p not in P]
+        L[i][1] += [p for p in P if p not in L[i][1]]
+        s._aseaza('mutarea performance-urilor', L, n > 0)
 
     # ------------------------------------------------------------------ aducerea din alt set
     def banci_aduse(s, tip):
@@ -689,7 +818,7 @@ class Editor:
             out[c] = N
         for x, v in s.m['fis'].items():
             if s._salvat['fis'].get(x) is not v:
-                out[os.path.join(s.cale, *x.split('/'))] = v
+                out[os.path.join(s.cale, *x.split('/'))] = None if v is STERS else v
         for x in s._salvat['fis']:                  # adus, salvat, apoi anulat: revin la ce era, sau îl șterg
             if x not in s.m['fis']:
                 out[os.path.join(s.cale, *x.split('/'))] = s._orig.get(x)
@@ -713,6 +842,8 @@ class Editor:
             if b is None:
                 if os.path.exists(unde):
                     os.remove(unde)
+                    if not os.listdir(os.path.dirname(unde)):
+                        os.rmdir(os.path.dirname(unde))
             else:
                 os.makedirs(os.path.dirname(unde), exist_ok=True)
                 scrie_sigur(unde, b)

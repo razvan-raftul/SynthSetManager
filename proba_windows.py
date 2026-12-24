@@ -204,11 +204,14 @@ def main(exe):
         T('%6'); time.sleep(1); a, s = viz(); print('STS:', rand(a), rand(s)); assert rand(a) == ['1, 01.Hora mare'] and rand(s) == ['1, STS 1', '2, STS 2', '3, STS 3', '4, STS 4']
         a.set_focus(); T('{HOME}'); T('{ENTER}'); T('{HOME}{DOWN}'); T('{ENTER}'); time.sleep(1); T('Acord'); T('{ENTER}'); time.sleep(1); ImageGrab.grab().save('proba.png'); T('{ENTER}'); time.sleep(1.5)
         print('STS dupa:', rand(s), sb()); assert rand(s)[1] == '2, Acordeon' and 'STS 2, Acordeon' in sb()
+        T('%7'); time.sleep(1); a, s = viz(); print('foldere:', rand(a), rand(s)); assert rand(a) == ['fără buton, HORE, un performance'] and rand(s) == ['Acordeon']
+        a.set_focus(); T('{HOME}'); T('^b'); time.sleep(1); print(rand(a), sb()); assert rand(a) == ['Piano, HORE, un performance']
         T('%5'); time.sleep(1); T('^s'); time.sleep(1.5); print('titlu:', titlu()); assert 'nesalvat' not in titlu()
         c5 = json.load(open(os.path.join(ap, 'setari.json'), encoding='utf-8'))['pa5_set']; print('copia Pa5:', c5)
         x = pa5_edit.Editor(c5); assert x.lista(0) == ['Hora 02', 'Hora 01', 'Hora 03', 'Hora 14', 'Hora mea'] and p5.nume_cale(x.m['pref'][0]) == 'Acordeon' and p5.nume_cale(x.m['matrix'][0][1][0]) == 'Tambal' and not x.verifica() and x.sunete().total() > 300000 and x.sunete_din('STYLE/HORE/01.Hora mare.stg') == {('USERDK01', 5)}
         print('STS salvate:', x.sts('style', 'STYLE/HORE/01.Hora mare.stg'), x.sts('piesa', 'Hora mea'))
         assert x.sts('style', 'STYLE/HORE/01.Hora mare.stg') == x.sts('piesa', 'Hora mea') == ['STS 1', 'Acordeon', 'STS 3', 'STS 4']
+        assert os.listdir(os.path.join(c5, 'KEYBOARDSET')) == ['Local01'] and x.foldere()[0][:2] == ('Piano', 'HORE') and '\\Local01\\' in x.m['pref'][0]
         assert pa5_edit.Editor(kst).lista(0) == ['Hora 01', 'Hora 02', 'Hora 03'], 'setul Pa5 încărcat s-a schimbat'
         T('^2'); time.sleep(1); T('^4'); time.sleep(1); ImageGrab.grab().save('proba.png')
         assert p.poll() is None and not os.path.exists(os.path.join(ap, 'erori.txt')), open(os.path.join(ap, 'erori.txt'), encoding='utf-8').read()

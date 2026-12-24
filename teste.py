@@ -233,6 +233,19 @@ def sts_pa5(cale):
         assert w[0] == v[0] and w[2:] == v[2:] and w[1] == p5.nume_cale(os.path.basename(p)[:-4])
         e.anuleaza()
         assert e.octeti(R[0]) == o
+    if e.performance_uri():
+        o, v = e._poza(), e.verifica()
+        K = lambda: sorted(e.octeti(x) for _, x in e.performance_uri())
+        k = K()
+        e.muta_performance([e.performance_uri()[0][1]], nume='Proba')
+        e.pune_pe_butoane()
+        e.muta_folder(0, len(e.foldere()) - 1)
+        assert K() == k and e.verifica() == v and e.foldere()[0][0] == 'Piano'
+        e.pune_pe_butoane(False)
+        assert K() == k and e.verifica() == v and not e.pe_butoane
+        while e.anuleaza():
+            pass
+        assert e._poza() == o
     print('STS Pa5:', len(R), 'ritmuri: bine')
 
 

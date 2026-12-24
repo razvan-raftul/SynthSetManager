@@ -7,6 +7,7 @@ from pagini import Adu, Banci, Sampleuri, Verificare
 from pagini5 import Adu5, Butoane, SetListuri5, Verificare5
 from setlist import SetListuri
 from sts import Sts
+from foldere import Foldere5
 
 FELURI = (('kronos', 'Kronos'), ('pa', 'Pa4'), ('pa5', 'Pa5'))
 EXT = {'pa': '.SET', 'pa5': '.KST'}
@@ -73,6 +74,8 @@ class Sectiune(wx.Panel):
             P += [('Sample-uri', lambda: Sampleuri(s.nb, s)), ('Adu din alt set', lambda: Adu(s.nb, s)), ('Verificare', lambda: Verificare(s.nb, s))]
         if fel != 'kronos':
             P.append(('STS-uri', lambda: Sts(s.nb, s)))
+        if fel == 'pa5':
+            P.append(('Foldere', lambda: Foldere5(s.nb, s)))
         for n, f in P:
             s.nb.AddPage(f(), n)
         s.nb.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, lambda e: (e.Skip(), s.arata()))
