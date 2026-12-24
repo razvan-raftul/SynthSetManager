@@ -149,7 +149,7 @@ def main(exe):
         T('{F3}'); print('F3:', sb()); assert 'pagina 1, butonul 4' in sb()
         T('{DELETE}'); assert len(rand(s)) == 3; T('^z'); assert len(rand(s)) == 4
         N = [(c.element_info.control_type, c.element_info.name) for c in u.descendants() if c.element_info.control_type in ('List', 'DataGrid', 'TabItem')]
-        print('accesibilitate Pa5:', N); assert any(n == 'Piese:' for _, n in N) and [n for t, n in N if t == 'TabItem'][:4] == ['Kronos', 'Pa4', 'Pa5', 'Setări']
+        print('accesibilitate Pa5:', N); assert any(n == 'Piese:' for _, n in N) and [n for t, n in N if t == 'TabItem'][-4:] == ['Kronos', 'Pa4', 'Pa5', 'Setări']
         for k, nume in (('%2', 'Tambal'), ('%3', 'Acordeon')):
             T(k); time.sleep(.7); l, = viz(); l.set_focus(); T('{HOME}'); T('{ENTER}'); time.sleep(1); T(nume); T('{ENTER}'); time.sleep(1)
             print(k, rand(l)); assert rand(l)[0] == '1, ' + nume
