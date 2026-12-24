@@ -1,8 +1,40 @@
 """Taburile din Pa5: Set List-uri, Matrix, Preferate, Verificare."""
+import os, re
 import wx
 from comun import *
 from comun import A, C
-import pa5_lib as p5
+import pa5_edit, pa5_lib as p5
+from pa5_piesa import ELEMENTE
+
+
+def nume_scurt(x):
+    """STYLE/Hore/04.Hora mare.stg -> Hora mare"""
+    n = p5.nume_cale(x.split('/')[-1])
+    return re.sub(r'^\d+[ .\-]+', '', n) or n
+
+
+def date_piesa(parinte, nume, r):
+    """Numele, tempoul și cu ce începe piesa, sau None."""
+    d = Fereastra(parinte, 'Piesă nouă', (460, 300))
+    a = eticheta(d, d.b, 'Numele piesei:', lambda: wx.TextCtrl(d, value=nume))
+    t = eticheta(d, d.b, 'Tempoul:', lambda: wx.SpinCtrl(d, min=30, max=300, initial=max(30, min(300, r.tempo))))
+    E = [(k, n) for k, n in ELEMENTE if k in r.roluri] or ELEMENTE[:1]
+    c = eticheta(d, d.b, 'Începe cu:', lambda: wx.Choice(d, choices=[n for _, n in E]))
+    c.SetSelection(next((i for i, (k, _) in enumerate(E) if k == r.porneste), 0))
+    h = wx.StdDialogButtonSizer()
+    ok = wx.Button(d, wx.ID_OK, 'Gata')
+    ok.SetDefault()
+    h.AddButton(ok)
+    h.AddButton(wx.Button(d, wx.ID_CANCEL, 'Renunță'))
+    h.Realize()
+    d.b.Add(h, 0, wx.ALL | wx.ALIGN_RIGHT, 6)
+    d.Layout()
+    d.CentreOnParent()
+    a.SetFocus()
+    a.SelectAll()
+    v = (a.GetValue(), t.GetValue(), E[c.GetSelection()][0]) if d.ShowModal() == wx.ID_OK else None
+    d.Destroy()
+    return v
 
 
 class SetListuri5(Pagina):
@@ -19,6 +51,7 @@ class SetListuri5(Pagina):
         s.l = eticheta(s, s.b, 'Piese:', lambda: Lista(s, [('Piesă', 420)]), 2)
         s.comenzi(s.l, [('Înlocuiește…', 'Enter', (0, wx.WXK_RETURN), s.inlocuieste),
                         ('Adaugă la sfârșit…', 'Ctrl+N', (C, ord('N')), s.adauga),
+                        ('Piesă nouă dintr-un ritm…', 'Ctrl+R', (C, ord('R')), s.din_ritm),
                         ('Inserează aici…', 'Insert', (0, wx.WXK_INSERT), s.insereaza),
                         ('Mută în sus', 'Alt+Sus', (A, wx.WXK_UP), lambda: s.pas(-1)),
                         ('Mută în jos', 'Alt+Jos', (A, wx.WXK_DOWN), lambda: s.pas(1)),
@@ -29,7 +62,7 @@ class SetListuri5(Pagina):
                         ('Scoate din listă', 'Delete', (0, wx.WXK_DELETE), s.scoate),
                         ('Spune pagina și butonul', 'F3', (0, wx.WXK_F3), lambda: s.R and spune(s.ed.buton(s.foc()))),
                         ('Spune ritmul și tempoul', 'F4', (0, wx.WXK_F4), lambda: s.R and spune(s.ed.info(s.R[s.foc()])))],
-                  ('Adaugă la sfârșit…',))
+                  ('Adaugă la sfârșit…', 'Piesă nouă dintr-un ritm…'))
         s.taste[s.a][(0, wx.WXK_RETURN)] = s.l.SetFocus
         s.taste[s.l][(0, wx.WXK_ESCAPE)] = s.a.SetFocus
         s.taste[s.l][(C, ord('A'))] = lambda: s.l.alege(range(s.l.GetItemCount()), s.l.GetFocusedItem())
@@ -147,6 +180,23 @@ class SetListuri5(Pagina):
             s.schimbat(i)
             s.l.SetFocus()
             spune('%s, %s' % (v, s.ed.buton(i)))
+
+    def din_ritm(s):
+        s._are()
+        R = s.ed.ritmuri()
+        if not R:
+            raise ValueError('Setul nu are ritmuri. Adu-le întâi din alt set.')
+        i = len(s.R)
+        x = Alege(s, 'Ritmul pentru %s' % s.ed.buton(i), lambda t: [y for y in R if t.lower() in y[0].lower()]).cere()
+        if not x:
+            return
+        r = s.ed.ritm(x)
+        v = date_piesa(s, s.ed.nume_liber(nume_scurt(x)), r)
+        if v:
+            n = s.ed.piesa_noua(x, v[0], v[1], v[2], None, s.L)
+            s.schimbat(i)
+            s.l.SetFocus()
+            spune('%s, %s' % (n, s.ed.buton(i)))
 
     def insereaza(s):
         s._are()
@@ -301,6 +351,181 @@ class Butoane(Pagina):
         if I:
             s._pune({i: '' for i in I}, 'golirea', I[0])
             spune('Golit')
+
+
+class Adu5(Pagina):
+    """Aduce ritmuri, performance-uri și paduri dintr-un alt set, cu sunetele și sample-urile lor. Rămân în memorie până la Salvează."""
+
+    def __init__(s, parinte, sec):
+        super().__init__(parinte, sec)
+        s.src, s.alesi, s.E, s.umplu = None, [], [], False
+        s.din = eticheta(s, s.b, 'Din setul:', lambda: wx.Choice(s))
+        s.din.Bind(wx.EVT_CHOICE, lambda e: s.goleste_sursa())
+        x = wx.Button(s, label='Deschide setul ales')
+        x.Bind(wx.EVT_BUTTON, lambda e: s.sigur(s.deschide))
+        s.b.Add(x, 0, wx.LEFT, 6)
+        s.tipuri = list(pa5_edit.FEL)
+        s.ce = eticheta(s, s.b, 'Ce aduc:', lambda: wx.Choice(s, choices=[v[2] for v in pa5_edit.FEL.values()]))
+        s.ce.SetSelection(0)
+        s.ce.Bind(wx.EVT_CHOICE, lambda e: s.sigur(s.foldere))
+        s.fo = eticheta(s, s.b, 'Folderul:', lambda: wx.Choice(s))
+        s.fo.Bind(wx.EVT_CHOICE, lambda e: s.sigur(s.umple))
+        s.l = eticheta(s, s.b, 'Bifează ce vrei:', lambda: Lista(s, [('Nume', 340), ('Cât adaugă', 110)], multi=False, bife=True), 1)
+        s.l.Bind(wx.EVT_LIST_ITEM_CHECKED, lambda e: s.bifa(e.GetIndex(), True))
+        s.l.Bind(wx.EVT_LIST_ITEM_UNCHECKED, lambda e: s.bifa(e.GetIndex(), False))
+        s.ct = eticheta(s, s.b, 'Ales:', lambda: wx.TextCtrl(s, style=wx.TE_READONLY, value='Nimic'))
+        s.unde = eticheta(s, s.b, 'Pun în folderul:', lambda: wx.Choice(s))
+        s.comenzi(s.l, [('Bifează tot folderul', 'Ctrl+A', (C, ord('A')), s.tot), ('Ce am ales', '', None, s.lista_alese), ('Renunță la tot', '', None, s.nimic),
+                        ('Adu în setul deschis', '', None, s.adu)])
+
+    def tip(s):
+        return s.tipuri[s.ce.GetSelection()]
+
+    def reincarca(s):
+        s.S = [x for x in s.sec.seturi() if os.path.normcase(x['id']) != os.path.normcase(s.ed.id)]
+        v = s.din.GetStringSelection()
+        s.din.Set([x['nume'] for x in s.S])
+        if v and s.din.FindString(v) >= 0:
+            s.din.SetStringSelection(v)
+        elif s.S:
+            s.din.SetSelection(0)
+            s.goleste_sursa()
+        s.locuri()
+        if s.src:                   # setul nostru s-a schimbat: costurile sunt altele
+            s.umple()
+            s.arata_total()
+
+    def goleste(s):
+        super().goleste()
+        s.goleste_sursa()
+
+    def goleste_sursa(s):
+        s.src, s.alesi, s.E = None, [], []
+        s.l.DeleteAllItems()
+        s.fo.Clear()
+        s.ct.SetValue('Nimic')
+
+    def deschide(s):
+        if s.din.GetSelection() < 0:
+            raise ValueError('Nu am găsit alt set de Pa5. Adaugă folderul lui din Setări.')
+        sid = s.S[s.din.GetSelection()]['id']
+        s.goleste_sursa()
+
+        def f(p):
+            x = s.sec.Editor(sid, lambda v: p(v * 60 // 100))
+            x.sunete()
+            p(80)
+            s.ed.sunete()
+            return x
+        s.src = lucreaza(s, 'Deschid setul', f)
+        s.foldere()
+        s.l.SetFocus()
+
+    def locuri(s):
+        v = s.unde.GetStringSelection()
+        s.unde.Set(['Același folder'] + [f for f, _ in s.ed.banci_aduse(s.tip())])
+        if not v or not s.unde.SetStringSelection(v):
+            s.unde.SetSelection(0)
+
+    def foldere(s):
+        s.locuri()
+        if not s.src:
+            return
+        L = s.src.banci_aduse(s.tip())
+        s.F = [f for f, _ in L]
+        s.fo.Set(['%s, %d' % (p5.nume_cale(f), n) for f, n in L])
+        if L:
+            s.fo.SetSelection(0)
+        s.umple()
+
+    def cost(s, X):
+        S = s.src.sunete()
+        return sum(S.marime(i) for i in X)
+
+    def umple(s):
+        if not s.src or s.fo.GetSelection() < 0:
+            s.E = []
+            s.l.DeleteAllItems()
+            return
+        folder, ext = pa5_edit.FEL[s.tip()][:2]
+        E = s.src.fisiere('%s/%s' % (folder, s.F[s.fo.GetSelection()]), ext)
+
+        def f(p):
+            out = []
+            for k, x in enumerate(E):
+                out.append(s.cost(s.src.nevoie(x, s.ed)))
+                p(k * 100 // len(E))
+            return out
+        N = lucreaza(s, 'Calculez cât adaugă', f)
+        s.E = E
+        s.umplu = True
+        s.l.DeleteAllItems()
+        s.l.pune([(p5.nume_cale(x.split('/')[-1]), pa5_edit.mb(n)) for x, n in zip(E, N)], 0)
+        for i, x in enumerate(E):
+            if x in s.alesi:
+                s.l.CheckItem(i, True)
+        s.umplu = False
+
+    def rezumat(s):
+        """[(calea, costul lui, cu cine împarte sample-uri)], totalul"""
+        N = {x: s.src.nevoie(x, s.ed) for x in s.alesi}
+        return [(x, s.cost(N[x]), [y for y in s.alesi if y != x and N[x] & N[y]]) for x in s.alesi], s.cost(set().union(*N.values()) if N else ())
+
+    def arata_total(s):
+        s.ct.SetValue('%d, împreună %s' % (len(s.alesi), pa5_edit.mb(s.rezumat()[1])) if s.alesi else 'Nimic')
+
+    def bifa(s, i, da):
+        if s.umplu or i >= len(s.E):
+            return
+        x = s.E[i]
+        if da and x not in s.alesi:
+            s.alesi.append(x)
+        elif not da and x in s.alesi:
+            s.alesi.remove(x)
+        s.arata_total()
+        if da:
+            L, tot = s.rezumat()
+            _, c, imp = next(y for y in L if y[0] == x)
+            n = [p5.nume_cale(y.split('/')[-1]) for y in imp]
+            spune('%s%s. Total %s' % (pa5_edit.mb(c), ', împarte sample-uri cu ' + ', '.join(n[:3]) + (' și încă %d' % (len(n) - 3) if len(n) > 3 else '') if n else '', pa5_edit.mb(tot)))
+
+    def tot(s):
+        s.umplu = True
+        for i, x in enumerate(s.E):
+            s.l.CheckItem(i, True)
+            if x not in s.alesi:
+                s.alesi.append(x)
+        s.umplu = False
+        s.arata_total()
+        spune(s.ct.GetValue())
+
+    def lista_alese(s):
+        if not s.alesi:
+            raise ValueError('Nu ai bifat nimic.')
+        L, tot = s.rezumat()
+        nume = lambda x: p5.nume_cale(x.split('/')[-1])
+        arata_lista(s, 'Ce am ales', ['%s, %s%s' % (nume(x), pa5_edit.mb(c), ', împarte sample-uri cu ' + ', '.join(map(nume, imp)) if imp else '') for x, c, imp in L]
+                    + ['Împreună ' + pa5_edit.mb(tot)])
+
+    def nimic(s):
+        s.alesi = []
+        s.umplu = True
+        for i in range(s.l.GetItemCount()):
+            s.l.CheckItem(i, False)
+        s.umplu = False
+        s.arata_total()
+
+    def adu(s):
+        if not s.alesi:
+            raise ValueError('Nu ai bifat nimic.')
+        k = s.unde.GetSelection()
+        folder = s.unde.GetString(k) if k > 0 else None
+        E = list(s.alesi)
+        J = lucreaza(s, 'Aduc', lambda p: s.ed.aduce(s.src, E, folder, p))
+        s.nimic()
+        s.sec.schimbat()
+        s.arata()
+        arata_lista(s, 'Rezultat', J)
 
 
 class Verificare5(Pagina):

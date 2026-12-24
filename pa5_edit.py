@@ -1,6 +1,8 @@
 """Pa5X: modificarea unui set deschis (.KST). Se lucrează în memorie, cu anulare; pe disc se scrie doar la Salvează."""
-import copy, os
+import copy, os, re, struct
 import pa5_lib as p5
+import pa5_piesa as pp
+import pa5_sunete as ps
 from kronos_edit import scrie_sigur
 
 PE_PAGINA = 12
@@ -72,6 +74,28 @@ FABRICA_PERF = [
 ]
 
 
+PIESE_PE_BANCA = 50
+FEL = {'style': ('STYLE', '.STG', 'Ritmuri'), 'perf': ('KEYBOARDSET', '.KSC', 'Performance-uri'), 'pad': ('PAD', '.PDC', 'Paduri')}
+
+
+def mb(n):
+    return ('%.1f' % (n / 1048576)).replace('.', ',') + ' MB'
+
+
+def curata_nume(t):
+    """Doar litere pe care orga le poate ține în numele unei piese (latin1)."""
+    import unicodedata
+    t = ''.join(p5.ASEMENEA.get(c, c) for c in t)
+    o = ''
+    for c in t:
+        try:
+            c.encode('latin1')
+            o += c
+        except UnicodeEncodeError:
+            o += ''.join(x for x in unicodedata.normalize('NFKD', c) if ord(x) < 128)
+    return re.sub(r'\s+', ' ', o).strip()
+
+
 def e_set(cale, dirs=None):
     try:
         N = {x.upper() for x in (dirs if dirs is not None else os.listdir(cale))}
@@ -120,7 +144,9 @@ class Editor:
             raise ValueError('Acesta nu e un set de Pa5X. Alege folderul care se termină în KST.')
         s.id = s.cale = cale
         s._ist, s._ref = [], []
-        s.piese = {}                        # nume -> (gen, tempo, calea ritmului)
+        s._harta()
+        s._disc, s._pcm_disc, s._orig, s._sun, s._aleg = {}, None, {}, None, None
+        piese = {}                          # nume -> (gen, tempo, calea ritmului)
         d = os.path.join(cale, 'SONGBOOK')
         B = os.path.join(d, 'SONGDB.SBD')
         L = sorted(os.listdir(B)) if os.path.isdir(B) else []
@@ -128,14 +154,14 @@ class Editor:
             if f.upper().endswith('.SBD'):
                 for e in p5.Fisier(os.path.join(B, f)).intrari:
                     if e.loc[0] == 0x0b:
-                        s.piese[e.nume] = p5.info_piesa(e.date())
+                        piese[e.nume] = p5.info_piesa(e.date())
             progres(k * 80 // max(1, len(L)))
         s.f = {}
         for k, folder, nume in (('liste', 'SONGBOOK', 'LISTDB.SBL'), ('matrix', 'MATRIXPRESET', 'PADS.MTP'), ('pref', 'SETTINGS', 'SETUP.GBL')):
             c = _cauta_fisier(os.path.join(cale, folder), nume)
             F = p5.Fisier(c) if c else None
             s.f[k] = (c, F) if F and F.sigur else None
-        s.m = dict(liste=[], matrix=[], pref=[])
+        s.m = dict(liste=[], matrix=[], pref=[], fis={}, piese=piese)      # fis: fișiere noi sau schimbate, {cale: Fisier sau octeți}
         if s.f['liste']:
             for e in sorted(s.f['liste'][1].intrari, key=lambda e: e.loc[2]):
                 s.m['liste'].append([e.nume, e, p5.inregistrari(e.date())])
@@ -147,8 +173,77 @@ class Editor:
             if e:
                 s.m['pref'] = p5.citeste_preferate(e.date())
         s._salvat = s._poza()
-        s.resurse()
         progres(100)
+
+    # ------------------------------------------------------------------ fișierele setului
+    def _harta(s):
+        """Numele adevărate ale fișierelor, oricum ar fi scrise literele."""
+        s._nume = {}
+        for c, _, F in os.walk(s.cale):
+            for f in F:
+                x = os.path.relpath(os.path.join(c, f), s.cale).replace(os.sep, '/')
+                s._nume[x.upper()] = x
+
+    def rel(s, x):
+        return s._nume.get(x.upper(), x)
+
+    def _anulat(s, x):
+        """Pe disc e varianta salvată, dar în memorie s-a anulat: adevărată e cea dinainte."""
+        return x in s._orig and x not in s.m['fis']
+
+    def octeti(s, x):
+        x = s.rel(x)
+        v = s.m['fis'].get(x)
+        if v is not None:
+            return v if isinstance(v, bytes) else v.octeti()
+        if s._anulat(x):
+            return s._orig[x]
+        with open(os.path.join(s.cale, *x.split('/')), 'rb') as f:
+            return f.read()
+
+    def fis(s, x):
+        x = s.rel(x)
+        if x in s.m['fis']:
+            return s.m['fis'][x]
+        if s._anulat(x):
+            return p5.Fisier(octeti=s._orig[x]) if s._orig[x] else None
+        if x not in s._disc:
+            c = os.path.join(s.cale, *x.split('/'))
+            F = p5.Fisier(c) if os.path.exists(c) else None
+            if x.upper().startswith('PCM/'):
+                return F                        # sunt mari, nu le țin
+            s._disc[x] = F
+        return s._disc[x]
+
+    def fisiere(s, folder, ext):
+        """Căile relative din folder (și cele aduse acum), în ordine."""
+        f, ext = folder.upper() + '/', ext.upper()
+        L = {x for k, x in s._nume.items() if k.startswith(f) and k.endswith(ext)}
+        L |= {x for x in s.m['fis'] if x.upper().startswith(f) and x.upper().endswith(ext)}
+        L -= {x for x in s._salvat['fis'] if s._anulat(x) and s._orig[x] is None}
+        return sorted(L, key=str.lower)
+
+    def sunete(s):
+        """Sunetele, multisample-urile și sample-urile, așa cum sunt acum."""
+        if s._sun and s._sun[0] == s.m['fis']:
+            return s._sun[1]
+        if s._pcm_disc is None:
+            s._pcm_disc = {x: ps.antete_pcm(os.path.join(s.cale, *x.split('/'))) for x in s._nume.values() if x.upper().startswith('PCM/') and x.upper().endswith('.PCM')}
+        P = {}
+        for x in s.fisiere('PCM', '.PCM'):
+            if x in s.m['fis']:
+                P.update(ps.antete_memorie(s.m['fis'][x]))
+            elif s._anulat(x):
+                P.update(ps.antete_memorie(s.fis(x)))
+            else:
+                P.update(s._pcm_disc.get(x, {}))
+        S = ps.Sunete(s.fis, None, P)
+        s._sun = (dict(s.m['fis']), S)
+        return S
+
+    @property
+    def piese(s):
+        return s.m['piese']
 
     def _intr_pref(s):
         return next((e for e in s.f['pref'][1].intrari if e.loc == p5.LOC_PREFERATE), None)
@@ -163,27 +258,37 @@ class Editor:
         return s.m != s._salvat
 
     # ------------------------------------------------------------------ ce se poate alege
-    def resurse(s):
+    @property
+    def alegeri(s):
         """Padurile și performance-urile din set, plus cele din fabrică pe care le știm: [(eticheta, calea)]"""
-        s.alegeri = {}
+        k = set(s.m['fis'])
+        if s._aleg and s._aleg[0] == k:
+            return s._aleg[1]
+        out = {}
         for tip, folder, ext, fab in (('pad', 'PAD', '.PDC', FABRICA_PAD), ('perf', 'KEYBOARDSET', '.KSC', FABRICA_PERF)):
-            L, r = [], os.path.join(s.cale, folder)
-            for b in sorted(os.listdir(r)) if os.path.isdir(r) else []:
-                if os.path.isdir(os.path.join(r, b)):
-                    for f in sorted(os.listdir(os.path.join(r, b))):
-                        if f.upper().endswith(ext):
-                            c = '%s%s\\USER\\%s\\%s' % (RAD, folder, b, f)
-                            L.append(('%s, %s' % (p5.nume_cale(c), p5.nume_cale(b)), c))
+            L = []
+            for x in s.fisiere(folder, ext):
+                if x.count('/') == 2:
+                    c = s.cale_orga(x)
+                    L.append(('%s, %s' % (p5.nume_cale(c), p5.nume_cale(x.split('/')[1])), c))
             stiute = {c.lower() for _, c in L}
             for x in fab:
                 c = '%s%s\\FACTORY\\%s' % (RAD, folder, x)
                 if c.lower() not in stiute:
                     L.append(('%s, din fabrică' % p5.nume_cale(c), c))
-            s.alegeri[tip] = L
+            out[tip] = L
+        s._aleg = (k, out)
+        return out
+
+    @staticmethod
+    def cale_orga(x):
+        """STYLE/Hore/Hora.stg -> C:\\STARTUP\\ALL\\STYLE\\USER\\Hore\\Hora.stg"""
+        a, b, c = x.split('/')
+        return '%s%s\\USER\\%s\\%s' % (RAD, a.upper(), b, c)
 
     # ------------------------------------------------------------------ anulare
     def _poza(s):
-        return dict(liste=[[n, e, list(R)] for n, e, R in s.m['liste']], matrix=copy.deepcopy(s.m['matrix']), pref=list(s.m['pref']))
+        return dict(liste=[[n, e, list(R)] for n, e, R in s.m['liste']], matrix=copy.deepcopy(s.m['matrix']), pref=list(s.m['pref']), fis=dict(s.m['fis']), piese=s.m['piese'])
 
     def _pas(s, eticheta, f):
         p = s._poza()
@@ -298,6 +403,156 @@ class Editor:
         s._pas('mutarea', lambda: s.m['liste'][L].__setitem__(2, rest[:poz] + X + rest[poz:]))
         return list(range(poz, poz + len(I)))
 
+    # ------------------------------------------------------------------ piese făcute din ritmuri
+    def ritmuri(s):
+        """[(eticheta, calea relativă)]"""
+        return [('%s, %s' % (p5.nume_cale(x.split('/')[2]), p5.nume_cale(x.split('/')[1])), x) for x in s.fisiere('STYLE', '.STG') if x.count('/') == 2]
+
+    def ritm(s, x):
+        return pp.Ritm(s.octeti(x))
+
+    def nume_liber(s, t):
+        """Numele piesei: litere latine, cel mult 27, nefolosit."""
+        t = curata_nume(t)[:27].strip() or 'Piesa'
+        stiute, n, k = {p.lower() for p in s.piese}, t, 2
+        while n.lower() in stiute:
+            c = ' %d' % k
+            n, k = t[:27 - len(c)].strip() + c, k + 1
+        return n
+
+    def piesa_noua(s, x, nume, tempo, element, variatiune=None, L=None, i=None):
+        """Face din ritmul x o piesă în SongBook; cu L, o pune și în Set List-ul L, pe locul i."""
+        nume = curata_nume(nume).strip()
+        if not nume:
+            raise ValueError('Scrie un nume.')
+        if len(nume) > 27:
+            raise ValueError('Numele poate avea cel mult 27 de litere.')
+        if nume.lower() in {p.lower() for p in s.piese}:
+            raise ValueError('Există deja o piesă cu numele %s.' % nume)
+        if not 30 <= tempo <= 300:
+            raise ValueError('Tempoul e de la 30 la 300.')
+        B = s.fisiere('SONGBOOK/SONGDB.SBD', '.SBD')
+        F = {b: s.fis(b) for b in B}
+        model = None
+        for b in reversed(B):                       # o piesă întreagă din set, ca model
+            I = {e.loc: e for e in F[b].intrari}
+            for l, e in I.items():
+                if F[b].sigur and l[0] == 0x0b and (0x1a,) + l[1:] in I and p5.info_piesa(e.date())[2]:
+                    model = e, I[(0x1a,) + l[1:]]
+                    break
+            if model:
+                break
+        if not model:
+            raise ValueError('SongBook-ul setului e gol. Trebuie să aibă măcar o piesă, ca model.')
+        locuri = [(b, max([e.loc[1] for e in F[b].intrari] or [k]), {e.loc[2] for e in F[b].intrari}) for k, b in enumerate(B)]
+        b, banca, oc = locuri[-1]
+        if len(oc) < PIESE_PE_BANCA:
+            slot = max(oc or [-1]) + 1
+            if slot >= PIESE_PE_BANCA:
+                slot = next(q for q in range(PIESE_PE_BANCA) if q not in oc)
+            vechi = list(F[b].intrari)
+        else:
+            banca, slot, vechi = banca + 1, 0, []
+            b = 'SONGBOOK/SONGDB.SBD/BANK%02d.SBD' % (banca + 1)
+            if banca > 255 or s.rel(b) in B:
+                raise ValueError('SongBook-ul e plin.')
+        r = s.ritm(x)
+        d1 = model[1].date()
+        sc = pp.arbore(d1, 8, 8 + struct.unpack('>I', d1[4:8])[0])[0].da('StageDescription.xml').date.decode('utf8')
+        arb = r.piesa(sc, tempo).octeti()
+        nr = max((pp.numar(e.date()) for f in F.values() for e in f.intrari if e.loc[0] == 0x0b), default=0)
+        fisa = pp.fisa(model[0].date(), curata_nume(p5.nume_cale(x.split('/')[1])), tempo, r.masura, s.cale_orga(x),
+                       element, r.variatiune if variatiune is None else variatiune, nr + 1 if nr else 0)
+        N = []
+        for e, d in ((model[0], fisa), (model[1], d1[:4] + struct.pack('>I', len(arb)) + arb)):
+            e = e.copie(nume, slot, banca)
+            e.pune_date(d)
+            N.append(e)
+
+        def f():
+            s.m['fis'] = dict(s.m['fis'])
+            s.m['fis'][s.rel(b)] = p5.fisier_nou(F.get(s.rel(b)) or F[B[-1]], vechi + N)
+            s.m['piese'] = dict(s.m['piese'])
+            s.m['piese'][nume] = p5.info_piesa(fisa)
+            if L is not None:
+                R = s.m['liste'][L][2]
+                R[len(R) if i is None else i:len(R) if i is None else i] = [s.rec(nume)]
+        s._pas('piesa nouă', f)
+        return nume
+
+    # ------------------------------------------------------------------ aducerea din alt set
+    def banci_aduse(s, tip):
+        """[(folderul, câte sunt)] din set"""
+        folder, ext = FEL[tip][:2]
+        N = {}
+        for x in s.fisiere(folder, ext):
+            if x.count('/') == 2:
+                N[x.split('/')[1]] = N.get(x.split('/')[1], 0) + 1
+        return sorted(N.items(), key=lambda x: x[0].lower())
+
+    def sunete_din(s, x):
+        """Sunetele user folosite de un ritm, performance sau pad (ținute minte)."""
+        d = s.octeti(x)
+        k = (x, len(d))
+        if not hasattr(s, '_sf'):
+            s._sf = {}
+        if k not in s._sf:
+            s._sf[k] = ps.sunete_folosite(d)
+        return s._sf[k]
+
+    def nevoie(s, x, tinta):
+        """Sample-urile din setul ăsta (indici) care îi lipsesc lui `tinta` ca să cânte x."""
+        S, T = s.sunete(), tinta.sunete()
+        X = set()
+        for b, sl in s.sunete_din(x):
+            X |= S.sample_sunet(b, sl, T)
+        return X
+
+    def aduce(s, src, E, folder=None, progres=None):
+        """E = căile relative din src. Totul rămâne în memorie, până la Salvează. Întoarce ce s-a făcut."""
+        progres = progres or (lambda p, m=None: None)
+        S, D = src.sunete(), s.sunete()
+        t = ps.Transfer(S, D)
+        noi, J = {}, []
+        exista = {x.upper(): x for f, e in ((v[0], v[1]) for v in FEL.values()) for x in s.fisiere(f, e)}
+        for k, x in enumerate(E):
+            a, b, c = x.split('/')
+            d = t.rescrie(src.octeti(x))
+            baza, ext = os.path.splitext(c)
+            n, q = '%s/%s/%s' % (a.upper(), folder or b, c), 2
+            la = next((y for y in s._nume.values() if y.upper().startswith(('%s/%s/' % (a, folder or b)).upper())), None)
+            if la:
+                n = '/'.join(la.split('/')[:2] + [c])
+            gata = False
+            while n.upper() in exista or n in noi:
+                if (noi.get(n) or s.octeti(exista.get(n.upper(), n))) == d:
+                    gata = True
+                    break
+                n, q = '%s/%s %d%s' % (n.rsplit('/', 1)[0], baza, q, ext), q + 1
+            if gata:
+                J.append('%s era deja în set.' % p5.nume_cale(c))
+            else:
+                noi[n] = d
+                J.append('%s, pus în %s%s.' % (p5.nume_cale(c), p5.nume_cale(n.split('/')[1]), ', cu numele ' + p5.nume_cale(n.split('/')[2]) if q > 2 else ''))
+            progres((k + 1) * 95 // len(E))
+        if D.total() + t.adus > ps.MAX_MEM:
+            raise ValueError('Nu încape: Pa5X are 4 GB pentru sample-uri.')
+        mp = next((src.fis(x) for x in src.fisiere('PCM', '.PCM')), None)
+        mg = next((src.fis(x) for x in src.fisiere('SOUND', '.PCG')), None)
+        noi.update({s.rel(x): F for x, F in t.gata(mp, mg).items()})
+        if noi:
+            def f():
+                s.m['fis'] = dict(s.m['fis'])
+                s.m['fis'].update(noi)
+            s._pas('aducerea', f)
+        J.append('Sunete aduse: %d. Sample-uri aduse: %s.' % (t.nr_sunete, mb(t.adus)))
+        J.append('Setul are acum %s de sample-uri.' % mb(D.total() + t.adus))
+        if t.fara_date:
+            L = sorted(t.fara_date)
+            J.append('%d sample-uri lipsesc și din setul celălalt: %s%s' % (len(L), ', '.join(L[:10]), '…' if len(L) > 10 else ''))
+        progres(100)
+        return J
+
     # ------------------------------------------------------------------ Matrix (tip 'pad') și preferate (tip 'perf')
     def grupuri(s, tip):
         return [n for n, _ in s.m['matrix']] if tip == 'pad' else (['Preferate'] if s.m['pref'] else [])
@@ -327,10 +582,14 @@ class Editor:
     # ------------------------------------------------------------------ verificare
     def verifica(s):
         out = []
+        ritmuri = {s.cale_orga(x).lower() for _, x in s.ritmuri()}
         for L, (n, _, _) in enumerate(s.m['liste']):
             for i, p in enumerate(s.lista(L)):
                 if p not in s.piese:
                     out.append('%s, %s: %s nu e în SongBook' % (n, s.buton(i), p))
+                c = s.piese.get(p, ('', 0, ''))[2]
+                if '\\STYLE\\USER\\' in c.upper() and c.lower() not in ritmuri:
+                    out.append('%s, %s: ritmul piesei %s, %s, nu e în set' % (n, s.buton(i), p, p5.nume_cale(c)))
         for tip, ce in (('pad', 'padul'), ('perf', 'performance-ul')):
             am = {c.lower() for _, c in s.alegeri[tip]}
             for g, n in enumerate(s.grupuri(tip)):
@@ -345,8 +604,7 @@ class Editor:
         out = {}
         if s.m['liste'] != s._salvat['liste']:
             c, F = s.f['liste']
-            N = copy.copy(F)
-            N.intrari = []
+            N = p5.fisier_nou(F, [])
             for k, (nume, e, R) in enumerate(s.m['liste']):
                 x = e.copie(nume if nume != e.nume else None, k)
                 x.pune_date(b''.join(R))
@@ -367,6 +625,12 @@ class Editor:
             e = next(e for e in N.intrari if e.loc == p5.LOC_PREFERATE)
             e.pune_date(p5.scrie_preferate(e.date(), s.m['pref']))
             out[c] = N
+        for x, v in s.m['fis'].items():
+            if s._salvat['fis'].get(x) is not v:
+                out[os.path.join(s.cale, *x.split('/'))] = v
+        for x in s._salvat['fis']:                  # adus, salvat, apoi anulat: revin la ce era, sau îl șterg
+            if x not in s.m['fis']:
+                out[os.path.join(s.cale, *x.split('/'))] = s._orig.get(x)
         return out
 
     def salveaza(s, cale_noua=None, progres=None):
@@ -377,14 +641,27 @@ class Editor:
             from kronos_lib import copiaza_folder
             copiaza_folder(s.cale, cale_noua, lambda p: progres(p * 95 // 100))
         for c, N in s._scrieri().items():
-            b = N.octeti()
-            if not p5.Fisier(octeti=b).sigur:       # citesc înapoi ce scriu
+            x = os.path.relpath(c, s.cale)
+            unde, x = os.path.join(cale_noua or s.cale, x), x.replace(os.sep, '/')
+            b = N if N is None or isinstance(N, bytes) else N.octeti()
+            if isinstance(N, p5.Fisier) and not p5.Fisier(octeti=b).sigur:       # citesc înapoi ce scriu
                 raise ValueError('Fișierul scris nu se citește la loc. Nu am salvat.')
-            scrie_sigur(os.path.join(cale_noua, os.path.relpath(c, s.cale)) if cale_noua else c, b)
+            if x in s.m['fis'] and x not in s._orig and not cale_noua:
+                s._orig[x] = open(c, 'rb').read() if os.path.exists(c) else None
+            if b is None:
+                if os.path.exists(unde):
+                    os.remove(unde)
+            else:
+                os.makedirs(os.path.dirname(unde), exist_ok=True)
+                scrie_sigur(unde, b)
             if not cale_noua:
-                k = next(k for k, v in s.f.items() if v and v[0] == c)
-                s.f[k] = (c, N)
+                k = next((k for k, v in s.f.items() if v and v[0] == c), None)
+                if k:
+                    s.f[k] = (c, N)
+                s._disc.pop(x, None)
         if not cale_noua:
             s._salvat = s._poza()
+            s._harta()
+            s._pcm_disc = None
         progres(100)
         return cale_noua or s.cale

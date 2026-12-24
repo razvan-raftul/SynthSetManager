@@ -4,7 +4,7 @@ import wx
 import actualizare, kronos_edit, kronos_lib as kl, kronos_midi, pa_edit, pa_ops as po, pa5_edit
 from comun import *
 from pagini import Adu, Banci, Sampleuri, Verificare
-from pagini5 import Butoane, SetListuri5, Verificare5
+from pagini5 import Adu5, Butoane, SetListuri5, Verificare5
 from setlist import SetListuri
 
 FELURI = (('kronos', 'Kronos'), ('pa', 'Pa4'), ('pa5', 'Pa5'))
@@ -67,7 +67,7 @@ class Sectiune(wx.Panel):
               ('Sunete', lambda: Banci(s.nb, s, 'sunet', 'Sunet')), ('Pad-uri', lambda: Banci(s.nb, s, 'pad', 'Pad'))])
         if fel == 'pa5':
             P = [('Set List-uri', lambda: SetListuri5(s.nb, s)), ('Matrix', lambda: Butoane(s.nb, s, 'pad')),
-                 ('Preferate', lambda: Butoane(s.nb, s, 'perf')), ('Verificare', lambda: Verificare5(s.nb, s))]
+                 ('Preferate', lambda: Butoane(s.nb, s, 'perf')), ('Adu din alt set', lambda: Adu5(s.nb, s)), ('Verificare', lambda: Verificare5(s.nb, s))]
         else:
             P += [('Sample-uri', lambda: Sampleuri(s.nb, s)), ('Adu din alt set', lambda: Adu(s.nb, s)), ('Verificare', lambda: Verificare(s.nb, s))]
         for n, f in P:

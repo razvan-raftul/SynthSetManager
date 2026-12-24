@@ -5,7 +5,7 @@ Aflat pe 24 decembrie 2026 din trei seturi ale lui Răzvan:
   [u16 lungime][antet][u32 sumă]; suma e CRC-32 cu polinomul 0xEDB88320, bitul mare întâi, start 0, peste lungime + antet.
   Datele NU intră în sumă. Verificat pe 1566 de intrări.
   Antetul: u16 numărul de câmpuri, apoi [u16 cod][u16 lungime][valoare]; 2 = numele (28 octeți), 0 = tip, bancă, slot.
-  Bucata de date: octetul mic al tipului e 0x10 (simplă) sau 0x30 (OC31).
+  Bucata de date: bitul 0x20 al tipului spune că e comprimată (OC31): 0x10/0x30, la sunete și multisample-uri 0x18/0x38.
 """
 import re, struct
 import pa_lib as pl
@@ -59,7 +59,7 @@ class Intrare:
             return tuple(s.antet[q:q + 3])
         return tuple(s.antet[18:21])
 
-    def copie(s, nume=None, slot=None):
+    def copie(s, nume=None, slot=None, banca=None):
         a = bytearray(s.antet)
         if s.nou:
             q, L = s._camp(2)
@@ -70,6 +70,8 @@ class Intrare:
             a[q:q + L] = nume.encode('latin1', 'replace')[:L - 1].ljust(L, b'\0')
         if slot is not None:
             a[p + 2] = slot
+        if banca is not None:
+            a[p + 1] = banca
         return Intrare(bytes(a), s.tb, s.bucata, s.nou)
 
     def date(s):
@@ -81,9 +83,16 @@ class Intrare:
             return
         z = pl.oc31_pack(d) if len(d) >= 64 else d
         if len(z) < len(d) and pl.oc31_unpack(z) == d:
-            s.tb, s.bucata = s.tb & ~0xff | 0x30, z
+            s.tb, s.bucata = s.tb | 0x20, z         # bitul 0x20 = comprimat; ceilalți rămân
         else:
-            s.tb, s.bucata = s.tb & ~0xff | 0x10, d
+            s.tb, s.bucata = s.tb & ~0x20, d
+
+
+def fisier_nou(ca, intrari):
+    """Un fișier cu antetul lui `ca` și alte intrări."""
+    F = Fisier.__new__(Fisier)
+    F.korf, F.tip_dir, F.sigur, F.intrari = ca.korf, ca.tip_dir, True, list(intrari)
+    return F
 
 
 def text(b):
@@ -106,21 +115,28 @@ class Fisier:
             p += 8 + n
             if t == pl.KORF_TYPE:
                 s.korf = c
-            elif t == DIR_VECHI:
+            elif t in (DIR_VECHI, DIR_NOU, DIR_GBL):
                 s.tip_dir = t
-                A = [c[i:i + 24] for i in range(0, len(c), 24)]
-            elif t in (DIR_NOU, DIR_GBL):
-                s.tip_dir, q = t, 0
-                while q < len(c):
-                    L = struct.unpack('>H', c[q:q + 2])[0]
-                    A.append(c[q + 2:q + 2 + L - 4])
-                    q += 2 + L
+                A = s.antete(t, c)
             elif t != pl.INDEX_TYPE:
                 B.append((t, c))
         # la SETUP.GBL directorul poate avea o intrare fără date: atunci fișierul nu se modifică
         s.sigur = len(A) == len(B)
-        s.intrari = [Intrare(a, t, c, s.nou) for a, (t, c) in zip(A, B)]
+        for e, (e.tb, e.bucata) in zip(A, B):
+            s.intrari.append(e)
         s.sigur = s.sigur and s.octeti() == b
+
+    @staticmethod
+    def antete(t, c):
+        """Directorul -> intrări, încă fără date."""
+        if t == DIR_VECHI:
+            return [Intrare(c[i:i + 24], 0, b'', False) for i in range(0, len(c), 24)]
+        q, A = 0, []
+        while q < len(c):
+            L = struct.unpack('>H', c[q:q + 2])[0]
+            A.append(Intrare(c[q + 2:q + 2 + L - 4], 0, b'', True))
+            q += 2 + L
+        return A
 
     @property
     def nou(s):
@@ -237,7 +253,13 @@ def scrie_preferate(d, cai):
     return R[0] + R[1][:4] + struct.pack('>I', len(c)) + c + b''.join(R[2:])
 
 
+# literele grecești și chirilice cu care unii scriu numele ritmurilor, ca să arate frumos; NVDA nu le citește ca pe litere latine
+ASEMENEA = dict(zip('αβγδεηικλμνορστυχωıвгекмнорстухьи' 'яɢсαѕј', 'abydenlklmvopotuxwibrekmhopctyxbn' 'rgcasj'))
+ASEMENEA.update({'ł': 'l', 'đ': 'd', 'ø': 'o', '’': "'", '”': '"', '„': '"', '–': '-'})
+
+
 def nume_cale(c):
     """C:\\STARTUP\\ALL\\PAD\\USER\\Folder\\Nume.pdc -> Nume"""
     n = re.sub(r'\.(pdc|ksc|stg)$', '', c.split('\\')[-1], flags=re.I)
-    return re.sub(r'%([0-9A-Fa-f]{2})', lambda m: chr(int(m.group(1), 16)), n)
+    n = re.sub(r'%([0-9A-Fa-f]{2})', lambda m: chr(int(m.group(1), 16)), n)
+    return ''.join(ASEMENEA.get(x, x) for x in n)

@@ -139,7 +139,75 @@ def pa5(cale):
     shutil.rmtree(os.path.dirname(d))
 
 
+def pa5_adu(sursa, tinta):
+    """Aduce din sursă în țintă și urmărește fiecare legătură până la sample. Apoi face piese din ritmurile aduse."""
+    import pa5_piesa as pp, pa5_sunete as ps
+    d = os.path.join(tempfile.mkdtemp(), 'T.KST'); shutil.copytree(tinta, d)
+    oct_ = lambda r: {os.path.relpath(os.path.join(c, f), r): hash(open(os.path.join(c, f), 'rb').read()) for c, _, F in os.walk(r) for f in F}
+    inainte = oct_(d); src, e = p5e.Editor(sursa), p5e.Editor(d)
+    st, kb, pd = (src.fisiere(*p5e.FEL[k][:2]) for k in ('style', 'perf', 'pad'))
+    E = st[:3] + st[-2:] + kb[:4] + pd[:6]
+    nev = set().union(*(src.nevoie(x, e) for x in E)); cost = sum(src.sunete().marime(i) for i in nev)
+    tot = e.sunete().total()
+    J = e.aduce(src, E, 'ADUSE'); print(J[-3:])
+    adus = e.sunete().total() - tot; print('anunțat', p5e.mb(cost), 'adus', p5e.mb(adus)); assert adus == cost
+    assert not set().union(*(src.nevoie(x, e) for x in E)) and e.aduce(src, E, 'ADUSE')[0].endswith('era deja în set.')
+    L = 0
+    for i, x in enumerate(st[:3]):
+        r = e.ritm('STYLE/ADUSE/' + x.split('/')[2])
+        assert e.piesa_noua('STYLE/ADUSE/' + x.split('/')[2], 'Proba %d' % i, r.tempo + 1, 0, 0, L) == e.lista(L)[-1]
+    e.salveaza(); assert not e.modificat
+    n = p5e.Editor(d); assert n.lista(L)[-3:] == ['Proba 0', 'Proba 1', 'Proba 2'] and n.piese['Proba 0'][1] == src.ritm(st[0]).tempo + 1
+    S, T = src.sunete(), n.sunete(); vazut, nr, alt = set(), 0, 0
+    for x in E:
+        a, b = src.octeti(x), n.octeti('%s/ADUSE/%s' % (x.split('/')[0], x.split('/')[2]))
+        A, B = ps.legaturi(pp.arbore(a)), ps.legaturi(pp.arbore(b))
+        assert len(a) == len(b) and len(A) == len(B)
+        for u, v in zip(A, B):
+            q, w = S.sunet(*u[4:]), T.sunet(*v[4:])
+            if q is None or (u[4:], v[4:]) in vazut:
+                continue
+            vazut.add((u[4:], v[4:]))
+            assert q.nume == w.nume and w.loc[1] == ps.BANCI[v[4]][0]
+            da, db = q.date(), w.date(); assert len(da) == len(db)
+            alt += da != db
+            for i in range(len(da) - 7):            # fiecare legătură, pe locul ei din sunet
+                for ia, ib, lung in ((S.mid, T.mid, 1), (S.did, T.did, 0)):
+                    g = ia.get(da[i:i + 8])
+                    if g is None:
+                        continue
+                    h = ib[db[i:i + 8]]
+                    if lung:
+                        ma, mb_ = S.k.M[g], T.k.M[h]; assert ma[28:160] == mb_[28:160]
+                        za, zb = [S.k.Z[c] for c in S.k.zone(ma)], [T.k.Z[c] for c in T.k.zone(mb_)]
+                        assert [c[4:] for c in za] == [c[4:] for c in zb]
+                        la, lb = [ps.u32(c, 0) for c in za], [ps.u32(c, 0) for c in zb]
+                    else:
+                        la, lb = ([ps.u32(k.D[c], o) for o in k.locuri_toba(k.D[c])] for k, c in ((S.k, g), (T.k, h)))
+                    for y, z in zip(la, lb):
+                        if (y, z) in vazut:
+                            continue
+                        vazut.add((y, z))
+                        if y == ps.NIMIC or not S.are_date(y):
+                            assert z == ps.NIMIC
+                        else:
+                            assert S.sample(y)[16:] == T.sample(z)[16:]; nr += 1
+    print('sunete cu legături schimbate:', alt)
+    dupa = oct_(d); schimbate = sorted(k for k in inainte if dupa.get(k) != inainte[k])
+    print('Pa5 adu ok, cost %s, %d sample-uri urmărite; schimbate: %s; noi: %d' % (p5e.mb(cost), nr, schimbate, len(set(dupa) - set(inainte))))
+    while e.anuleaza(): pass
+    assert e.sunete().total() == tot and not any('ADUSE' in x for x in e.fisiere('STYLE', '.STG'))
+    e.salveaza(); acum = oct_(d); assert set(acum) == set(inainte) and all(v == inainte[k] or k.upper().endswith('.SBL') for k, v in acum.items())
+    o, z = p5e.Editor(tinta), p5e.Editor(d); assert [(x[0], x[2]) for x in o.m['liste']] == [(x[0], x[2]) for x in z.m['liste']]     # alt fel de a comprima, aceleași date
+    while e.refa(): pass
+    e.salveaza(); assert {k: v for k, v in oct_(d).items()} == dupa
+    shutil.rmtree(os.path.dirname(d))
+
+
 if __name__ == '__main__':
+    if sys.argv[1] == 'pa5adu':
+        pa5_adu(*sys.argv[2:4])
+        sys.exit()
     if sys.argv[1] == 'pa5':
         for c in sys.argv[2:]:
             pa5(c)
