@@ -28,7 +28,7 @@ def documente():
 
 def lucru(fel):
     """Folderul unde stau copiile de lucru; seturile încărcate de altundeva nu se modifică niciodată."""
-    p = os.path.join(documente(), 'Synth Set Manager', 'Kronos' if fel == 'kronos' else 'Seria Pa')
+    p = os.path.join(documente(), 'Synth Set Manager', {'kronos': 'Kronos', 'pa': 'Seria Pa', 'pa5': 'Pa5'}[fel])
     os.makedirs(p, exist_ok=True)
     return p
 
@@ -66,7 +66,13 @@ def _implicite():
                 nume_in_liste=True, sw_octava=True, banca_timbre='U-D', tab=0)
 
 
+def _implicite5():
+    d = os.path.join(documente(), 'Claude working', 'Synth Set Manager', 'SETS')
+    return dict(pa5_dirs=[d] if os.path.isdir(d) else [], pa5_out=documente(), pa5_set='')
+
+
 SETARI = _implicite()
+SETARI.update(_implicite5())
 try:
     SETARI.update(json.load(open(SETARI_F, encoding='utf-8')))
 except Exception:

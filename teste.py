@@ -1,6 +1,6 @@
-"""Probe pe seturi adevărate (copii): python teste.py <SET Kronos .PCG> <SET Pa>"""
+"""Probe pe seturi adevărate (copii): python teste.py <SET Kronos .PCG> <SET Pa>, sau python teste.py pa5 <KST>..."""
 import os, random, shutil, sys, tempfile
-import kronos_edit as ke, kronos_lib as kl, pa_edit as pe, pa_ops as po, pa_lib as pl
+import kronos_edit as ke, kronos_lib as kl, pa_edit as pe, pa_ops as po, pa_lib as pl, pa5_edit as p5e, pa5_lib as p5
 
 
 def ce_se_aude(e):
@@ -100,7 +100,50 @@ def pa(cale):
     shutil.rmtree(os.path.dirname(d))
 
 
+def pa5(cale):
+    d = os.path.join(tempfile.mkdtemp(), 'P.KST'); shutil.copytree(cale, d)
+    oct_ = lambda r: {os.path.relpath(os.path.join(c, f), r): open(os.path.join(c, f), 'rb').read() for c, _, F in os.walk(r) for f in F}
+    inainte = oct_(d)
+    e = p5e.Editor(d)
+    assert e.f['liste'] and e.f['matrix'] and e.f['pref'] and e.piese and not e.modificat
+    e.salveaza(); assert oct_(d) == inainte
+    P = sorted(e.piese); R = e.lista(0); N = [n for n, _ in e.liste()]
+    assert e.muta(0, [0, 1], 3) == [3, 4] and sorted(e.lista(0)) == sorted(R) and e.lista(0)[3:5] == R[:2]
+    while e.anuleaza(): pass
+    assert e.lista(0) == R and not e.modificat
+    L = e.lista_noua('Nuntă', [P[0]])
+    for x in P[1:40]: e.insereaza(L, len(e.lista(L)), [e.rec(x)])
+    assert e.lista(L) == P[:40] and e.buton(12) == 'pagina 2, butonul 1'
+    e.muta_lista(L, 0); e.redenumeste_lista(1, 'Hore'); e.sterge_lista(2); e.scoate(0, [1]); e.inlocuieste(0, 0, P[50])
+    try:
+        e.scoate(0, range(39)); raise SystemExit('lista goala')
+    except ValueError:
+        pass
+    pad, perf = e.alegeri['pad'][0][1], e.alegeri['perf'][0][1]
+    e.pune_butoane('pad', 2, {0: pad, 15: pad}); e.pune_butoane('pad', 0, {3: ''}); e.pune_butoane('perf', 0, {10: perf, 0: '', 5: perf})
+    stare = [e.liste(), [e.lista(k) for k in range(len(e.liste()))], e.m['matrix'], e.m['pref']]
+    n = os.path.join(os.path.dirname(d), 'N.KST'); e.salveaza(n); assert oct_(d) == inainte and e.modificat
+    e.salveaza(); assert not e.modificat
+    for c in (d, n):
+        x = p5e.Editor(c)
+        assert [x.liste(), [x.lista(k) for k in range(len(x.liste()))], x.m['matrix'], x.m['pref']] == stare
+        dupa = oct_(c)
+        assert {k.replace(os.sep, '/').upper() for k in inainte if dupa[k] != inainte[k]} == {'SONGBOOK/LISTDB.SBL', 'MATRIXPRESET/PADS.MTP', 'SETTINGS/SETUP.GBL'} and set(dupa) == set(inainte)
+        assert [i.loc[2] for i in p5.Fisier(x.f['liste'][0]).intrari] == list(range(len(N)))
+    a, b = (p5.Fisier(octeti=y[next(k for k in y if k.upper().endswith('SETUP.GBL'))]) for y in (inainte, dupa))
+    assert sum(p.date() != q.date() for p, q in zip(a.intrari, b.intrari)) == 1       # celelalte setări, neatinse
+    while e.anuleaza(): pass
+    assert [n for n, _ in e.liste()] == N and e.lista(0) == R
+    e.salveaza(); x = p5e.Editor(d); assert [n for n, _ in x.liste()] == N and x.lista(0) == R
+    print('Pa5 ok,', len(e.piese), 'piese,', e.verifica()[:3])
+    shutil.rmtree(os.path.dirname(d))
+
+
 if __name__ == '__main__':
+    if sys.argv[1] == 'pa5':
+        for c in sys.argv[2:]:
+            pa5(c)
+        sys.exit()
     kronos(sys.argv[1])
     for c in sys.argv[2:]:
         pa(c)

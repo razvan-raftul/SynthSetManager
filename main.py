@@ -1,10 +1,14 @@
 """Synth Set Manager – fereastra principală."""
 import os, sys, time, traceback
 import wx
-import actualizare, kronos_edit, kronos_lib as kl, kronos_midi, pa_edit, pa_ops as po
+import actualizare, kronos_edit, kronos_lib as kl, kronos_midi, pa_edit, pa_ops as po, pa5_edit
 from comun import *
 from pagini import Adu, Banci, Sampleuri, Verificare
+from pagini5 import Butoane, SetListuri5, Verificare5
 from setlist import SetListuri
+
+FELURI = (('kronos', 'Kronos'), ('pa', 'Pa4'), ('pa5', 'Pa5'))
+EXT = {'pa': '.SET', 'pa5': '.KST'}
 
 
 def copiaza_kronos(pcg, dst, progres):
@@ -47,7 +51,8 @@ class Sectiune(wx.Panel):
     def __init__(s, parinte, cadru, fel, nume):
         super().__init__(parinte)
         s.cadru, s.fel, s.nume = cadru, fel, nume
-        s.Editor = kronos_edit.Editor if fel == 'kronos' else pa_edit.Editor
+        s.Editor = {'kronos': kronos_edit, 'pa': pa_edit, 'pa5': pa5_edit}[fel].Editor
+        s.mod = {'kronos': kl, 'pa': po, 'pa5': pa5_edit}[fel]        # caută seturile
         s.ed = s.clip = None
         b = wx.BoxSizer(wx.VERTICAL)
         s.but = wx.Button(s, label='Deschide un set…')
@@ -60,7 +65,11 @@ class Sectiune(wx.Panel):
              if fel == 'kronos' else
              [('Performance-uri', lambda: Banci(s.nb, s, 'perf', 'Performance')), ('Style-uri', lambda: Banci(s.nb, s, 'style', 'Style')),
               ('Sunete', lambda: Banci(s.nb, s, 'sunet', 'Sunet')), ('Pad-uri', lambda: Banci(s.nb, s, 'pad', 'Pad'))])
-        P += [('Sample-uri', lambda: Sampleuri(s.nb, s)), ('Adu din alt set', lambda: Adu(s.nb, s)), ('Verificare', lambda: Verificare(s.nb, s))]
+        if fel == 'pa5':
+            P = [('Set List-uri', lambda: SetListuri5(s.nb, s)), ('Matrix', lambda: Butoane(s.nb, s, 'pad')),
+                 ('Preferate', lambda: Butoane(s.nb, s, 'perf')), ('Verificare', lambda: Verificare5(s.nb, s))]
+        else:
+            P += [('Sample-uri', lambda: Sampleuri(s.nb, s)), ('Adu din alt set', lambda: Adu(s.nb, s)), ('Verificare', lambda: Verificare(s.nb, s))]
         for n, f in P:
             s.nb.AddPage(f(), n)
         s.nb.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, lambda e: (e.Skip(), s.arata()))
@@ -87,7 +96,7 @@ class Sectiune(wx.Panel):
         s.cadru.titlu()
 
     def seturi(s):
-        mod = kl if s.fel == 'kronos' else po
+        mod = s.mod
         ascunse = set(SETARI.get('ascunse', []))
         mele = [x for x in mod.gaseste_seturi([lucru(s.fel)]) if os.path.normcase(os.path.abspath(x['id'])) not in ascunse]
         for x in mele:
@@ -97,6 +106,8 @@ class Sectiune(wx.Panel):
                        if os.path.normcase(os.path.abspath(x['id'])) not in ids and os.path.normcase(os.path.abspath(x['id'])) not in ascunse]
 
     def copie_de_lucru(s, sid):
+        if s.fel == 'pa5' and not pa5_edit.e_set(sid):
+            raise ValueError('Acesta nu e un set de Pa5X. Alege folderul care se termină în KST.')
         """Setul ales de altundeva nu se atinge: lucrăm pe o copie din Documente\\Synth Set Manager (una singură pentru fiecare set)."""
         if in_lucru(s.fel, sid):
             return sid
@@ -112,9 +123,11 @@ class Sectiune(wx.Panel):
         else:
             src = sid
             nume = nume_folder(os.path.basename(sid))
+            if s.fel == 'pa5' and not nume.upper().endswith('.KST'):
+                nume += '.KST'          # altfel orga nu îl vede ca set
         dst, k = os.path.join(lucru(s.fel), nume), 2
         while os.path.exists(dst):
-            baza, ext = os.path.splitext(nume) if s.fel == 'pa' else (nume, '')
+            baza, ext = os.path.splitext(nume) if s.fel != 'kronos' else (nume, '')
             dst = os.path.join(lucru(s.fel), '%s %d%s' % (baza, k, ext))
             k += 1
         try:
@@ -181,7 +194,7 @@ class Sectiune(wx.Panel):
             if s.fel == 'kronos':
                 f = wx.FileDialog(s, 'Alege fișierul PCG', wildcard='Set Kronos (*.PCG)|*.PCG;*.pcg', style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST)
             else:
-                f = wx.DirDialog(s, 'Alege folderul .SET', style=wx.DD_DIR_MUST_EXIST)
+                f = wx.DirDialog(s, 'Alege folderul %s' % EXT[s.fel], style=wx.DD_DIR_MUST_EXIST)
             v = f.GetPath() if f.ShowModal() == wx.ID_OK else None
             f.Destroy()
         if v:
@@ -194,7 +207,7 @@ class Sectiune(wx.Panel):
     def mele(s):
         """Seturile încărcate în aplicație (copiile tale de lucru)."""
         return [(x['nume'][:-len(', copia mea')] if x['nume'].endswith(', copia mea') else x['nume'], x['id'])
-                for x in (kl if s.fel == 'kronos' else po).gaseste_seturi([lucru(s.fel)])
+                for x in s.mod.gaseste_seturi([lucru(s.fel)])
                 if os.path.normcase(os.path.abspath(x['id'])) not in set(SETARI.get('ascunse', []))]
 
     def _tasta_buton(s, e):
@@ -285,8 +298,8 @@ class Sectiune(wx.Panel):
         t = nume_folder(t) if t else None
         if not t:
             return None
-        if s.fel == 'pa' and not t.upper().endswith('.SET'):
-            t += '.SET'
+        if s.fel in EXT and not t.upper().endswith(EXT[s.fel]):
+            t += EXT[s.fel]
         c = os.path.join(lucru(s.fel), t)
         if os.path.exists(c):
             raise ValueError('Există deja %s.' % t)
@@ -329,15 +342,15 @@ class Sectiune(wx.Panel):
 
     def du_te(s, tip, b, i):
         for k, p in enumerate(s.pagini):
-            if isinstance(p, Banci) and p.tip == tip:
+            if getattr(p, 'tip', None) == tip and hasattr(p, 'du_te'):
                 s.nb.SetSelection(k)
                 p.du_te(b, i)
 
     def cauta(s):
         if not s.ed:
             return
-        T = ('combi', 'prog') if s.fel == 'kronos' else ('perf', 'style', 'sunet', 'pad')
-        N = dict(combi='combi', prog='program', perf='performance', style='style', sunet='sunet', pad='pad')
+        T = {'kronos': ('combi', 'prog'), 'pa': ('perf', 'style', 'sunet', 'pad'), 'pa5': ('piesa',)}[s.fel]
+        N = dict(combi='combi', prog='program', perf='performance', style='style', sunet='sunet', pad='pad', piesa='piesa')
         v = Alege(s, 'Caută în set', lambda t: [('%s, %s %s' % (s.ed.nume(*x), N[x[0]], s.ed.poz(*x[1:])), x) for x in s.ed.cauta(t, T)] if t else []).cere()
         if v:
             s.du_te(*v)
@@ -349,7 +362,7 @@ class Setari(wx.ScrolledWindow):
         s.SetScrollRate(0, 12)
         s.cadru = cadru
         b = wx.BoxSizer(wx.VERTICAL)
-        for fel, nume in (('kronos', 'Kronos'), ('pa', 'Seria Pa')):
+        for fel, nume in FELURI:
             l = eticheta(s, b, 'Foldere cu seturi %s:' % nume, lambda: wx.ListBox(s, size=(-1, 70)))
             l.Set(SETARI[fel + '_dirs'])
             h = wx.BoxSizer(wx.HORIZONTAL)
@@ -397,7 +410,7 @@ class Setari(wx.ScrolledWindow):
         if p and p not in SETARI[fel + '_dirs']:
             s.pune(fel + '_dirs', SETARI[fel + '_dirs'] + [p])
             l.Set(SETARI[fel + '_dirs'])
-            s.cadru.sectiuni[0 if fel == 'kronos' else 1].schimbat()
+            next(x for x in s.cadru.sectiuni if x.fel == fel).schimbat()
 
     def scoate(s, fel, l):
         i = l.GetSelection()
@@ -420,7 +433,7 @@ class Cadru(wx.Frame):
         s.CreateStatusBar()
         s.stare = True
         s.nb = wx.Notebook(s)
-        s.sectiuni = [Sectiune(s.nb, s, 'kronos', 'Kronos'), Sectiune(s.nb, s, 'pa', 'Seria Pa')]
+        s.sectiuni = [Sectiune(s.nb, s, f, n) for f, n in FELURI]
         for x in s.sectiuni:
             s.nb.AddPage(x, x.nume)
         s.nb.AddPage(Setari(s.nb, s), 'Setări')
@@ -431,7 +444,7 @@ class Cadru(wx.Frame):
         s.kronos = None         # legătura prin cablu cu Kronos-ul (Ctrl+K)
         s.doar_k, s.k_transp, s._incercat_k = False, 0, 0
         wx.CallLater(2500, s.cauta_kronos)
-        s.nb.SetSelection(SETARI['tab'] if SETARI['tab'] in (0, 1) else 0)
+        s.nb.SetSelection(SETARI['tab'] if SETARI['tab'] in range(len(FELURI)) else 0)
         s.nb.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, lambda e: (e.Skip(), e.GetEventObject() is s.nb and wx.CallAfter(s.arata)))
         s.Bind(wx.EVT_CLOSE, s.inchide)
 
@@ -461,8 +474,7 @@ class Cadru(wx.Frame):
                       ('Write: scrie pe Kronos sunetul ales\tCtrl+W', s.write_kronos)])
         m('&Editare', [('&Anulează\tCtrl+Z', lambda: s.sec() and s.sec().pas_istoric(False)), ('&Refă\tCtrl+Y', lambda: s.sec() and s.sec().pas_istoric(True)),
                        (None, None), ('&Caută în set…\tCtrl+F', c('cauta'))])
-        m('&Taburi', [('%s\tCtrl+%d' % (n, k + 1), lambda k=k: s.tab(k)) for k, n in enumerate(('Kronos', 'Seria Pa', 'Setări'))]
-)
+        m('&Taburi', [('%s\tCtrl+%d' % (n, k + 1), lambda k=k: s.tab(k)) for k, n in enumerate([n for _, n in FELURI] + ['Setări'])])
         s.SetMenuBar(mb)
         # Alt+1, Alt+2… = taburile din secțiune
         A_ = []

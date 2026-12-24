@@ -9,9 +9,10 @@ La pornire aplicația caută versiune nouă și o instalează singură (bara de 
 Claude poate urca direct în depozit (add_repo cu acces push).
 
 ## Fereastra
-Control+1 Kronos, Control+2 Seria Pa, Control+3 Setări. Alt+1, Alt+2... taburile din secțiune.
+Control+1 Kronos, Control+2 Pa4 (Pa3X și Pa4X, fosta Seria Pa), Control+3 Pa5, Control+4 Setări. Alt+1, Alt+2... taburile din secțiune.
 Kronos: Set list-uri, Combi-uri, Programe, Sample-uri, Adu din alt set, Verificare.
-Seria Pa: Performance-uri, Style-uri, Sunete, Pad-uri, Sample-uri, Adu din alt set, Verificare.
+Pa4: Performance-uri, Style-uri, Sunete, Pad-uri, Sample-uri, Adu din alt set, Verificare.
+Pa5: Set List-uri, Matrix, Preferate, Verificare.
 În liste: Alt+săgeți mută, F2 redenumește, Control+M mută la, Control+X/C/V taie, copiază, lipește, Delete șterge, Enter arată sample-urile, Spațiu ascultă un sample (Control+L în Adu din alt set), Control+U unde e folosit, tasta Aplicații = toate comenzile.
 Control+S salvează, Control+Shift+S set nou, Control+Z anulează, Control+Y reface, Control+F caută. Fără F12 (îl folosește un add-on NVDA).
 Textele: scurte, fără explicații.
@@ -22,7 +23,10 @@ Kronos, mutarea: se schimbă singure timbrele combi-urilor, programul de Drum Tr
 Seria Pa, mutarea: referințele din performance-uri, STS, style-uri și pad-uri se rescriu la salvare.
 Legătura cu sample-uri: pe zonele active ale unui program HD-1 (tip 1, UUID-ul setului, număr) sau înlocuind ID-ul multisample-ului într-un sunet Pa.
 
+Pa5 (pa5_lib.py, pa5_edit.py, pagini5.py, 24 decembrie 2026): Set List-uri (piesele de pe butoanele Matrix, 12 pe pagină), cele 3 seturi de paduri de pe Matrix, cele 11 performance-uri preferate. Ctrl+N adaugă, F3 pagina și butonul, F4 ritmul și tempoul. Formatul e descris în pa5_lib.py.
+
 ## Nu face încă
+Pa5: nu a fost încercat pe o orgă adevărată. Nu face piese noi în SongBook din ritmuri: o piesă (tip 0x1a) are aceeași structură ca un .stg fără SongStyle1, plus Main.sbf, unde stau sunetele și volumele track-urilor ritmului (acestea trebuie luate din ritm). Fișa ei (tip 0x0b) are genul, artistul, tempoul (u16) și calea ritmului.
 Song-urile din .SNG (Kronos) și SongBook-ul (Pa) nu urmează sunetele mutate. Legătura performance – style nu se schimbă la mutarea unui style.
 Nu face multisample-uri noi din WAV. Nu aduce drum kit-uri și wave sequence-uri cu sample-uri user.
 
@@ -35,5 +39,5 @@ SDB1 (numele vechi din set list) are și el octet de control la +11.
 KSF: SMD1 = rata (4), atribute (bitul 0x10 = comprimat), canale, biți, număr de sample-uri, apoi date pe 16 biți big endian.
 
 ## Fișiere
-main.py fereastra; pagini.py și setlist.py taburile; comun.py setări, NVDA, liste; actualizare.py; kronos_edit.py și pa_edit.py modificarea seturilor; kronos_lib.py și pa_*.py citirea și transferul; teste.py probe pe seturi adevărate; proba_windows.py proba din build.
+main.py fereastra; pagini.py și setlist.py taburile; comun.py setări, NVDA, liste; actualizare.py; kronos_edit.py și pa_edit.py modificarea seturilor; kronos_lib.py și pa_*.py citirea și transferul; teste.py probe pe seturi adevărate (și `teste.py pa5 <KST>`); proba_windows.py proba din build.
 Setările: %APPDATA%\SynthSetManager\setari.json. Erorile: erori.txt, în același loc.
