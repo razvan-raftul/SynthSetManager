@@ -2,7 +2,7 @@
 
 Când un sunet sau un pad își schimbă locul, la salvare se schimbă și referințele din performance-uri, style-uri și pad-uri.
 """
-import collections, os
+import collections, os, struct
 from contextlib import contextmanager
 import pa_lib as pl
 import pa_ops as po
@@ -255,6 +255,62 @@ class Editor:
             e.nume = t
             s.s.modificate.add(s._rel(tip, b))
         return t
+
+    # ------------------------------------------------------------------ STS
+    # Un ritm are lângă el o intrare de tip 7: 00000000 > 01000000 > antetul, setările ritmului (02000000) și patru bucăți 03000000, câte un STS.
+    # Performance-ul (tip 1) are la fel, dar o singură bucată 03000000, cu aceeași structură. În ea, 0f000008 = numărul (0-3; 4 la performance) și numele.
+    @staticmethod
+    def _bucati_sts(d):
+        if len(d) < 24 or d[:4] != bytes(4) or d[8:12] != b'\1\0\0\0':
+            raise ValueError('Nu înțeleg STS-urile acestui ritm.')
+        p, end, out = 16, 16 + struct.unpack('>I', d[12:16])[0], []
+        while p + 8 <= end:
+            n = struct.unpack('>I', d[p + 4:p + 8])[0]
+            if d[p:p + 4] == b'\3\0\0\0':
+                out.append((p, p + 8 + n))
+            p += 8 + n
+        return out
+
+    @staticmethod
+    def _forma_sts(b):
+        return [t for _, t, _, _ in pl.arbore(b)]
+
+    def _sts(s, b, i):
+        e = next((e for e in s.intrari('style', b, i) if e.tip == 7), None)
+        if not e:
+            raise ValueError('Locul e gol.' if s.e_gol('style', b, i) else 'Ritmul nu are STS-uri în set.')
+        return e
+
+    def sts(s, b, i):
+        """Numele celor patru STS-uri."""
+        d = s._sts(b, i).date()
+        return [d[p + 28:q].split(b'\0')[0].decode('latin1').strip() or 'fără nume' for p, q in s._bucati_sts(d)]
+
+    def bucata_sts(s, tip, b, i, n=0):
+        """(numele, octeții) unui STS (tip 'style') sau ai unui performance (tip 'perf'), de pus în alt STS."""
+        e = s._sts(b, i) if tip == 'style' else next(iter(s.intrari('perf', b, i)), None)
+        if not e:
+            raise ValueError('Locul e gol.')
+        d = e.date()
+        p, q = s._bucati_sts(d)[n]
+        return (s.sts(b, i)[n] if tip == 'style' else s.nume('perf', b, i)), d[p:q]
+
+    def pune_sts(s, b, i, n, bucata):
+        nume, x = bucata
+        e = s._sts(b, i)
+        d = e.date()
+        p, q = s._bucati_sts(d)[n]
+        if s._forma_sts(x) != s._forma_sts(d[p:q]) or x[16:20] != b'\x0f\0\0\x08':
+            raise ValueError('Performance-ul are alt format decât ritmul.')
+        x = bytearray(x)
+        cap = struct.unpack('>I', x[20:24])[0]
+        x[24:24 + cap] = struct.pack('>I', n) + ascii_nume(nume, LUNG_NUME).encode('ascii').ljust(cap - 4, b'\0')
+        d = bytearray(d[:p] + bytes(x) + d[q:])
+        for o in (4, 12):
+            d[o:o + 4] = struct.pack('>I', struct.unpack('>I', d[o:o + 4])[0] + len(x) - (q - p))
+        with s.actiune('STS-ul'):
+            e.pune_date(bytes(d))
+            s.s.modificate.add(s._rel('style', b))
 
     # ------------------------------------------------------------------ legături
     def _refs_de(s, e):

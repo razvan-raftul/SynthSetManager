@@ -209,6 +209,59 @@ class Ritm:
         return Nod(b'Root', s.r.nume, [ssn, Nod(b'Leaf', b'StageDescription.xml', None, st.encode('utf8')), s.mixer()])
 
 
+# ----------------------------------------------------------------------------- STS-urile (Keyboard Set 1-4), la ritm și la piesă
+
+def _scena_sts(r, n):
+    """Scena STS-ului n (0-3): SessionDescription îi spune numele; de obicei KbdSet1.scn-KbdSet4.scn"""
+    t = r.da('Main.ssn', 'SessionDescription.xml').date.decode('utf8')
+    m = re.search(r'scenenum="%d" name="([^"]+)"' % (25 + n), t)
+    return r.da('Main.ssn', _din_xml(m.group(1))) if m else None
+
+
+def _din_xml(t):
+    return t.replace('&lt;', '<').replace('&gt;', '>').replace('&quot;', '"').replace('&apos;', "'").replace('&amp;', '&')
+
+
+def _in_xml(t):
+    return t.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('"', '&quot;')
+
+
+def sts(r):
+    out = []
+    for n in range(4):
+        x = _scena_sts(r, n)
+        k = next((y for y in x.copii if y.fel == b'Branch'), None) if x else None
+        out.append((p5.nume_cale(k.nume.decode('utf8', 'replace')) or 'fără nume') if k else 'gol')
+    return out
+
+
+def nod_sts(r, n):
+    x = _scena_sts(r, n)
+    k = next((y for y in x.copii if y.fel == b'Branch'), None) if x else None
+    if not k:
+        raise ValueError('STS-ul e gol.')
+    return k
+
+
+def nod_ksc(d, nume):
+    """Un fișier .ksc (performance) -> nodul care stă în STS. Conținutul e același, doar rădăcina se cheamă altfel."""
+    return Nod(b'Branch', nume.encode('utf8'), arbore(d)[0].copii)
+
+
+def pune_sts(r, n, k):
+    x = _scena_sts(r, n)
+    if not x:
+        raise ValueError('Ritmul nu are STS-ul %d.' % (n + 1))
+    s = x.da('SceneDescription.xml')
+    t = s.date.decode('utf8')
+    nume = 'name="%s" type="KeyboardSetClip"' % _in_xml(k.nume.decode('utf8'))
+    t2 = re.sub(r'name="[^"]*" type="KeyboardSetClip"', lambda m: nume, t)
+    if 'type="KeyboardSetClip"' not in t:
+        raise ValueError('Nu înțeleg STS-ul acestui ritm.')
+    s.date = t2.encode('utf8')
+    x.copii = [k] + [y for y in x.copii if y.fel != b'Branch']
+
+
 # ----------------------------------------------------------------------------- fișa piesei
 
 def _u16z(t):

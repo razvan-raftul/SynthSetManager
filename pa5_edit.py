@@ -480,6 +480,68 @@ class Editor:
         s._pas('piesa nouă', f)
         return nume
 
+    # ------------------------------------------------------------------ STS-uri
+    def performance_uri(s):
+        """[(eticheta, calea relativă)] cele din set (cele din fabrică nu au fișier, deci nu se pot pune)"""
+        return [('%s, %s' % (p5.nume_cale(x.split('/')[2]), p5.nume_cale(x.split('/')[1])), x) for x in s.fisiere('KEYBOARDSET', '.KSC') if x.count('/') == 2]
+
+    def _intr_piesa(s, nume):
+        """(fișierul, locul intrării 0x1a) al unei piese din SongBook"""
+        for b in s.fisiere('SONGBOOK/SONGDB.SBD', '.SBD'):
+            I = s.fis(b).intrari
+            for e in I:
+                if e.loc[0] == 0x0b and e.nume == nume:
+                    k = next((k for k, q in enumerate(I) if q.loc == (0x1a,) + e.loc[1:]), None)
+                    if k is not None and s.fis(b).sigur:
+                        return b, k
+        raise ValueError('Nu găsesc piesa %s în SongBook.' % nume)
+
+    def _arbore_sts(s, tip, x):
+        if tip == 'style':
+            return pp.arbore(s.octeti(x))[0]
+        b, k = s._intr_piesa(x)
+        d = s.fis(b).intrari[k].date()
+        return pp.arbore(d, 8, 8 + struct.unpack('>I', d[4:8])[0])[0]
+
+    def sts(s, tip, x):
+        """Numele celor patru STS-uri ale unui ritm (tip 'style', x = calea) sau ale unei piese (tip 'piesa', x = numele)."""
+        return pp.sts(s._arbore_sts(tip, x))
+
+    def bucata_sts(s, tip, x, n=0):
+        if tip == 'perf':
+            return pp.nod_ksc(s.octeti(x), re.sub(r'%([0-9A-Fa-f]{2})', lambda m: chr(int(m.group(1), 16)), x.split('/')[2]))
+        return pp.nod_sts(s._arbore_sts(tip, x), n)
+
+    def piese_din(s, x):
+        """Piesele din SongBook făcute din ritmul x: au STS-urile lor, copiate."""
+        c = s.cale_orga(x).lower()
+        return [n for n, v in s.piese.items() if v[2].lower() == c]
+
+    def pune_sts(s, tip, L, n, nod):
+        """L = [căi] la ritmuri; la fel, [nume] la piese. Pentru amândouă deodată: tip = None și L = [(tip, x)]"""
+        noi = {}
+        for t, x in (L if tip is None else [(tip, x) for x in L]):
+            r = s._arbore_sts(t, x) if t == 'style' else None
+            if t == 'style':
+                pp.pune_sts(r, n, nod)
+                noi[s.rel(x)] = r.octeti()
+                continue
+            b, k = s._intr_piesa(x)
+            F = noi.get(b) or p5.fisier_nou(s.fis(b), s.fis(b).intrari)
+            e = F.intrari[k].copie()
+            d = e.date()
+            r = pp.arbore(d, 8, 8 + struct.unpack('>I', d[4:8])[0])[0]
+            pp.pune_sts(r, n, nod)
+            o = r.octeti()
+            e.pune_date(d[:4] + struct.pack('>I', len(o)) + o)
+            F.intrari[k] = e
+            noi[b] = F
+
+        def f():
+            s.m['fis'] = dict(s.m['fis'])
+            s.m['fis'].update(noi)
+        s._pas('STS-ul', f)
+
     # ------------------------------------------------------------------ aducerea din alt set
     def banci_aduse(s, tip):
         """[(folderul, câte sunt)] din set"""

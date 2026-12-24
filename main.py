@@ -6,6 +6,7 @@ from comun import *
 from pagini import Adu, Banci, Sampleuri, Verificare
 from pagini5 import Adu5, Butoane, SetListuri5, Verificare5
 from setlist import SetListuri
+from sts import Sts
 
 FELURI = (('kronos', 'Kronos'), ('pa', 'Pa4'), ('pa5', 'Pa5'))
 EXT = {'pa': '.SET', 'pa5': '.KST'}
@@ -70,6 +71,8 @@ class Sectiune(wx.Panel):
                  ('Preferate', lambda: Butoane(s.nb, s, 'perf')), ('Adu din alt set', lambda: Adu5(s.nb, s)), ('Verificare', lambda: Verificare5(s.nb, s))]
         else:
             P += [('Sample-uri', lambda: Sampleuri(s.nb, s)), ('Adu din alt set', lambda: Adu(s.nb, s)), ('Verificare', lambda: Verificare(s.nb, s))]
+        if fel != 'kronos':
+            P.append(('STS-uri', lambda: Sts(s.nb, s)))
         for n, f in P:
             s.nb.AddPage(f(), n)
         s.nb.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, lambda e: (e.Skip(), s.arata()))
@@ -478,7 +481,7 @@ class Cadru(wx.Frame):
         s.SetMenuBar(mb)
         # Alt+1, Alt+2… = taburile din secțiune
         A_ = []
-        for k in range(7):
+        for k in range(9):
             i = wx.NewIdRef()
             s.Bind(wx.EVT_MENU, lambda e, k=k: s.subtab(k), id=i)
             A_.append((wx.ACCEL_ALT, ord('1') + k, i))

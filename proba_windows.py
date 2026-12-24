@@ -32,6 +32,12 @@ def set_de_proba(cale):
     open(cale[:-4] + '.KSC', 'w').write('#KORG Script Version 1.0\n#uuid:3ad125d1-233d-462d-b22c-cdac25dda30c\n')
 
 
+def sts_pa5(nume):
+    """Conținutul unui performance: la fel în .ksc și în STS-ul unui ritm."""
+    F = lambda n, d: pp.Nod(b'Leaf', n.encode(), None, d.encode())
+    return [pp.Nod(b'Branch', b'Main.ssn', [F('SessionDescription.xml', '<SESSION/>')]), F('ClipDescription.xml', '<CLIP nume="%s"/>' % nume)]
+
+
 def ritm_pa5(program):
     """Un .stg mic: o singură variațiune, cu tobe din USERDK01."""
     N = lambda n, *c: pp.Nod(b'Branch', n.encode(), list(c))
@@ -41,8 +47,9 @@ def ritm_pa5(program):
     res = lambda *L: '<SESSION>\n' + ''.join('  <RESOURCE %s/>\n' % x for x in L) + '  <PARAMS>\n    <NextClips/>\n    <NextScenes/>\n  </PARAMS>\n</SESSION>\n'
     stc = N('R.stc', N('Main.ssn', N('Var1.scn', N('Drum.pdc', F('Main.mid', tobe))), F('SessionDescription.xml', res('scenenum="1" role="0" name="Var1.scn"'))),
             F('MFX.mid', mid((0, 0xf0, bytes((11,)) + bytes.fromhex('427f780210000001007ff7')))), F('ClipDescription.xml', '<CLIP><Initial styleelement="0" variation="0"/></CLIP>'))
-    ssn = N('Main.ssn', N('SongStyle1.scn', stc), N('PadSet1.scn', F('SceneDescription.xml', '<SCENE/>')), N('KbdSet1.scn', F('SceneDescription.xml', '<SCENE/>')),
-            F('SessionDescription.xml', res('scenenum="1" name="SongStyle1.scn"', 'scenenum="15" name="PadSet1.scn"', 'scenenum="25" name="KbdSet1.scn"')))
+    ssn = N('Main.ssn', N('SongStyle1.scn', stc), N('PadSet1.scn', F('SceneDescription.xml', '<SCENE/>')), *[N('KbdSet%d.scn' % k, N('STS %d.ksc' % k, *sts_pa5('STS %d' % k)),
+                F('SceneDescription.xml', '<SCENE>\n  <RESOURCE name="STS %d.ksc" type="KeyboardSetClip" track="21"/>\n</SCENE>\n' % k)) for k in range(1, 5)],
+            F('SessionDescription.xml', res('scenenum="1" name="SongStyle1.scn"', 'scenenum="15" name="PadSet1.scn"', *['scenenum="%d" name="KbdSet%d.scn"' % (24 + k, k) for k in range(1, 5)])))
     st = '<STAGE type="1">\n  <PARAMS>\n    <Tempo value="500000"/>\n    <Signature value="1284"/>\n  </PARAMS>\n</STAGE>\n'
     return pp.Nod(b'Root', b'\1', [ssn, F('StageDescription.xml', st)])
 
@@ -80,7 +87,9 @@ def set_pa5(d, cu_ritm=False):
         scrie(os.path.join(d, 'PCM', 'RAM01.PCM'), [(antet('Toba', 6, 0, 0), rec(8, b'SAMPSAMP' + os.urandom(300000)))])
     for f in (('PAD', 'PADURI', 'Tambal.pdc'), ('KEYBOARDSET', 'HORE', 'Acordeon.ksc')):
         os.makedirs(os.path.join(d, *f[:2]))
-        open(os.path.join(d, *f), 'wb').close()
+        with open(os.path.join(d, *f), 'wb') as x:
+            if f[2].endswith('.ksc'):
+                x.write(pp.Nod(b'Root', b'\1', sts_pa5('Acordeon')).octeti())
 
 
 def main(exe):
@@ -191,9 +200,15 @@ def main(exe):
         T('%1'); time.sleep(1); a, s = viz(); s.set_focus(); T('^r'); time.sleep(1); T('Hora'); T('{ENTER}'); time.sleep(1); T('^aHora{SPACE}mea'); T('{ENTER}'); time.sleep(1.5)
         print(rand(s), sb()); assert rand(s)[-1] == '5, Hora mea'
         T('{END}'); T('{F4}'); print(sb()); assert 'ritmul 01.Hora mare, tempo 120' in sb()
+        # STS-uri: ritmul, STS 2, performance-ul; întreabă și de piesa făcută din ritm
+        T('%6'); time.sleep(1); a, s = viz(); print('STS:', rand(a), rand(s)); assert rand(a) == ['1, 01.Hora mare'] and rand(s) == ['1, STS 1', '2, STS 2', '3, STS 3', '4, STS 4']
+        a.set_focus(); T('{HOME}'); T('{ENTER}'); T('{HOME}{DOWN}'); T('{ENTER}'); time.sleep(1); T('Acord'); T('{ENTER}'); time.sleep(1); ImageGrab.grab().save('proba.png'); T('{ENTER}'); time.sleep(1.5)
+        print('STS dupa:', rand(s), sb()); assert rand(s)[1] == '2, Acordeon' and 'STS 2, Acordeon' in sb()
         T('%5'); time.sleep(1); T('^s'); time.sleep(1.5); print('titlu:', titlu()); assert 'nesalvat' not in titlu()
         c5 = json.load(open(os.path.join(ap, 'setari.json'), encoding='utf-8'))['pa5_set']; print('copia Pa5:', c5)
         x = pa5_edit.Editor(c5); assert x.lista(0) == ['Hora 02', 'Hora 01', 'Hora 03', 'Hora 14', 'Hora mea'] and p5.nume_cale(x.m['pref'][0]) == 'Acordeon' and p5.nume_cale(x.m['matrix'][0][1][0]) == 'Tambal' and not x.verifica() and x.sunete().total() > 300000 and x.sunete_din('STYLE/HORE/01.Hora mare.stg') == {('USERDK01', 5)}
+        print('STS salvate:', x.sts('style', 'STYLE/HORE/01.Hora mare.stg'), x.sts('piesa', 'Hora mea'))
+        assert x.sts('style', 'STYLE/HORE/01.Hora mare.stg') == x.sts('piesa', 'Hora mea') == ['STS 1', 'Acordeon', 'STS 3', 'STS 4']
         assert pa5_edit.Editor(kst).lista(0) == ['Hora 01', 'Hora 02', 'Hora 03'], 'setul Pa5 încărcat s-a schimbat'
         T('^2'); time.sleep(1); T('^4'); time.sleep(1); ImageGrab.grab().save('proba.png')
         assert p.poll() is None and not os.path.exists(os.path.join(ap, 'erori.txt')), open(os.path.join(ap, 'erori.txt'), encoding='utf-8').read()

@@ -386,6 +386,8 @@ class KMP:
         self.S, self.D, self.Z, self.M = [], [], [], []
         if d is not None:
             self.ver = d[:2]
+            if self.ver == b'\x01\x03':
+                raise ValueError('Setul e de Pa4X. Aici se deschid deocamdată doar seturi de Pa3X.')
             ns, nd, nz, nm = struct.unpack('>HHHH', d[2:10])
             p = 10
             for lst, n, L in ((self.S, ns, SAMPLE_LEN), (self.D, nd, DRUM_LEN), (self.Z, nz, ZONA_LEN), (self.M, nm, MS_LEN)):

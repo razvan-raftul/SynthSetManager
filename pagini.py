@@ -352,7 +352,7 @@ def alege_sample(parinte, ed, fel=None):
 def alege_sunet(parinte, ed, tipuri, titlu):
     """Întâi felul (combi sau program), apoi banca, apoi sunetul. Enter îl alege."""
     d = Fereastra(parinte, titlu, (480, 460))
-    NT = {'combi': 'Combi', 'prog': 'Program'}
+    NT = {'combi': 'Combi', 'prog': 'Program', 'perf': 'Performance'}
     tip = eticheta(d, d.b, 'Ce pui:', lambda: wx.Choice(d, choices=[NT[x] for x in tipuri]))
     banca = eticheta(d, d.b, 'Banca:', lambda: wx.Choice(d))
     lst = eticheta(d, d.b, 'Sunetul:', lambda: wx.ListBox(d), 1)
@@ -363,14 +363,14 @@ def alege_sunet(parinte, ed, tipuri, titlu):
         st['B'] = [x[0] for x in ed.banci(t)]
         banca.Set([b.replace('-', '') for b in st['B']])
         if st['B']:
-            banca.SetSelection(st['B'].index('U-A') if 'U-A' in st['B'] else 0)
+            banca.SetSelection(st['B'].index('U-A') if 'U-A' in st['B'] else next((k for k, b in enumerate(st['B']) if any(not ed.e_gol(t, b, i) for i in range(ed.locuri(t, b)))), 0))
         umple()
 
     def umple():
         t = tipuri[max(0, tip.GetSelection())]
         b = st['B'][banca.GetSelection()] if st['B'] and banca.GetSelection() >= 0 else None
         st['K'] = [i for i in range(ed.locuri(t, b)) if not ed.e_gol(t, b, i)] if b else []
-        lst.Set(['%03d, %s' % (i, ed.nume(t, b, i)) for i in st['K']] or ['Banca e goală'])
+        lst.Set(['%03d, %s' % (i + (t == 'perf'), ed.nume(t, b, i)) for i in st['K']] or ['Banca e goală'])
         lst.SetSelection(0)
 
     def gata():
@@ -394,7 +394,7 @@ def alege_sunet(parinte, ed, tipuri, titlu):
     d.Bind(wx.EVT_CHAR_HOOK, tasta)
     d.butoane(('Alege', gata), ('Renunță', None))
     umple_banci()
-    tip.SetFocus()
+    (tip if len(tipuri) > 1 else banca).SetFocus()
     d.arata()
     return st['v']
 

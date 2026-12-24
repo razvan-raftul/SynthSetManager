@@ -204,9 +204,45 @@ def pa5_adu(sursa, tinta):
     shutil.rmtree(os.path.dirname(d))
 
 
+def sts_pa(cale):
+    """Pa3X: fiecare performance pus în fiecare STS al primului ritm, apoi anulat."""
+    e = pe.Editor(cale)
+    S = [(b, i) for b in po.TIPURI['style'][2] for i in range(e.locuri('style', b)) if any(x.tip == 7 for x in e.intrari('style', b, i))]
+    P = [(b, i) for b in po.TIPURI['perf'][2] for i in range(e.locuri('perf', b)) if not e.e_gol('perf', b, i)]
+    for x in S:
+        assert len(e.sts(*x)) == 4, x
+    if S and P:
+        o = e._sts(*S[0]).date()
+        for k, p in enumerate(P[:20]):
+            e.pune_sts(*S[0], k % 4, e.bucata_sts('perf', *p))
+            assert e.sts(*S[0])[k % 4] == e.nume('perf', *p)
+            e.anuleaza()
+            assert e._sts(*S[0]).date() == o
+    print('STS Pa3X:', len(S), 'ritmuri,', len(P), 'performance-uri: bine')
+
+
+def sts_pa5(cale):
+    e = p5e.Editor(cale)
+    R = [r for f, _ in e.banci_aduse('style') for r in e.fisiere('STYLE/' + f, '.STG')]
+    for r in R:
+        assert len(e.sts('style', r)) == 4, r
+    for _, p in e.performance_uri():
+        o, v = e.octeti(R[0]), e.sts('style', R[0])
+        e.pune_sts(None, [('style', R[0])] + [('piesa', x) for x in e.piese_din(R[0])], 1, e.bucata_sts('perf', p))
+        w = e.sts('style', R[0])
+        assert w[0] == v[0] and w[2:] == v[2:] and w[1] == p5.nume_cale(os.path.basename(p)[:-4])
+        e.anuleaza()
+        assert e.octeti(R[0]) == o
+    print('STS Pa5:', len(R), 'ritmuri: bine')
+
+
 if __name__ == '__main__':
     if sys.argv[1] == 'pa5adu':
         pa5_adu(*sys.argv[2:4])
+        sys.exit()
+    if sys.argv[1] == 'sts':
+        for c in sys.argv[2:]:
+            (sts_pa if c.upper().endswith('.SET') else sts_pa5)(c)
         sys.exit()
     if sys.argv[1] == 'pa5':
         for c in sys.argv[2:]:

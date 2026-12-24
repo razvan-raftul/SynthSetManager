@@ -10,7 +10,7 @@ Claude poate urca direct în depozit (add_repo cu acces push).
 
 ## Fereastra
 Control+1 Kronos, Control+2 Pa4 (Pa3X și Pa4X, fosta Seria Pa), Control+3 Pa5, Control+4 Setări. Alt+1, Alt+2... taburile din secțiune.
-Kronos: Set list-uri, Combi-uri, Programe, Sample-uri, Adu din alt set, Verificare.
+Kronos: Set list-uri, Combi-uri, Programe, Sample-uri, Adu din alt set, Verificare, STS-uri.
 Pa4: Performance-uri, Style-uri, Sunete, Pad-uri, Sample-uri, Adu din alt set, Verificare.
 Pa5: Set List-uri, Matrix, Preferate, Adu din alt set, Verificare.
 În liste: Alt+săgeți mută, F2 redenumește, Control+M mută la, Control+X/C/V taie, copiază, lipește, Delete șterge, Enter arată sample-urile, Spațiu ascultă un sample (Control+L în Adu din alt set), Control+U unde e folosit, tasta Aplicații = toate comenzile.
@@ -24,6 +24,7 @@ Seria Pa, mutarea: referințele din performance-uri, STS, style-uri și pad-uri 
 Legătura cu sample-uri: pe zonele active ale unui program HD-1 (tip 1, UUID-ul setului, număr) sau înlocuind ID-ul multisample-ului într-un sunet Pa.
 
 Pa5 (pa5_lib.py, pa5_edit.py, pagini5.py, 24 decembrie 2026): Set List-uri (piesele de pe butoanele Matrix, 12 pe pagină), cele 3 seturi de paduri de pe Matrix, cele 11 performance-uri preferate. Ctrl+N adaugă, F3 pagina și butonul, F4 ritmul și tempoul. Ctrl+R face o piesă nouă dintr-un ritm din set (nume, tempo, cu ce începe). Adu din alt set: ritmuri, performance-uri, paduri, cu sunetele și sample-urile lor; rămâne în memorie până la Ctrl+S, se poate anula.
+STS-uri (sts.py, ultimul tab, Alt+8 la Pa4 și Alt+6 la Pa5): banca sau folderul, ritmul, cele 4 STS-uri, Enter = alegi performance-ul care intră în el; Ctrl+C și Ctrl+V copiază un STS în altul. La Pa5 întreabă dacă se schimbă și în piesele din SongBook făcute din ritm (au copia lor); Ctrl+T în Set List-uri = STS-urile piesei. STS-ul e o copie a performance-ului: dacă schimbi apoi performance-ul, STS-ul rămâne cum era. Seturile de Pa4X nu se deschid încă (alt format la MULTISMP/RAM.KMP).
 Cum arată o piesă și un ritm: pa5_piesa.py. Sunete, multisample-uri, sample-uri și capcana ID-urilor la fel cu alt conținut: pa5_sunete.py. Formatul e descris în pa5_lib.py.
 
 ## Nu face încă

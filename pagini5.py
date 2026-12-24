@@ -60,6 +60,7 @@ class SetListuri5(Pagina):
                         ('Copiază', 'Ctrl+C', (C, ord('C')), lambda: s.tine(False)),
                         ('Lipește', 'Ctrl+V', (C, ord('V')), s.lipeste),
                         ('Scoate din listă', 'Delete', (0, wx.WXK_DELETE), s.scoate),
+                        ('STS-urile piesei…', 'Ctrl+T', (C, ord('T')), s.sts),
                         ('Spune pagina și butonul', 'F3', (0, wx.WXK_F3), lambda: s.R and spune(s.ed.buton(s.foc()))),
                         ('Spune ritmul și tempoul', 'F4', (0, wx.WXK_F4), lambda: s.R and spune(s.ed.info(s.R[s.foc()])))],
                   ('Adaugă la sfârșit…', 'Piesă nouă dintr-un ritm…'))
@@ -180,6 +181,16 @@ class SetListuri5(Pagina):
             s.schimbat(i)
             s.l.SetFocus()
             spune('%s, %s' % (v, s.ed.buton(i)))
+
+    def sts(s):
+        from sts import StsPiesa
+        if s.R:
+            i = s.foc()
+            d = StsPiesa(s, s.ed, s.R[i])
+            d.arata()
+            if d.schimbat:
+                s.schimbat(i)
+            s.l.SetFocus()
 
     def din_ritm(s):
         s._are()
