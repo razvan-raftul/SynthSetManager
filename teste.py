@@ -249,9 +249,39 @@ def sts_pa5(cale):
     print('STS Pa5:', len(R), 'ritmuri: bine')
 
 
+def canta(cale, gm):
+    """Fiecare ritm și pad din set: 3 secunde, în gol. Cere numpy și FluidSynth."""
+    import numpy as np
+    import pa5_canta as pc
+    e = p5e.Editor(cale)
+    X = pc.Sinteza(gm, 'fisier')
+    C = pc.Cantaret(X)
+    mute = []
+    for tip, folder, ext in (('style', 'STYLE', '.STG'), ('pad', 'PAD', '.PDC')):
+        L = [x for x in e.fisiere(folder, ext) if x.count('/') == 2]
+        for x in L:
+            st, F, c = pc.pregateste(e, x, tip)
+            X.incarca(c)
+            C.pune(st, F)
+            C.porneste()
+            v = 0
+            for _ in range(3 * 44100 // 256):
+                C.pas()
+                v = max(v, int(np.abs(X.ia(256).astype(int)).max()))
+            C.opreste()
+            X.ia(4096)
+            if v < 100:
+                mute.append(x)
+        print('Cântă:', len(L), tip)
+    print('Fără sunet:', mute)
+
+
 if __name__ == '__main__':
     if sys.argv[1] == 'pa5adu':
         pa5_adu(*sys.argv[2:4])
+        sys.exit()
+    if sys.argv[1] == 'canta':
+        canta(sys.argv[2], sys.argv[3])
         sys.exit()
     if sys.argv[1] == 'sts':
         for c in sys.argv[2:]:

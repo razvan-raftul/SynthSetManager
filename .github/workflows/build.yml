@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Unelte
-        run: pip install pyinstaller wxPython==4.4.0 pywinauto pillow python-rtmidi
+        run: pip install pyinstaller wxPython==4.4.0 pywinauto pillow python-rtmidi numpy
       - name: Versiune
         shell: pwsh
         run: |
@@ -35,10 +35,22 @@ jobs:
           $dll = Get-ChildItem nc -Recurse -Filter nvdaControllerClient.dll | Where-Object { $_.FullName -match 'x64' } | Select-Object -First 1
           if (-not $dll) { throw "nu am gasit dll-ul x64" }
           Copy-Item $dll.FullName nvdaControllerClient.dll
+      - name: Motorul de sunet (FluidSynth, LGPL) si sunetele (GeneralUser GS)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://github.com/FluidSynth/fluidsynth/releases/download/v2.4.6/fluidsynth-2.4.6-win10-x64.zip" -OutFile fs.zip
+          if ((Get-FileHash fs.zip).Hash -ne "f8344fde598c2b5c43e2dda6446e7b27e403268fb1816f4b3515cb644e6dd7b0") { throw "fluidsynth schimbat" }
+          Expand-Archive fs.zip -DestinationPath fs
+          New-Item -ItemType Directory fluidsynth | Out-Null
+          Get-ChildItem fs -Recurse -Filter *.dll | Copy-Item -Destination fluidsynth
+          "FluidSynth 2.4.6, licenta LGPL 2.1, sursa: https://github.com/FluidSynth/fluidsynth" | Out-File fluidsynth\LICENTA.txt -Encoding utf8
+          Get-ChildItem fluidsynth | Select-Object Name, Length
+          Invoke-WebRequest "https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/main/GeneralUser-GS.sf2" -OutFile sunete.sf2
+          if ((Get-FileHash sunete.sf2).Hash -ne "9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe") { throw "sunetele s-au schimbat" }
       - name: Exe
         run: >
           pyinstaller --noconfirm --windowed --name SynthSetManager
-          --add-data "versiune.txt;." --add-binary "nvdaControllerClient.dll;." --hidden-import rtmidi
+          --add-data "versiune.txt;." --add-binary "nvdaControllerClient.dll;." --hidden-import rtmidi --add-data "fluidsynth;fluidsynth"
           --exclude-module tkinter main.py
       - name: Proba de la tastatura
         timeout-minutes: 5
@@ -77,6 +89,7 @@ jobs:
           files: |
             out/SynthSetManager-Setup.exe
             version.txt
+            sunete.sf2
       - name: Proba de actualizare (o versiune veche trebuie sa ajunga singura la cea noua)
         shell: pwsh
         timeout-minutes: 5

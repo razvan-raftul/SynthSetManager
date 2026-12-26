@@ -1,5 +1,5 @@
 """Proba din build, pe Windows: face un set Kronos de jucărie, pornește exe-ul și îl folosește de la tastatură."""
-import json, os, struct, subprocess, sys, tempfile, time
+import json, os, shutil, struct, subprocess, sys, tempfile, time
 import kronos_edit as ke, kronos_lib as kl, pa5_edit, pa5_lib as p5, pa5_piesa as pp, pa5_sunete as ps
 
 
@@ -44,6 +44,8 @@ def ritm_pa5(program):
     F = lambda n, d: pp.Nod(b'Leaf', n.encode(), None, d if isinstance(d, bytes) else d.encode())
     mid = lambda *L: pp.pista_noua(list(L) + [(1536, 0xff, b'\x2f\0')])
     tobe = mid((0, 0xb0, b'\0\x78'), (0, 0xb0, b'\x20\x40'), (0, 0xc0, bytes((program,))), (0, 0xb0, b'\x07\x64'))
+    note = pp.pista_noua([(1536, 0x90, b'\x24\x64'), (200, 0x80, b'\x24\0'), (184, 0x90, b'\x26\x64'), (200, 0x80, b'\x26\0'), (952, 0xff, b'\x2f\0')])[14:]
+    tobe = tobe[:8] + struct.pack('>HHH', 1, 2, 384) + tobe[14:] + note
     res = lambda *L: '<SESSION>\n' + ''.join('  <RESOURCE %s/>\n' % x for x in L) + '  <PARAMS>\n    <NextClips/>\n    <NextScenes/>\n  </PARAMS>\n</SESSION>\n'
     stc = N('R.stc', N('Main.ssn', N('Var1.scn', N('Drum.pdc', F('Main.mid', tobe))), F('SessionDescription.xml', res('scenenum="1" role="0" name="Var1.scn"'))),
             F('MFX.mid', mid((0, 0xf0, bytes((11,)) + bytes.fromhex('427f780210000001007ff7')))), F('ClipDescription.xml', '<CLIP><Initial styleelement="0" variation="0"/></CLIP>'))
@@ -106,7 +108,10 @@ def main(exe):
     ap = os.path.join(d, 'appdata', 'SynthSetManager')
     os.makedirs(ap)
     json.dump(dict(kronos_dirs=[d], pa_dirs=[], kronos_out=d, pa_out=d, kronos_set=pcg, pa_set='', pa5_dirs=[d], pa5_out=d, pa5_set=kst, tab=0), open(os.path.join(ap, 'setari.json'), 'w'))
-    env = dict(os.environ, APPDATA=os.path.join(d, 'appdata'))
+    env = dict(os.environ, APPDATA=os.path.join(d, 'appdata'), SSM_FARA_SUNET='1')
+    if os.path.exists('sunete.sf2'):
+        os.makedirs(os.path.join(d, 'appdata', 'SynthSetManager'), exist_ok=True)
+        shutil.copy('sunete.sf2', os.path.join(d, 'appdata', 'SynthSetManager'))
     p = subprocess.Popen([exe, '--fara-actualizare'], env=env)
     try:
         app = Application(backend='win32').connect(process=p.pid, timeout=40)
@@ -206,6 +211,17 @@ def main(exe):
         print('STS dupa:', rand(s), sb()); assert rand(s)[1] == '2, Acordeon' and 'STS 2, Acordeon' in sb()
         T('%7'); time.sleep(1); a, s = viz(); print('foldere:', rand(a), rand(s)); assert rand(a) == ['fără buton, HORE, un performance'] and rand(s) == ['Acordeon']
         a.set_focus(); T('{HOME}'); T('^b'); time.sleep(1); print(rand(a), sb()); assert rand(a) == ['Piano, HORE, un performance']
+        # Ascultă: ritmul pornește (sunetul merge în gol, pe server nu sunt boxe)
+        T('%8'); time.sleep(1); s = viz()[-1]; print('asculta:', rand(s)); assert rand(s) == ['1, 01.Hora mare']
+        s.set_focus(); T('{HOME}'); T('{ENTER}'); time.sleep(6)
+        import ctypes
+        def titlu():
+            b = ctypes.create_unicode_buffer(300); ctypes.windll.user32.GetWindowTextW(ctypes.windll.user32.GetForegroundWindow(), b, 300); return b.value
+        print(titlu()); assert '01.Hora mare, tempo 120' in titlu()
+        T('{SPACE}'); time.sleep(2); print(titlu(), sb()); assert titlu() == '01.Hora mare, cântă'
+        T('3'); time.sleep(.5); print(sb()); assert 'Mi major' in sb()
+        ImageGrab.grab().save('proba.png'); T('{SPACE}'); time.sleep(1); print(titlu()); assert titlu() == '01.Hora mare, oprit'
+        T('{ESC}'); time.sleep(1)
         T('%5'); time.sleep(1); T('^s'); time.sleep(1.5); print('titlu:', titlu()); assert 'nesalvat' not in titlu()
         c5 = json.load(open(os.path.join(ap, 'setari.json'), encoding='utf-8'))['pa5_set']; print('copia Pa5:', c5)
         x = pa5_edit.Editor(c5); assert x.lista(0) == ['Hora 02', 'Hora 01', 'Hora 03', 'Hora 14', 'Hora mea'] and p5.nume_cale(x.m['pref'][0]) == 'Acordeon' and p5.nume_cale(x.m['matrix'][0][1][0]) == 'Tambal' and not x.verifica() and x.sunete().total() > 300000 and x.sunete_din('STYLE/HORE/01.Hora mare.stg') == {('USERDK01', 5)}

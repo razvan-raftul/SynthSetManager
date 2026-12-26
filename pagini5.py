@@ -61,6 +61,7 @@ class SetListuri5(Pagina):
                         ('Lipește', 'Ctrl+V', (C, ord('V')), s.lipeste),
                         ('Scoate din listă', 'Delete', (0, wx.WXK_DELETE), s.scoate),
                         ('STS-urile piesei…', 'Ctrl+T', (C, ord('T')), s.sts),
+                        ('Ascultă ritmul piesei', 'Ctrl+L', (C, ord('L')), s.asculta),
                         ('Spune pagina și butonul', 'F3', (0, wx.WXK_F3), lambda: s.R and spune(s.ed.buton(s.foc()))),
                         ('Spune ritmul și tempoul', 'F4', (0, wx.WXK_F4), lambda: s.R and spune(s.ed.info(s.R[s.foc()])))],
                   ('Adaugă la sfârșit…', 'Piesă nouă dintr-un ritm…'))
@@ -182,6 +183,12 @@ class SetListuri5(Pagina):
             s.l.SetFocus()
             spune('%s, %s' % (v, s.ed.buton(i)))
 
+    def asculta(s):
+        import asculta as asc
+        if s.R:
+            asc.asculta_din_set(s, s.ed, [asc.cale_in_set(s.ed, 'style', s.ed.piese[s.R[s.foc()]][2])], 0, 'style')
+            s.l.SetFocus()
+
     def sts(s):
         from sts import StsPiesa
         if s.R:
@@ -287,7 +294,7 @@ class Butoane(Pagina):
                         ('Schimbă cu butonul următor', 'Alt+Jos', (A, wx.WXK_DOWN), lambda: s.pas(1)),
                         ('Copiază', 'Ctrl+C', (C, ord('C')), s.copiaza),
                         ('Lipește', 'Ctrl+V', (C, ord('V')), s.lipeste),
-                        ('Golește', 'Delete', (0, wx.WXK_DELETE), s.goleste_sel)], ('Alege padul…', 'Alege performance-ul…'))
+                        ('Golește', 'Delete', (0, wx.WXK_DELETE), s.goleste_sel)] + ([('Ascultă padul', 'Ctrl+L', (C, ord('L')), s.asculta)] if tip == 'pad' else []), ('Alege padul…', 'Alege performance-ul…'))
 
     def goleste(s):
         super().goleste()
@@ -342,6 +349,14 @@ class Butoane(Pagina):
         if 0 <= j < len(s.B):
             s._pune({i: s.B[j], j: s.B[i]}, 'schimbarea butoanelor', j)
 
+    def asculta(s):
+        import asculta as asc
+        i = s._foc()
+        if not s.B[i]:
+            raise ValueError('Butonul e gol.')
+        asc.asculta_din_set(s, s.ed, [asc.cale_in_set(s.ed, 'pad', s.B[i])], 0, 'pad')
+        s.l.SetFocus()
+
     def copiaza(s):
         i = s._foc()
         if not s.B[i]:
@@ -386,7 +401,7 @@ class Adu5(Pagina):
         s.l.Bind(wx.EVT_LIST_ITEM_UNCHECKED, lambda e: s.bifa(e.GetIndex(), False))
         s.ct = eticheta(s, s.b, 'Ales:', lambda: wx.TextCtrl(s, style=wx.TE_READONLY, value='Nimic'))
         s.unde = eticheta(s, s.b, 'Pun în folderul:', lambda: wx.Choice(s))
-        s.comenzi(s.l, [('Bifează tot folderul', 'Ctrl+A', (C, ord('A')), s.tot), ('Ce am ales', '', None, s.lista_alese), ('Renunță la tot', '', None, s.nimic),
+        s.comenzi(s.l, [('Ascultă', 'Ctrl+L', (C, ord('L')), s.asculta), ('Bifează tot folderul', 'Ctrl+A', (C, ord('A')), s.tot), ('Ce am ales', '', None, s.lista_alese), ('Renunță la tot', '', None, s.nimic),
                         ('Adu în setul deschis', '', None, s.adu)])
 
     def tip(s):
@@ -509,6 +524,15 @@ class Adu5(Pagina):
         s.umplu = False
         s.arata_total()
         spune(s.ct.GetValue())
+
+    def asculta(s):
+        import asculta as asc
+        i = s.l.GetFocusedItem()
+        if s.tip() not in ('style', 'pad'):
+            raise ValueError('Deocamdată pot cânta doar ritmuri și paduri.')
+        if 0 <= i < len(s.E):
+            asc.asculta_din_set(s, s.src, s.E, i, s.tip())
+            s.l.SetFocus()
 
     def lista_alese(s):
         if not s.alesi:
