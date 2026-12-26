@@ -176,6 +176,15 @@ def main(exe):
         sc = [e.scala('prog', 'U-A', k) for k in range(4)]; print('scale U-A 0-3:', sc); assert (12, 2) in sc, 'coma nu s-a pus'
         assert e.nume('prog', 'U-A', 0) == 'Acordeon' and e.timbre('U-A', 0)[0][1:] == ('U-A', 1), 'timbrul n-a urmat programul'
         assert e.slot_tinta(0, 0) == ('prog', 'U-A', 0)
+        # Ascultă la Kronos: un combi, cântat din litere
+        import ctypes
+        def fata():
+            b = ctypes.create_unicode_buffer(300); ctypes.windll.user32.GetWindowTextW(ctypes.windll.user32.GetForegroundWindow(), b, 300); return b.value
+        w.set_focus(); T('%7'); time.sleep(1.5)
+        l = [x for x in w.descendants(class_name='SysListView32') if x.is_visible()][-1]
+        R = [l.item(i, 0).text() for i in range(l.item_count())]; print('asculta Kronos:', R); assert R and R[0].startswith('U-A 000')
+        l.set_focus(); T('{HOME}'); T('{ENTER}'); time.sleep(5); print('fereastra:', fata()); assert 'Synth Set' not in fata()
+        T('a'); time.sleep(.6); T('x'); time.sleep(.5); print(sb()); assert 'Octava 5' in sb(); T('{ESC}'); time.sleep(1)
         w.set_focus(); T('^o'); time.sleep(1.5); T('{DOWN}'); T('{DELETE}'); time.sleep(1); T('{ENTER}'); time.sleep(2); T('{ESC}'); time.sleep(.5)
         print('dupa Delete:', os.path.exists(copie), titlu()); assert os.path.exists(copie), 'copia a disparut de pe disc'
         assert os.path.normcase(os.path.abspath(copie)) in json.load(open(os.path.join(ap, 'setari.json'), encoding='utf-8'))['ascunse']
@@ -231,15 +240,6 @@ def main(exe):
         assert x.sts('style', 'STYLE/HORE/01.Hora mare.stg') == x.sts('piesa', 'Hora mea') == ['STS 1', 'Acordeon', 'STS 3', 'STS 4']
         assert os.listdir(os.path.join(c5, 'KEYBOARDSET')) == ['Local01'] and x.foldere()[0][:2] == ('Piano', 'HORE') and '\\Local01\\' in x.m['pref'][0]
         assert pa5_edit.Editor(kst).lista(0) == ['Hora 01', 'Hora 02', 'Hora 03'], 'setul Pa5 încărcat s-a schimbat'
-        # Ascultă la Kronos: un combi, cântat din litere
-        T('^1'); time.sleep(1); T('%7'); time.sleep(1.5)
-        cb = sorted([x for x in w.descendants(class_name='ComboBox') if x.is_visible()], key=lambda x: x.rectangle().top)
-        print('asculta Kronos:', titlu(), sb(), [x.window_text() for x in cb], [rand(x) for x in viz()]); ImageGrab.grab().save('proba.png')
-        if not rand(viz()[-1]):         # combi-urile au fost șterse mai sus
-            cb[0].set_focus(); T('{DOWN}'); time.sleep(1); print([x.window_text() for x in cb], [rand(x) for x in viz()])
-        s = viz()[-1]; assert rand(s)
-        s.set_focus(); T('{HOME}'); T('{ENTER}'); time.sleep(5); print(titlu()); assert 'Synth Set' not in titlu()
-        T('a'); time.sleep(.6); T('x'); time.sleep(.5); print(sb()); assert 'Octava 5' in sb(); T('{ESC}'); time.sleep(1)
         assert glob.glob(os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), '**', '*portaudio*.dll'), recursive=True), 'lipsește PortAudio'
         T('^2'); time.sleep(1); T('%9'); time.sleep(1); T('^4'); time.sleep(1); ImageGrab.grab().save('proba.png')
         assert p.poll() is None and not os.path.exists(os.path.join(ap, 'erori.txt')), open(os.path.join(ap, 'erori.txt'), encoding='utf-8').read()
