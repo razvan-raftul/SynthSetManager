@@ -220,6 +220,7 @@ def main(exe):
         print(titlu()); assert '01.Hora mare, tempo 120' in titlu()
         T('{SPACE}'); time.sleep(2); print(titlu(), sb()); assert titlu() == '01.Hora mare, cântă'
         T('3'); time.sleep(.5); print(sb()); assert 'Mi major' in sb()
+        T('a'); time.sleep(.6); T('x'); time.sleep(.5); print(sb()); assert 'Octava 5' in sb()
         ImageGrab.grab().save('proba.png'); T('{SPACE}'); time.sleep(1); print(titlu()); assert titlu() == '01.Hora mare, oprit'
         T('{ESC}'); time.sleep(1)
         T('%5'); time.sleep(1); T('^s'); time.sleep(1.5); print('titlu:', titlu()); assert 'nesalvat' not in titlu()

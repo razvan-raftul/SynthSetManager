@@ -20,7 +20,7 @@ class Foldere5(Pagina):
                         ('Mută pe butonul următor', 'Alt+Jos', (A, wx.WXK_DOWN), lambda: s.pas(1)),
                         ('Redenumește…', 'F2', (0, wx.WXK_F2), s.redenumeste)], ('Pune folderele pe butoane', 'Scoate folderele de pe butoane'))
         s.l = eticheta(s, s.b, 'Performance-uri:', lambda: Lista(s, [('Performance', 420)]), 2)
-        s.comenzi(s.l, [('Mută în alt folder…', 'Enter', (0, wx.WXK_RETURN), s.muta)])
+        s.comenzi(s.l, [('Mută în alt folder…', 'Enter', (0, wx.WXK_RETURN), s.muta), ('Cântă cu el', 'Ctrl+L', (C, ord('L')), s.canta)])
         s.taste[s.f][(0, wx.WXK_RETURN)] = s.l.SetFocus
         s.taste[s.l][(0, wx.WXK_ESCAPE)] = s.f.SetFocus
         s.F, s.gata = [], False
@@ -83,6 +83,13 @@ class Foldere5(Pagina):
         if t and t != s.F[i][1]:
             s.ed.redenumeste_folder(i, t)
             s._gata(next(k for k, x in enumerate(s.ed.foldere()) if x[1].lower() == p5.nume_cale(' '.join(t.split()).rstrip('.')).lower()))
+
+    def canta(s):
+        import asculta as asc
+        i = s.l.GetFocusedItem()
+        if 0 <= i < len(s.P):
+            asc.asculta_din_set(s, s.ed, s.P, i, 'perf')
+            s.l.SetFocus()
 
     def muta(s):
         i = s._foc()

@@ -528,8 +528,6 @@ class Adu5(Pagina):
     def asculta(s):
         import asculta as asc
         i = s.l.GetFocusedItem()
-        if s.tip() not in ('style', 'pad'):
-            raise ValueError('Deocamdată pot cânta doar ritmuri și paduri.')
         if 0 <= i < len(s.E):
             asc.asculta_din_set(s, s.src, s.E, i, s.tip())
             s.l.SetFocus()

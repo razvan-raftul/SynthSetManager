@@ -260,7 +260,7 @@ def canta(cale, gm):
     for tip, folder, ext in (('style', 'STYLE', '.STG'), ('pad', 'PAD', '.PDC')):
         L = [x for x in e.fisiere(folder, ext) if x.count('/') == 2]
         for x in L:
-            st, F, c = pc.pregateste(e, x, tip)
+            st, _, F, c = pc.pregateste(e, x, tip)
             X.incarca(c)
             C.pune(st, F)
             C.porneste()
@@ -273,6 +273,30 @@ def canta(cale, gm):
             if v < 100:
                 mute.append(x)
         print('Cântă:', len(L), tip)
+    V = pc.Claviatura(X, C)
+    C.stil = None
+    n = 0
+    L = [('perf', x) for _, x in e.performance_uri()] + [('style', x) for x in e.fisiere('STYLE', '.STG') if x.count('/') == 2]
+    L += [('sunet', (b, i.loc[2])) for b in pc.ps.BANCI if e.sunete().fis('SOUND/%s.PCG' % b) for i in e.sunete().fis('SOUND/%s.PCG' % b).intrari]
+    for tip, x in L:
+        _, M, F, c = pc.pregateste(e, x, tip)
+        X.incarca(c)
+        for q, m in enumerate(M):
+            if not m or all(p.mut for p in m.parti):
+                continue
+            V.pune(m, F)
+            v = 0
+            for k in range(36, 97, 3) if tip != 'sunet' else range(24, 97):
+                V.nota(k, 100)
+                v = max(v, int(np.abs(X.ia(1500).astype(int)).max()))
+                V.nota(k, 0)
+            V.taci()
+            X.f.fluid_synth_all_sounds_off(X.syn, -1)
+            X.ia(512)
+            n += 1
+            if v < 60:
+                mute.append((tip, x, q))
+    print('Mâini:', n)
     print('Fără sunet:', mute)
 
 

@@ -53,6 +53,7 @@ class Kronos:
         s.mod, s.msb, s.lsb = 'combi', 0, 0
         s.mod_trimis = None     # primul sunet trimite mereu și schimbarea de mod
         s._ultim = None
+        s.clape = None          # funcția care primește tot ce cânți pe Kronos, cât e deschisă fereastra Ascultă
         s._lacat = threading.Lock()
         if s.nume_in:
             s.i = r.MidiIn(); s.i.ignore_types(sysex=False, timing=True, active_sense=True)
@@ -171,6 +172,8 @@ class Kronos:
         if not m:
             return
         st = m[0]
+        if s.clape and st < 0xF0:
+            s.clape(m)
         if st == 0xF0 and len(m) >= 6 and m[1] == 0x42 and m[3] == 0x68 and m[4] == getattr(s, '_sx_func', None):
             s._sx = list(m)
             return

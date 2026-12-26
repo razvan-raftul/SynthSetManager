@@ -254,6 +254,33 @@ RAD = {'C': 0, 'Cs': 1, 'Db': 1, 'D': 2, 'Ds': 3, 'Eb': 3, 'E': 4, 'F': 5, 'Fs':
 TINE = {1, 7, 10, 11, 64, 91, 93}
 
 
+def reglaje_pista(m, a, b):
+    """(CC0, CC32, PC, [(cc, valoare)], {0: bend, 1: acord fin, 2: transpoziție}) dintr-o pistă de reglaje; RPN-urile stau amestecate cu NRPN-uri"""
+    c0 = c32 = pc = rm = rl = None
+    nrpn, L, R = False, [], {0: 2, 1: 64, 2: 64}
+    for _, c, p, q in pp.evenimente(m, a, b):
+        f, k = c >> 4, m[p]
+        if f == 12:
+            pc = k
+        elif f == 11:
+            v = m[p + 1]
+            if k == 0:
+                c0 = v
+            elif k == 32:
+                c32 = v
+            elif k == 101:
+                rm, nrpn = v, False
+            elif k == 100:
+                rl, nrpn = v, False
+            elif k in (98, 99):
+                nrpn = True
+            elif k == 6 and not nrpn and rm in (0, None) and rl in R:
+                R[rl] = v
+            elif k in TINE:
+                L.append((k, v))
+    return c0, c32, pc, L, R
+
+
 def corzi(rad, tip):
     """Un acord de chitară, de la coarda groasă la cea subțire."""
     a = ACORDURI[tip]
@@ -280,9 +307,12 @@ class Pista:
         s.bucla = not q or q.group(1) != '0'
         s.orig = {int(a): (RAD.get(r, 0), c if c in ACORDURI else 'Maj') for a, r, c in re.findall(r'<CV(\d) root="(\w+)" chord="(\w+)"', x)}
         s.tabel = {a: int(b) for a, b in re.findall(r'<(\w+) cv="(\d)"', x)}
-        s.cc0 = s.cc32 = s.pc = None
-        s.reglaje, s.cv = [], []
+        s.cv = []
+        s.rpn = {0: 2, 1: 64, 2: 64}
         for k, (a, b) in enumerate(pp.piste(m)):
+            if not k:
+                s.cc0, s.cc32, s.pc, s.reglaje, s.rpn = reglaje_pista(m, a, b)
+                continue
             t, L, deschise, sf = 0, [], {}, 0
             for dt, c, p, q in pp.evenimente(m, a, b):
                 t += dt
@@ -294,16 +324,6 @@ class Pista:
                 if c >= 0xf0:
                     continue
                 f = c >> 4
-                if k == 0:
-                    if f == 11 and d[0] == 0:
-                        s.cc0 = d[1]
-                    elif f == 11 and d[0] == 32:
-                        s.cc32 = d[1]
-                    elif f == 12:
-                        s.pc = d[0]
-                    elif f == 11 and d[0] in TINE:
-                        s.reglaje.append((d[0], d[1]))
-                    continue
                 w = t - MASURA0
                 if f == 9 and d[1]:
                     n = [w, d[0], d[1], 0]
@@ -317,13 +337,12 @@ class Pista:
                     L.append((w, 1, (d[0], d[1])))
                 elif f == 14:
                     L.append((w, 2, d[0] | d[1] << 7))
-            if k:
-                lung = max(0, sf - MASURA0)
-                for q in deschise.values():
-                    for n in q:
-                        n[3] = max(1, lung - n[0])
-                L.sort(key=lambda e: (e[0], -e[1]))
-                s.cv.append((lung, L))
+            lung = max(0, sf - MASURA0)
+            for q in deschise.values():
+                for n in q:
+                    n[3] = max(1, lung - n[0])
+            L.sort(key=lambda e: (e[0], -e[1]))
+            s.cv.append((lung, L))
 
     @property
     def lung(s):
@@ -460,6 +479,8 @@ class Sinteza:
         f.fluid_settings_setint(s.set, b'synth.polyphony', 256)
         f.fluid_settings_setnum(s.set, b'synth.gain', 0.35)
         f.fluid_settings_setnum(s.set, b'synth.reverb.level', 0.4)
+        f.fluid_settings_setint(s.set, b'audio.period-size', 256)        # cam 23 ms, să se poată cânta
+        f.fluid_settings_setint(s.set, b'audio.periods', 4)
         if driver is None and sys.platform == 'win32':
             for d in (b'wasapi', b'dsound'):
                 if f.fluid_settings_setstr(s.set, b'audio.driver', d) == 0:
@@ -474,6 +495,7 @@ class Sinteza:
             s.drv = f.new_fluid_audio_driver(s.set, s.syn)
             if not s.drv and sys.platform == 'win32':
                 f.fluid_settings_setstr(s.set, b'audio.driver', b'dsound')
+                f.fluid_settings_setint(s.set, b'audio.period-size', 512)
                 s.drv = f.new_fluid_audio_driver(s.set, s.syn)
             if not s.drv:
                 s.inchide()
@@ -483,6 +505,32 @@ class Sinteza:
         if s.font >= 0:
             s.f.fluid_synth_sfunload(s.syn, s.font, 1)
         s.font = s.f.fluid_synth_sfload(s.syn, cale.encode('utf8'), 0) if cale else -1
+
+    def sunet(s, c, p, font):
+        """Pune pe canal sunetul și reglajele unei piste. Întoarce None sau, la truse din set, clapele care au tobele lor (restul: trusa GM, pe canalul c + 16)."""
+        f, syn = s.f, s.syn
+        k = ps.DUPA_CC.get((p.cc0, p.cc32))
+        q = font.prog.get((k, p.pc)) if k and font else None
+        tobe, clape = p.cc0 == 120, None
+        if q:
+            f.fluid_synth_program_select(syn, c, s.font, q[0], q[1])
+            if tobe:
+                clape = font.clape.get((k, p.pc), set())
+                f.fluid_synth_program_select(syn, c + 16, s.gm, 128, 0)
+        elif tobe:
+            if f.fluid_synth_program_select(syn, c, s.gm, 128, p.pc or 0) != 0:
+                f.fluid_synth_program_select(syn, c, s.gm, 128, 0)
+        else:
+            f.fluid_synth_program_select(syn, c, s.gm, 0, (p.pc or 0) if not k else 0)
+        L = [(11, 127), (64, 0), (1, 0), (10, 64), (91, 0), (93, 0)] + p.reglaje
+        for n, v in sorted(p.rpn.items()):
+            L += [(101, 0), (100, n), (6, v), (38, 0)]
+        L += [(101, 127), (100, 127)]
+        for cc, v in L:
+            f.fluid_synth_cc(syn, c, cc, v)
+            f.fluid_synth_cc(syn, c + 16, cc, v)
+        f.fluid_synth_pitch_bend(syn, c, 8192)
+        return clape
 
     def acum(s):
         return s.f.fluid_sequencer_get_tick(s.seq)
@@ -504,8 +552,10 @@ class Sinteza:
         f.delete_fluid_event(e)
 
     def taci(s):
+        """Oprește ritmul; ce cânți tu (canalele 8-15) rămâne."""
         s.f.fluid_sequencer_remove_events(s.seq, -1, -1, -1)
-        s.f.fluid_synth_all_sounds_off(s.syn, -1)
+        for c in list(range(8)) + list(range(16, 24)):
+            s.f.fluid_synth_all_sounds_off(s.syn, c)
 
     def ia(s, n):
         b = np.zeros(2 * n, 'int16')
@@ -544,30 +594,11 @@ class Cantaret:
             s.var = stil.variatiune if stil.variatiune is not None else min(stil.el)
 
     def _reglaje(s, e):
-        f, syn = s.x.f, s.x.syn
         for c, p in e.piste:
-            g = (p.cc0, p.cc32, p.pc)
-            if s._reg.get(c) == (g, tuple(p.reglaje)):
-                continue
-            s._reg[c] = (g, tuple(p.reglaje))
-            k = ps.DUPA_CC.get((p.cc0, p.cc32))
-            q = s.font.prog.get((k, p.pc)) if k and s.font else None
-            tobe = p.cc0 == 120
-            s._gm[c] = None
-            if q:
-                f.fluid_synth_program_select(syn, c, s.x.font, q[0], q[1])
-                if tobe:                                 # clapele cu tobe din fabrică le ia trusa GM, pe canalul pereche
-                    s._gm[c] = s.font.clape.get((k, p.pc), set())
-                    f.fluid_synth_program_select(syn, c + 16, s.x.gm, 128, 0)
-            elif tobe:
-                if f.fluid_synth_program_select(syn, c, s.x.gm, 128, p.pc or 0) != 0:
-                    f.fluid_synth_program_select(syn, c, s.x.gm, 128, 0)
-            else:
-                f.fluid_synth_program_select(syn, c, s.x.gm, 0, (p.pc or 0) if not k else 0)
-            for cc, v in [(11, 127), (64, 0), (1, 0), (10, 64), (91, 0), (93, 0)] + p.reglaje:
-                f.fluid_synth_cc(syn, c, cc, v)
-                f.fluid_synth_cc(syn, c + 16, cc, v)
-            f.fluid_synth_pitch_bend(syn, c, 8192)
+            g = (p.cc0, p.cc32, p.pc, tuple(p.reglaje), tuple(sorted(p.rpn.items())))
+            if s._reg.get(c) != g:
+                s._reg[c] = g
+                s._gm[c] = s.x.sunet(c, p, s.font)
 
     # --- comenzile
     def porneste(s, rol=None):
@@ -577,7 +608,6 @@ class Cantaret:
                 return
             rol = s.var if rol is None or rol not in s.stil.el else rol
             s._reg, s._gm, s.suna = {}, {}, {}
-            s.x.f.fluid_synth_all_sounds_off(s.x.syn, -1)
             s.rol, s.e = rol, s.stil.el[rol]
             if rol < 4:
                 s.var = rol
@@ -727,22 +757,212 @@ class Cantaret:
                         s.suna[(k, n)] = (t + d[3] * 60000 / (s.tempo * PPQ), o, p, vel, orig)
 
 
+# ----------------------------------------------------------------------------- claviatura: performance-uri, STS-uri, sunete
+
+class Parte:
+    """Lower, Upper1-3 dintr-un performance sau STS, ori un sunet singur."""
+
+    def __init__(s, nod=None, x='', jos=False, sunet=None):
+        s.jos = jos
+        if sunet:
+            b, s.pc = sunet
+            _, s.cc0, s.cc32 = ps.BANCI[b]
+            s.reglaje, s.rpn, s.mut, s.clape, s.viteza = [(7, 110)], {0: 2, 1: 64, 2: 64}, False, (0, 127), (0, 127)
+            return
+        m = nod.da('Main.mid').date
+        s.cc0, s.cc32, s.pc, s.reglaje, s.rpn = reglaje_pista(m, *pp.piste(m)[0])
+
+        def v(t, i):
+            q = re.search(t + r'="(\d+)"', x)
+            return int(q.group(1)) if q else i
+        s.mut, s.clape = v('mute', 0) == 1, (v('keyrangelow', 0), v('keyrangehigh', 127))
+        s.viteza = (v('dynamicrangelow', 0), v('dynamicrangehigh', 127))
+
+
+class Maini:
+    """Un performance sau un STS: părțile și punctul de split (None = toată claviatura e a dreptei)."""
+
+    def __init__(s, nod=None, sunet=None):
+        if sunet:
+            s.split, s.parti = None, [Parte(sunet=sunet)]
+            return
+        x = nod.da('ClipDescription.xml')
+        x = x.date.decode('utf8', 'replace') if x else ''
+        q = re.search(r'keyboardmode="(\d)" splitpoint="(\d+)"', x)
+        s.split = int(q.group(2)) if q and q.group(1) == '1' else None
+        T = dict(re.findall(r'<Track(\d)Params([^>]*)', x))
+        sc = nod.da('Main.ssn', 'RTTracks.scn')
+        s.parti = []
+        for k, n in enumerate(('Lower', 'Upper1', 'Upper2', 'Upper3')):
+            y = sc.da(n + '.plc') if sc else None
+            if y and y.da('Main.mid'):
+                s.parti.append(Parte(y, T.get(str(k + 1), ''), k == 0))
+
+    def nevoie(s):
+        return {(ps.DUPA_CC[(p.cc0, p.cc32)], p.pc) for p in s.parti if (p.cc0, p.cc32) in ps.DUPA_CC and p.pc is not None}
+
+
+SABLOANE = {frozenset(k): v for k, v in (
+    ((0, 4, 7), 'Maj'), ((0, 3, 7), 'Min'), ((0, 4, 7, 10), 'Dom7'), ((0, 4, 10), 'Dom7'), ((0, 3, 7, 10), 'Min7'), ((0, 3, 10), 'Min7'), ((0, 4, 7, 11), 'Maj7'), ((0, 4, 11), 'Maj7'),
+    ((0, 3, 7, 11), 'Minmaj7'), ((0, 3, 6, 10), 'Min7b5'), ((0, 3, 6), 'Dim'), ((0, 3, 6, 9), 'Dim7'), ((0, 4, 8), 'Aug'), ((0, 4, 8, 10), 'Aug7'), ((0, 5, 7), 'Sus4'),
+    ((0, 5, 7, 10), 'Dom7sus4'), ((0, 2, 7), 'Sus2'), ((0, 4, 7, 9), 'Maj6'), ((0, 3, 7, 9), 'Min6'), ((0, 4, 6, 10), 'Dom7b5'),
+    ((0,), 'Maj'), ((0, 4), 'Maj'), ((0, 3), 'Min'), ((0, 10), 'Dom7'), ((0, 7), 'Maj'))}
+
+
+def recunoaste(note):
+    """Clapele ținute în stânga -> (tonica, acordul) sau None. Întâi se încearcă nota de jos ca tonică."""
+    if not note:
+        return None
+    N = sorted(note)
+    P = {n % 12 for n in N}
+    for r in [N[0] % 12] + sorted(P - {N[0] % 12}):
+        t = SABLOANE.get(frozenset((x - r) % 12 for x in P))
+        if t:
+            return r, t
+    return None
+
+
+class Claviatura:
+    """Ce cânți tu, peste ritm. Canalele 8, 10, 11, 12 (cu perechile lor pentru truse, +16)."""
+    CANALE = (8, 10, 11, 12)
+
+    def __init__(s, sint, cantaret):
+        s.x, s.c = sint, cantaret
+        s.maini, s.font, s.gm = None, None, {}
+        s.sub, s.suna, s.acord_da, s.de = set(), {}, True, {}
+        s.lacat = threading.RLock()
+
+    def pune(s, maini, font):
+        with s.lacat:
+            s.taci()
+            s.maini, s.font, s.gm = maini, font, {}
+            for c, p in zip(s.CANALE, maini.parti if maini else []):
+                s.gm[c] = s.x.sunet(c, p, font)
+
+    def taci(s):
+        for L in s.suna.values():
+            for c, n in L:
+                s.x.f.fluid_synth_noteoff(s.x.syn, c, n)
+        s.suna, s.sub, s.de = {}, set(), {}
+        for c in s.CANALE:
+            s.x.f.fluid_synth_cc(s.x.syn, c, 64, 0)
+
+    def nota(s, n, vel, sursa=0, dreapta=False):
+        """vel 0 = ridicată. sursa: canalul MIDI (orgile Korg Pa trimit aceeași clapă pe mai multe canale: contează doar primul). dreapta: fără split."""
+        with s.lacat:
+            if n in s.suna and s.de.get(n) != sursa:
+                return
+            if not vel:
+                s.de.pop(n, None)
+                s.sub.discard(n)
+                for c, m in s.suna.pop(n, []):
+                    s.x.f.fluid_synth_noteoff(s.x.syn, c, m)
+                return
+            if n in s.suna:
+                s.nota(n, 0, sursa)
+            s.de[n] = sursa
+            m = s.maini
+            split = m.split if m else 60
+            stanga = split is not None and n < split and not dreapta
+            L = []
+            for c, p in zip(s.CANALE, m.parti if m else []):
+                if p.mut or p.jos != stanga or not p.clape[0] <= n <= p.clape[1] or not p.viteza[0] <= vel <= p.viteza[1]:
+                    continue
+                k = c + 16 if s.gm.get(c) is not None and n not in s.gm[c] else c
+                s.x.f.fluid_synth_noteon(s.x.syn, k, n, vel)
+                L.append((k, n))
+            s.suna[n] = L
+            if stanga and s.acord_da and s.c.stil:
+                s.sub.add(n)
+                a = recunoaste(s.sub)
+                if a:
+                    s.c.acord(*a)
+
+    def mesaj(s, m):
+        """Un mesaj MIDI de la o claviatură."""
+        if len(m) < 2:
+            return
+        f = m[0] >> 4
+        if f == 9 and len(m) > 2:
+            s.nota(m[1], m[2], m[0] & 15)
+        elif f == 8:
+            s.nota(m[1], 0, m[0] & 15)
+        elif f == 11 and len(m) > 2 and m[1] in (1, 11, 64):
+            for c in s.CANALE:
+                s.x.f.fluid_synth_cc(s.x.syn, c, m[1], m[2])
+        elif f == 14 and len(m) > 2:
+            for c in s.CANALE:
+                s.x.f.fluid_synth_pitch_bend(s.x.syn, c, m[1] | m[2] << 7)
+
+
+class Intrari:
+    """Toate claviaturile MIDI legate la calculator."""
+
+    def __init__(s, la_mesaj, fara=None):
+        """fara: portul ținut deja de legătura cu Kronos-ul."""
+        s.L, s.nume = [], []
+        try:
+            import rtmidi
+            q = rtmidi.MidiIn()
+            P = q.get_ports()
+            q.delete()
+        except Exception:
+            return
+        for k, n in enumerate(P):
+            if n == fara or 'through' in n.lower():
+                continue
+            try:
+                i = rtmidi.MidiIn()
+                i.set_callback(lambda ev, _=None: la_mesaj(ev[0]))
+                i.open_port(k)
+                s.L.append(i)
+                s.nume.append(re.sub(r'\s+\d+$', '', n))
+            except Exception:                   # folosită de alt program sau de legătura live cu Kronos-ul
+                pass
+
+    def inchide(s):
+        for i in s.L:
+            try:
+                i.cancel_callback()
+                i.close_port()
+                i.delete()
+            except Exception:
+                pass
+        s.L = []
+
+
 # ----------------------------------------------------------------------------- împreună
 
 def pregateste(ed, cale, tip='style', progres=lambda p: None):
-    """(Stil sau Pad, Font, fișierul .sf2) pentru un ritm sau pad din set"""
-    d = ed.octeti(cale)
-    st = Stil(d) if tip == 'style' else Pad(d)
-    nev = set()
-    for e in st.el.values():
+    """(Stil sau Pad sau None, [Maini sau None], Font, fișierul .sf2). La un ritm: cele 4 STS-uri; la un performance sau sunet: una singură."""
+    st, M, nev = None, [], set()
+    if tip == 'sunet':
+        M = [Maini(sunet=cale)]
+    else:
+        d = ed.octeti(cale)
+        if tip == 'perf':
+            M = [Maini(pp.arbore(d)[0])]
+        else:
+            st = Stil(d) if tip == 'style' else Pad(d)
+        if tip == 'style':
+            a = pp.arbore(d)[0]
+            for n in range(4):
+                try:
+                    M.append(Maini(pp.nod_sts(a, n)))
+                except (ValueError, AttributeError):
+                    M.append(None)
+    for e in st.el.values() if st else ():
         for _, p in e.piste:
             k = ps.DUPA_CC.get((p.cc0, p.cc32))
             if k and p.pc is not None:
                 nev.add((k, p.pc))
+    for m in M:
+        if m:
+            nev |= m.nevoie()
     F = Font(ed.sunete(), nev, progres) if nev else None
     if F and F.inst:
         c = os.path.join(tempfile.gettempdir(), 'ssm-ritm-%d.sf2' % os.getpid())
         F.scrie(c)
         F.date = []
-        return st, F, c
-    return st, None, None
+        return st, M, F, c
+    return st, M, None, None
