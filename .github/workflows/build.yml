@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Unelte
-        run: pip install pyinstaller wxPython==4.4.0 pywinauto pillow python-rtmidi numpy
+        run: pip install pyinstaller wxPython==4.4.0 pywinauto pillow python-rtmidi numpy sounddevice
       - name: Versiune
         shell: pwsh
         run: |
@@ -50,7 +50,7 @@ jobs:
       - name: Exe
         run: >
           pyinstaller --noconfirm --windowed --name SynthSetManager
-          --add-data "versiune.txt;." --add-binary "nvdaControllerClient.dll;." --hidden-import rtmidi --add-data "fluidsynth;fluidsynth"
+          --add-data "versiune.txt;." --add-binary "nvdaControllerClient.dll;." --hidden-import rtmidi --collect-all sounddevice --collect-all _sounddevice_data --add-data "fluidsynth;fluidsynth"
           --exclude-module tkinter main.py
       - name: Proba de la tastatura
         timeout-minutes: 5

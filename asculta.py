@@ -1,10 +1,11 @@
-"""Tabul Ascultă (Pa5) și fereastra în care se cântă: ritmuri, paduri, performance-uri și sunete, din tastatură sau de pe o claviatură MIDI."""
+"""Tabul Ascultă și fereastra în care se cântă: ritmuri, paduri, performance-uri și sunete, din tastatură sau de pe o claviatură MIDI."""
 import os, urllib.request
 import wx
 import comun
 from comun import *
 from comun import A, C, S
 import pa5_lib as p5
+import surse
 
 GM = os.path.join(comun.DATE, 'sunete.sf2')         # GeneralUser GS, în locul sunetelor din fabrică; se descarcă o dată
 GM_MARIME = 32319396
@@ -17,7 +18,6 @@ ELEMENTE = [(0, 'Variațiunea 1', 'F1', (0, wx.WXK_F1)), (1, 'Variațiunea 2', '
             (4, 'Intro 1', 'I', (0, ord('I'))), (5, 'Intro 2', 'Shift+I', (S, ord('I'))), (11, 'Intro 3', 'Ctrl+I', (C, ord('I'))),
             (8, 'Ending 1', 'R', (0, ord('R'))), (9, 'Ending 2', 'Shift+R', (S, ord('R'))), (12, 'Ending 3', 'Ctrl+R', (C, ord('R')))]
 CLAPE = {ord(c): i for i, c in enumerate('AWSEDFTGYHUJKOL')}        # Do pe A, Re pe S, Mi pe D…, negrele pe rândul de sus
-TIPURI = ('style', 'pad', 'perf', 'sunet')
 _motor = {}
 
 
@@ -75,30 +75,14 @@ ACORD = {'Maj': 'major', 'Min': 'minor', 'Dom7': 'major cu septimă', 'Min7': 'm
          'Min6': 'minor cu sextă', 'Dom7b5': 'septimă cu cvinta micșorată'}
 
 
-def sunetele(ed):
-    """[(banca, [(slotul, numele)])]"""
-    import pa5_sunete as ps
-    U = ed.sunete()
-    L = []
-    for b in ps.BANCI:
-        F = U.fis('SOUND/%s.PCG' % b)
-        if F and F.intrari:
-            L.append((b, sorted((e.loc[2], e.nume) for e in F.intrari)))
-    return L
-
-
-def nume_din(ed, tip, x):
-    if tip == 'sunet':
-        return next(n for b, L in sunetele(ed) if b == x[0] for k, n in L if k == x[1])
-    return p5.nume_cale(x.split('/')[-1])
-
-
 class Cantat(Fereastra):
     """L = căi din set, la 'sunet' (banca, slot); tip = 'style', 'pad', 'perf' sau 'sunet'."""
 
     def __init__(s, parinte, ed, L, i, tip):
         super().__init__(parinte, 'Ascultă', (560, 640))
         s.ed, s.L, s.i, s.tip = ed, L, i, tip
+        s.q = surse.sursa(ed)
+        s.e_kronos = isinstance(s.q, surse.Kronos)
         s.x, s.c, s.v = motor(parinte)
         s.tinute, s.octava = {}, 60
         s._leaga()
@@ -136,16 +120,14 @@ class Cantat(Fereastra):
 
     # --- ce cântă
     def incarca(s):
-        import pa5_canta as pc
         x = s.L[s.i]
         s.c.opreste()
         s._ridica()
         s.v.pune(None, None)
 
         def f(p):
-            s.ed.sunete()
-            p(30)
-            return pc.pregateste(s.ed, x, s.tip, lambda v: p(30 + v * 7 // 10))
+            p(20)
+            return s.q.pregateste(s.tip, x, lambda v: p(20 + v * 8 // 10))
         s.stil, s.M, s.font, cale = lucreaza(s, 'Pregătesc', f)
         s.x.incarca(cale)
         if cale:
@@ -155,7 +137,7 @@ class Cantat(Fereastra):
                 pass
         if s.stil:
             s.c.pune(s.stil, s.font)
-        s.nume = nume_din(s.ed, s.tip, x)
+        s.nume = s.q.nume(s.tip, x)
         s.SetTitle('%s, tempo %d' % (s.nume, s.c.tempo) if s.tip == 'style' else s.nume)
         s.com, s.taste = [], {}
         if s.stil:
@@ -172,7 +154,7 @@ class Cantat(Fereastra):
                       ('Tempoul de la început, 0', lambda: s.tempo(0))]
             s.taste.update({(0, ord('M')): s.schimba_minor, (0, ord('V')): s.schimba_sapte})
         if s.tip == 'style':
-            N = s.ed.sts('style', x)
+            N = s.q.sts(x) if any(s.M) else []
             for k, m in enumerate(s.M):
                 if m:
                     s.com.append(('STS %d, %s, Shift+F%d' % (k + 1, N[k], k + 1), lambda k=k, n=N[k]: s.sts(k, n)))
@@ -184,6 +166,12 @@ class Cantat(Fereastra):
             m = next(m for m in s.M if m)
             s.octava = 72 if s.tip == 'perf' and m.split and m.split > 60 else 60
             s.v.pune(m, s.font)
+            if s.kronos and s.e_kronos:
+                s.com.append(('Sunetul vine din calculator sau de pe Kronos, Q', s.schimba_iesirea))
+                s.taste[(0, ord('Q'))] = s.schimba_iesirea
+                s._spre_kronos()
+        if s.font and s.font.lipsa:
+            s.com.append(('Ia de pe %s sunetele din fabrică, lipsesc %d' % ('Kronos' if s.e_kronos else 'orgă', len(s.font.lipsa)), s.ia_fabrica))
         if len(s.L) > 1:
             s.com += [('Următorul, N', lambda: s.alt(1)), ('Cel dinainte, P', lambda: s.alt(-1))]
             s.taste.update({(0, ord('N')): lambda: s.alt(1), (0, ord('P')): lambda: s.alt(-1)})
@@ -193,6 +181,52 @@ class Cantat(Fereastra):
     def _s_a_schimbat(s, rol):
         if s:
             s.SetTitle('%s, %s' % (s.nume, 'oprit' if rol is None or not s.c.merge else 'cântă'))
+
+    # --- orga adevărată
+    def schimba_iesirea(s):
+        k = s.kronos
+        s._ridica()
+        s.v.afara = None if s.v.afara else lambda n, v: k.o.send_message([(0x90 if v else 0x80) | k.canal, n, v])
+        s._spre_kronos()
+        spune('Sunetul vine de pe Kronos' if s.v.afara else 'Sunetul vine din calculator')
+
+    def _spre_kronos(s):
+        if s.v.afara:
+            s.kronos.trimite(s.tip, *s.L[s.i])
+
+    def ia_fabrica(s):
+        import fabrica as fa
+        chei = [(k, fa.e_tobe(k)) for k in s.font.lipsa]
+        alege = None
+        if s.e_kronos:
+            if not s.kronos:
+                raise ValueError('Nu găsesc Kronos-ul. Leagă-l și apasă Control+K în fereastra mare.')
+            P = {p.program.cheie: p.program for m in s.M for p in m.parti}
+            chei = [(k, P[k].tobe) for k, _ in chei]
+            alege = lambda k: s.kronos.trimite('prog', P[k].b, P[k].i)
+        t = max(1, round(fa.durata(chei) / 60)) if not s.e_kronos else max(1, round(sum(74 if t else 57 for _, t in chei) / 60))
+        if not intreaba(s, ('Pe Kronos trebuie să fie încărcat setul acesta. ' if s.e_kronos else '') + 'Leagă %s cu cablul USB și sunetul din ieșirea ei în intrarea calculatorului. Ține cam %s. Escape oprește.' % (
+                'Kronos-ul' if s.e_kronos else 'orga', 'un minut' if t == 1 else '%d minute' % t), 'Începe', 'Renunță'):
+            return
+        s.c.opreste()
+        s._ridica()
+        stop = {}
+
+        def f(p):
+            L = [('Kronos', s.kronos.o)] if s.e_kronos else fa.iesiri()
+            m = None
+            try:
+                m = fa.Microfoane()
+                return fa.ia_toate(fa.Luare(L, m, alege, s.kronos.canal if s.e_kronos else 0, lambda: 'da' in stop), chei, p)
+            finally:
+                if m:
+                    m.inchide()
+                if not s.e_kronos:
+                    for _, o in L:
+                        o.close_port()
+        n = lucreaza(s, 'Iau sunetele', f, stop)
+        s.incarca()
+        spune('Un sunet luat' if n == 1 else '%d sunete luate' % n)
 
     # --- cântatul din litere
     def sts(s, k, nume):
@@ -209,7 +243,7 @@ class Cantat(Fereastra):
     def _jos(s, k):
         if k not in s.tinute:
             s.tinute[k] = n = s.octava + CLAPE[k]
-            s.v.nota(n, 100, -1, s.tip != 'perf')
+            s.v.nota(n, 100, -1, s.tip not in ('perf', 'combi'))
 
     def _lasa(s, k):
         n = s.tinute.pop(k, None)
@@ -336,24 +370,27 @@ def asculta_din_set(parinte, ed, L, i, tip):
     d.arata()
 
 
-class Asculta5(Pagina):
+class Asculta(Pagina):
+    """Alegi ce asculți, banca și sunetul; Enter deschide fereastra în care se cântă."""
+
     def __init__(s, parinte, sec):
         super().__init__(parinte, sec)
-        s.ce = eticheta(s, s.b, 'Ce ascult:', lambda: wx.Choice(s, choices=['Ritmuri', 'Paduri', 'Performance-uri', 'Sunete']))
+        s.T = {'kronos': surse.Kronos, 'pa': surse.Pa4, 'pa5': surse.Pa5}[sec.fel].TIPURI
+        s.ce = eticheta(s, s.b, 'Ce ascult:', lambda: wx.Choice(s, choices=[n for _, n in s.T]))
         s.ce.SetSelection(0)
         s.ce.Bind(wx.EVT_CHOICE, lambda e: s.sigur(s.foldere))
-        s.fo = eticheta(s, s.b, 'Folderul:', lambda: wx.Choice(s))
+        s.fo = eticheta(s, s.b, 'Folderul:' if sec.fel == 'pa5' else 'Banca:', lambda: wx.Choice(s))
         s.fo.Bind(wx.EVT_CHOICE, lambda e: s.sigur(lambda: s.umple(0)))
         s.l = eticheta(s, s.b, 'Listă:', lambda: Lista(s, [('Nume', 420)], multi=False), 1)
         s.comenzi(s.l, [('Ascultă', 'Enter', (0, wx.WXK_RETURN), s.canta)], ('Ascultă',))
-        s.F, s.E = [], []
+        s.G = []
 
     def tip(s):
-        return TIPURI[s.ce.GetSelection()]
+        return s.T[s.ce.GetSelection()][0]
 
     def goleste(s):
         super().goleste()
-        s.F, s.E = [], []
+        s.G = []
         s.fo.Clear()
         s.l.DeleteAllItems()
 
@@ -361,33 +398,24 @@ class Asculta5(Pagina):
         s.foldere()
 
     def foldere(s):
-        v = s.F[s.fo.GetSelection()] if s.F and s.fo.GetSelection() >= 0 else None
-        t = s.tip()
-        s.B = dict(sunetele(s.ed)) if s.ed and t == 'sunet' else {}
-        L = [] if not s.ed else [(b, len(q)) for b, q in s.B.items()] if t == 'sunet' else s.ed.banci_aduse(t)
-        s.F = [f for f, _ in L]
-        s.fo.Set(['%s, %d' % (f if t == 'sunet' else s.ed.nume_folder(f) if t == 'perf' else p5.nume_cale(f), n) for f, n in L])
-        if not L:
-            s.E = []
+        v = s.G[s.fo.GetSelection()][0] if s.G and s.fo.GetSelection() >= 0 else None
+        s.G = surse.sursa(s.ed).grupe(s.tip()) if s.ed else []
+        s.fo.Set(['%s, %d' % (n, len(L)) for n, L in s.G])
+        if not s.G:
             s.l.DeleteAllItems()
             spune('Setul nu are așa ceva.')
             return
-        s.fo.SetSelection(s.F.index(v) if v in s.F else 0)
-        s.umple(None if v in s.F else 0)
+        N = [n for n, _ in s.G]
+        s.fo.SetSelection(N.index(v) if v in N else 0)
+        s.umple(None if v in N else 0)
 
     def umple(s, focus=None):
-        f = s.F[s.fo.GetSelection()]
-        if s.tip() == 'sunet':
-            s.E = [(f, k) for k, _ in s.B[f]]
-            s.l.pune([('%d, %s' % (k + 1, n),) for k, n in s.B[f]], focus)
-            return
-        folder, ext = {'style': ('STYLE', '.STG'), 'pad': ('PAD', '.PDC'), 'perf': ('KEYBOARDSET', '.KSC')}[s.tip()]
-        s.E = s.ed.fisiere('%s/%s' % (folder, f), ext)
-        s.l.pune([('%d, %s' % (i + 1, p5.nume_cale(x.split('/')[-1])),) for i, x in enumerate(s.E)], focus)
+        s.l.pune([(n,) for n, _ in s.G[s.fo.GetSelection()][1]], focus)
 
     def canta(s):
         i = s.l.GetFocusedItem()
-        if not 0 <= i < len(s.E):
+        L = [x for _, x in s.G[s.fo.GetSelection()][1]] if s.G else []
+        if not 0 <= i < len(L):
             raise ValueError('Alege întâi din listă.')
-        asculta_din_set(s, s.ed, s.E, i, s.tip())
+        asculta_din_set(s, s.ed, L, i, s.tip())
         s.l.SetFocus()

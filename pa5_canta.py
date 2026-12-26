@@ -100,6 +100,22 @@ def oscilatoare(S, e):
                         g = (vj, vs, cj, cs, 12 * s8(d[o + 21]) + s8(d[o + 22]) if abs(s8(d[o + 21])) <= 4 and abs(s8(d[o + 22])) <= 24 else 0, o)
                         break
                 break
+        if not g:                                           # două multisample-uri în același oscilator: primul de la pragul de viteză în sus
+            j = next((j for j in range(i + 12, min(i + 20, len(d) - 30)) if d[j:j + 8] in S.mid), None)
+            o = next((o for o in range(i + 24, min(i + 60, len(d) - 30)) if d[o] == 0x64 and d[o - 5] == 0x0f and d[o - 2:o] == bytes(2)), None)
+            for k in range(o - 8, o - 14, -1) if j and o else ():
+                vj, vs, cj, cs = d[k - 4:k]
+                if 0 <= vj <= vs <= 127 and vs and cj <= cs <= 127 and d[k] >= 0x40:
+                    a, b, p = s8(d[o + 21]), s8(d[o + 22]), max(vj + 1, d[k - 5])
+                    t = 12 * a + b if abs(a) <= 4 and abs(b) <= 24 else 0
+                    if p <= vs:
+                        out.append((S.mid[w], min(vol, 1) or 1, p, vs, cj, cs, t))
+                    out.append((S.mid[d[j:j + 8]], min(u16(d, j + 11) / 0x8000, 1) or 1, vj, max(vj, min(p - 1, vs)), cj, cs, t))
+                    g = (0, 0, 0, 0, 0, o)
+                    break
+            if g:
+                i = g[5]
+                continue
         if g:
             out.append((S.mid[w], min(vol, 1) or 1) + g[:5])
             i = g[5]
@@ -142,31 +158,70 @@ class Font:
         s.S, s.prog, s.clape = S, {}, {}
         s.smp, s.date, s.poz, s.ix = [], [], 0, {}
         s.inst = []
-        L = sorted(folosite)
-        for n, (b, slot) in enumerate(L):
-            e = S.sunet(b, slot)
-            Z = []
-            if e:
-                Z = s._tobe(trusa(S, e), (b, slot)) if b.startswith('USERDK') else s._sunet(oscilatoare(S, e))
+        s.lipsa = []                # din fabrică și neluate încă de pe orgă
+        L = sorted(folosite, key=str)
+        for n, k in enumerate(L):
+            Z = s._luate(k) or s._zone_pentru(k)
             if Z:
-                s.prog[(b, slot)] = (1 + len(s.inst) // 128, len(s.inst) % 128)
+                s.prog[k] = (1 + len(s.inst) // 128, len(s.inst) % 128)
                 s.inst.append(Z)
+            elif len(k) == 3 or k[0] == 'k':
+                s.lipsa.append(k)
             progres(100 * (n + 1) // len(L))
+
+    def _zone_pentru(s, k):
+        e = s.S.sunet(*k) if len(k) == 2 else None
+        if not e:
+            return []
+        return s._tobe(s._trusa(s.S, e), k) if k[0].startswith('USERDK') else s._sunet(oscilatoare(s.S, e))
+
+    def _luate(s, k):
+        """Sunetul din fabrică înregistrat de pe orgă, dacă e."""
+        import fabrica
+        r = fabrica.citeste(k) if len(k) == 3 or k[0] == 'k' else None
+        if not r:
+            return []
+        rata, tobe, N = r
+        out, jos = [], 0
+        for j, (nota, y, a, b) in enumerate(N):
+            i = ('luat', k, j)
+            s.ix[i] = (s._pune(rata, y, a, b), b > 0)
+            sus = nota if tobe else 127 if j == len(N) - 1 else (nota + N[j + 1][0]) // 2
+            if tobe:
+                jos = nota
+                s.clape.setdefault(k, set()).add(nota)
+            out.append([(G['clape'], jos | sus << 8), (G['viteza'], 0 | 127 << 8), (G['atenuare'], 0), (G['elib'], 4200 if tobe else -2000), (G['mod'], 1 if b else 0),
+                        (G['baza'], nota), (G['sample'], s.ix[i][0])])
+            jos = sus + 1
+        return out
+
+    # formatul Pa5; la Pa4 și Pa3X e altul (pa4_canta.py)
+    _trusa = staticmethod(lambda S, e: trusa(S, e))
+
+    @staticmethod
+    def _zona(q):
+        """(sample-ul sau None, sutimi, volum, clapa de bază)"""
+        si = ps.u32(q, 0)
+        return si if si != ps.NIMIC else None, struct.unpack('>h', q[4:6])[0], u16(q, 6) / 0x8000, q[11]
+
+    @staticmethod
+    def _toba(D):
+        return [i for i in (ps.u32(D, 24 + 4 * j) for j in range(2)) if i != ps.NIMIC]
 
     def _sample(s, i):
         if i not in s.ix:
-            r = None
-            if i < len(s.S.k.S) and s.S.are_date(i):
-                r = decodeaza(s.S.sample(i))
-            if r:
-                rata, y, a, b = r
-                s.ix[i] = (len(s.smp), b > 0)
-                s.smp.append((s.poz, s.poz + len(y), s.poz + a, s.poz + (b or len(y)), rata))
-                s.date += [y, np.zeros(46, 'int16')]
-                s.poz += len(y) + 46
-            else:
-                s.ix[i] = None
+            r = s._citeste(i)
+            s.ix[i] = (s._pune(*r), r[3] > 0) if r else None
         return s.ix[i]
+
+    def _citeste(s, i):
+        return decodeaza(s.S.sample(i)) if i < len(s.S.k.S) and s.S.are_date(i) else None
+
+    def _pune(s, rata, y, a, b):
+        s.smp.append((s.poz, s.poz + len(y), s.poz + a, s.poz + (b or len(y)), rata))
+        s.date += [y, np.zeros(46, 'int16')]
+        s.poz += len(y) + 46
+        return len(s.smp) - 1
 
     def _sunet(s, osc):
         out, k = [], s.S.k
@@ -178,14 +233,12 @@ class Font:
                 if jos is not None and z != jos[1]:
                     zi = jos[1]
                     if zi < len(zone):
-                        q = k.Z[zone[zi]]
-                        si = ps.u32(q, 0)
-                        x = s._sample(si) if si != ps.NIMIC else None
+                        si, fin, vz, baza = s._zona(k.Z[zone[zi]])
+                        x = s._sample(si) if si is not None else None
                         if x:
-                            fin = struct.unpack('>h', q[4:6])[0]
-                            out.append([(G['clape'], jos[0] | (c - 1) << 8), (G['viteza'], vj | vs << 8), (G['atenuare'], _cb(vol * u16(q, 6) / 0x8000)),
+                            out.append([(G['clape'], jos[0] | (c - 1) << 8), (G['viteza'], vj | vs << 8), (G['atenuare'], _cb(vol * vz)),
                                         (G['semi'], semi), (G['fin'], max(-99, min(99, fin))), (G['elib'], -2400), (G['mod'], 1 if x[1] else 0),
-                                        (G['baza'], q[11]), (G['sample'], x[0])])
+                                        (G['baza'], baza), (G['sample'], x[0])])
                     jos = None
                 if c <= cs and jos is None:
                     jos = (c, z)
@@ -195,9 +248,7 @@ class Font:
         out = []
         for c, L in T.items():
             for di, vol, semi, fin, vj, vs in L:
-                D = s.S.k.D[di]
-                I = [ps.u32(D, 24 + 4 * j) for j in range(2)]
-                I = [x for x in (s._sample(i) for i in I if i != ps.NIMIC) if x]
+                I = [x for x in map(s._sample, s._toba(s.S.k.D[di])) if x]
                 for j, x in enumerate(I):
                     s.clape.setdefault(cheie, set()).add(c)
                     pan = 0 if len(I) == 1 else (-500, 500)[j]
@@ -437,6 +488,16 @@ class Pad:
 _fs = None
 
 
+def cheie(p):
+    """Ce sunet îi trebuie unei piste: la Kronos ce scrie în ea, la Pa (banca, locul) pentru cele din set, (CC0, CC32, PC) pentru cele din fabrică."""
+    if getattr(p, 'cheie', None):
+        return p.cheie
+    if p.pc is None:
+        return None
+    b = ps.DUPA_CC.get((p.cc0, p.cc32))
+    return (b, p.pc) if b else (p.cc0 or 0, p.cc32 or 0, p.pc)
+
+
 def _biblioteca():
     global _fs
     if _fs is None:
@@ -509,19 +570,19 @@ class Sinteza:
     def sunet(s, c, p, font):
         """Pune pe canal sunetul și reglajele unei piste. Întoarce None sau, la truse din set, clapele care au tobele lor (restul: trusa GM, pe canalul c + 16)."""
         f, syn = s.f, s.syn
-        k = ps.DUPA_CC.get((p.cc0, p.cc32))
-        q = font.prog.get((k, p.pc)) if k and font else None
+        k = cheie(p)
+        q = font.prog.get(k) if k and font else None
         tobe, clape = p.cc0 == 120, None
         if q:
             f.fluid_synth_program_select(syn, c, s.font, q[0], q[1])
             if tobe:
-                clape = font.clape.get((k, p.pc), set())
+                clape = font.clape.get(k, set())
                 f.fluid_synth_program_select(syn, c + 16, s.gm, 128, 0)
         elif tobe:
             if f.fluid_synth_program_select(syn, c, s.gm, 128, p.pc or 0) != 0:
                 f.fluid_synth_program_select(syn, c, s.gm, 128, 0)
         else:
-            f.fluid_synth_program_select(syn, c, s.gm, 0, (p.pc or 0) if not k else 0)
+            f.fluid_synth_program_select(syn, c, s.gm, 0, (p.pc or 0) if (p.cc0, p.cc32) not in ps.DUPA_CC else 0)
         L = [(11, 127), (64, 0), (1, 0), (10, 64), (91, 0), (93, 0)] + p.reglaje
         for n, v in sorted(p.rpn.items()):
             L += [(101, 0), (100, n), (6, v), (38, 0)]
@@ -799,7 +860,7 @@ class Maini:
                 s.parti.append(Parte(y, T.get(str(k + 1), ''), k == 0))
 
     def nevoie(s):
-        return {(ps.DUPA_CC[(p.cc0, p.cc32)], p.pc) for p in s.parti if (p.cc0, p.cc32) in ps.DUPA_CC and p.pc is not None}
+        return {cheie(p) for p in s.parti if not p.mut and cheie(p)}
 
 
 SABLOANE = {frozenset(k): v for k, v in (
@@ -830,13 +891,16 @@ class Claviatura:
         s.x, s.c = sint, cantaret
         s.maini, s.font, s.gm = None, None, {}
         s.sub, s.suna, s.acord_da, s.de = set(), {}, True, {}
+        s.afara = None              # funcția (nota, viteza) care cântă pe orga adevărată în loc de calculator
+        s.canale = s.CANALE
         s.lacat = threading.RLock()
 
     def pune(s, maini, font):
         with s.lacat:
             s.taci()
             s.maini, s.font, s.gm = maini, font, {}
-            for c, p in zip(s.CANALE, maini.parti if maini else []):
+            s.canale = s.CANALE if not maini or len(maini.parti) <= 4 else tuple(range(16))
+            for c, p in zip(s.canale, maini.parti if maini else []):
                 s.gm[c] = s.x.sunet(c, p, font)
 
     def taci(s):
@@ -844,7 +908,7 @@ class Claviatura:
             for c, n in L:
                 s.x.f.fluid_synth_noteoff(s.x.syn, c, n)
         s.suna, s.sub, s.de = {}, set(), {}
-        for c in s.CANALE:
+        for c in s.canale:
             s.x.f.fluid_synth_cc(s.x.syn, c, 64, 0)
 
     def nota(s, n, vel, sursa=0, dreapta=False):
@@ -854,6 +918,8 @@ class Claviatura:
                 return
             if not vel:
                 s.de.pop(n, None)
+                if s.afara and sursa == -1:
+                    s.afara(n, 0)
                 s.sub.discard(n)
                 for c, m in s.suna.pop(n, []):
                     s.x.f.fluid_synth_noteoff(s.x.syn, c, m)
@@ -865,7 +931,11 @@ class Claviatura:
             split = m.split if m else 60
             stanga = split is not None and n < split and not dreapta
             L = []
-            for c, p in zip(s.CANALE, m.parti if m else []):
+            if s.afara:                                 # ce cânți pe orgă se aude deja din ea
+                m = None
+                if sursa == -1:
+                    s.afara(n, vel)
+            for c, p in zip(s.canale, m.parti if m else []):
                 if p.mut or p.jos != stanga or not p.clape[0] <= n <= p.clape[1] or not p.viteza[0] <= vel <= p.viteza[1]:
                     continue
                 k = c + 16 if s.gm.get(c) is not None and n not in s.gm[c] else c
@@ -888,10 +958,10 @@ class Claviatura:
         elif f == 8:
             s.nota(m[1], 0, m[0] & 15)
         elif f == 11 and len(m) > 2 and m[1] in (1, 11, 64):
-            for c in s.CANALE:
+            for c in s.canale:
                 s.x.f.fluid_synth_cc(s.x.syn, c, m[1], m[2])
         elif f == 14 and len(m) > 2:
-            for c in s.CANALE:
+            for c in s.canale:
                 s.x.f.fluid_synth_pitch_bend(s.x.syn, c, m[1] | m[2] << 7)
 
 
@@ -953,16 +1023,19 @@ def pregateste(ed, cale, tip='style', progres=lambda p: None):
                     M.append(None)
     for e in st.el.values() if st else ():
         for _, p in e.piste:
-            k = ps.DUPA_CC.get((p.cc0, p.cc32))
-            if k and p.pc is not None:
-                nev.add((k, p.pc))
+            if cheie(p):
+                nev.add(cheie(p))
     for m in M:
         if m:
             nev |= m.nevoie()
-    F = Font(ed.sunete(), nev, progres) if nev else None
+    return (st, M) + scrie_font(Font(ed.sunete(), nev, progres) if nev else None)
+
+
+def scrie_font(F):
+    """(Font, fișierul .sf2) sau (None, None)"""
     if F and F.inst:
         c = os.path.join(tempfile.gettempdir(), 'ssm-ritm-%d.sf2' % os.getpid())
         F.scrie(c)
         F.date = []
-        return st, M, F, c
-    return st, M, None, None
+        return F, c
+    return F, None

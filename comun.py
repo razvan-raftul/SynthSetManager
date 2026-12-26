@@ -166,9 +166,11 @@ def nume_folder(t):
 
 # ----------------------------------------------------------------------------- lucrări în fundal
 
-def lucreaza(parinte, titlu, functie):
+def lucreaza(parinte, titlu, functie, oprire=None):
     """Rulează functie(progres) în fundal, cu bara de progres (NVDA face bipurile ei). Întoarce rezultatul sau ridică eroarea."""
     d = wx.Dialog(parinte, title=titlu, style=wx.CAPTION)
+    if oprire is not None:          # Escape: oprire['da'] = True, funcția se oprește singură
+        d.Bind(wx.EVT_CHAR_HOOK, lambda e: oprire.update(da=True) if e.GetKeyCode() == wx.WXK_ESCAPE else e.Skip())
     g = wx.Gauge(d, range=100, size=(360, 22))
     b = wx.BoxSizer(wx.VERTICAL)
     b.Add(g, 0, wx.ALL, 16)

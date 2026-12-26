@@ -249,55 +249,60 @@ def sts_pa5(cale):
     print('STS Pa5:', len(R), 'ritmuri: bine')
 
 
-def canta(cale, gm):
-    """Fiecare ritm și pad din set: 3 secunde, în gol. Cere numpy și FluidSynth."""
+def canta(cale, gm, cate=0):
+    """Tot ce se poate cânta din set, în gol: ritmurile câte 3 secunde, mâinile pe claviatură. Cere numpy și FluidSynth. cate: doar atâtea de fiecare fel."""
     import numpy as np
-    import pa5_canta as pc
-    e = p5e.Editor(cale)
+    import pa5_canta as pc, surse
+    e = (ke if cale.upper().endswith('.PCG') else p5e if os.path.isdir(os.path.join(cale, 'KEYBOARDSET')) else pe).Editor(cale)
+    Q = surse.sursa(e)
     X = pc.Sinteza(gm, 'fisier')
     C = pc.Cantaret(X)
-    mute = []
-    for tip, folder, ext in (('style', 'STYLE', '.STG'), ('pad', 'PAD', '.PDC')):
-        L = [x for x in e.fisiere(folder, ext) if x.count('/') == 2]
-        for x in L:
-            st, _, F, c = pc.pregateste(e, x, tip)
-            X.incarca(c)
-            C.pune(st, F)
-            C.porneste()
-            v = 0
-            for _ in range(3 * 44100 // 256):
-                C.pas()
-                v = max(v, int(np.abs(X.ia(256).astype(int)).max()))
-            C.opreste()
-            X.ia(4096)
-            if v < 100:
-                mute.append(x)
-        print('Cântă:', len(L), tip)
     V = pc.Claviatura(X, C)
-    C.stil = None
-    n = 0
-    L = [('perf', x) for _, x in e.performance_uri()] + [('style', x) for x in e.fisiere('STYLE', '.STG') if x.count('/') == 2]
-    L += [('sunet', (b, i.loc[2])) for b in pc.ps.BANCI if e.sunete().fis('SOUND/%s.PCG' % b) for i in e.sunete().fis('SOUND/%s.PCG' % b).intrari]
-    for tip, x in L:
-        _, M, F, c = pc.pregateste(e, x, tip)
-        X.incarca(c)
-        for q, m in enumerate(M):
-            if not m or all(p.mut for p in m.parti):
+    mute, gresite, stat = [], [], {}
+    for tip, _ in Q.TIPURI:
+        L = [x for _, g in Q.grupe(tip) for _, x in g]
+        if cate and len(L) > cate:
+            L = random.Random(1).sample(L, cate)
+        for x in L:
+            try:
+                st, M, F, c = Q.pregateste(tip, x)
+            except ValueError as er:
+                gresite.append((tip, Q.nume(tip, x), str(er)))
                 continue
-            V.pune(m, F)
-            v = 0
-            for k in range(36, 97, 3) if tip != 'sunet' else range(24, 97):
-                V.nota(k, 100)
-                v = max(v, int(np.abs(X.ia(1500).astype(int)).max()))
-                V.nota(k, 0)
-            V.taci()
-            X.f.fluid_synth_all_sounds_off(X.syn, -1)
-            X.ia(512)
-            n += 1
-            if v < 60:
-                mute.append((tip, x, q))
-    print('Mâini:', n)
+            X.incarca(c)
+            C.stil = None
+            if st:
+                C.pune(st, F)
+                C.porneste()
+                v = 0
+                for _ in range(3 * 44100 // 256):
+                    C.pas()
+                    v = max(v, int(np.abs(X.ia(256).astype(int)).max()))
+                C.opreste()
+                X.ia(4096)
+                stat[tip] = stat.get(tip, 0) + 1
+                if v < 100:
+                    mute.append((tip, Q.nume(tip, x)))
+                C.stil = None
+            for q, m in enumerate(M):
+                if not m or all(p.mut for p in m.parti):
+                    continue
+                V.pune(m, F)
+                v = 0
+                for k in range(24, 97, 3 if tip != 'sunet' else 1):
+                    for vel in (100,) if tip != 'prog' else (50, 120):
+                        V.nota(k, vel)
+                        v = max(v, int(np.abs(X.ia(1500).astype(int)).max()))
+                        V.nota(k, 0)
+                V.taci()
+                X.f.fluid_synth_all_sounds_off(X.syn, -1)
+                X.ia(512)
+                stat['maini ' + tip] = stat.get('maini ' + tip, 0) + 1
+                if v < 60:
+                    mute.append((tip, Q.nume(tip, x), q))
+    print('Cântă:', stat)
     print('Fără sunet:', mute)
+    print('Nu se deschid:', gresite)
 
 
 if __name__ == '__main__':
@@ -305,7 +310,7 @@ if __name__ == '__main__':
         pa5_adu(*sys.argv[2:4])
         sys.exit()
     if sys.argv[1] == 'canta':
-        canta(sys.argv[2], sys.argv[3])
+        canta(sys.argv[2], sys.argv[3], int((sys.argv + [0])[4]))
         sys.exit()
     if sys.argv[1] == 'sts':
         for c in sys.argv[2:]:

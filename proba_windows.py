@@ -1,5 +1,6 @@
 """Proba din build, pe Windows: face un set Kronos de jucărie, pornește exe-ul și îl folosește de la tastatură."""
 import json, os, shutil, struct, subprocess, sys, tempfile, time
+import glob, sys
 import kronos_edit as ke, kronos_lib as kl, pa5_edit, pa5_lib as p5, pa5_piesa as pp, pa5_sunete as ps
 
 
@@ -230,7 +231,12 @@ def main(exe):
         assert x.sts('style', 'STYLE/HORE/01.Hora mare.stg') == x.sts('piesa', 'Hora mea') == ['STS 1', 'Acordeon', 'STS 3', 'STS 4']
         assert os.listdir(os.path.join(c5, 'KEYBOARDSET')) == ['Local01'] and x.foldere()[0][:2] == ('Piano', 'HORE') and '\\Local01\\' in x.m['pref'][0]
         assert pa5_edit.Editor(kst).lista(0) == ['Hora 01', 'Hora 02', 'Hora 03'], 'setul Pa5 încărcat s-a schimbat'
-        T('^2'); time.sleep(1); T('^4'); time.sleep(1); ImageGrab.grab().save('proba.png')
+        # Ascultă la Kronos: un combi, cântat din litere
+        T('^1'); time.sleep(1); T('%7'); time.sleep(1); s = viz()[-1]; print('asculta Kronos:', rand(s)[:3]); assert rand(s)
+        s.set_focus(); T('{HOME}'); T('{ENTER}'); time.sleep(5); print(titlu()); assert 'Synth Set' not in titlu()
+        T('a'); time.sleep(.6); T('x'); time.sleep(.5); print(sb()); assert 'Octava 5' in sb(); T('{ESC}'); time.sleep(1)
+        assert glob.glob(os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), '**', '*portaudio*.dll'), recursive=True), 'lipsește PortAudio'
+        T('^2'); time.sleep(1); T('%9'); time.sleep(1); T('^4'); time.sleep(1); ImageGrab.grab().save('proba.png')
         assert p.poll() is None and not os.path.exists(os.path.join(ap, 'erori.txt')), open(os.path.join(ap, 'erori.txt'), encoding='utf-8').read()
         w.close(); time.sleep(2)
         print('PROBA OK')

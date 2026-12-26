@@ -25,6 +25,7 @@ class Banci(Pagina):
             L.append(('Sunete folosite', 'Enter', (0, wx.WXK_RETURN), s.sunete))
         if tip in ('combi', 'prog', 'sunet'):
             L.append(('Ascultă un sample', 'Spațiu', (0, wx.WXK_SPACE), lambda: asculta_sunet(s, s.ed, s.tip, s.banca, s.alese()[0])))
+        L.append(('Ascultă și cântă', 'Ctrl+L', (C, ord('L')), s.canta))
         if tip in ('combi', 'prog', 'sunet', 'pad'):
             L.append(('Unde e folosit', 'Ctrl+U', (C, ord('U')), s.unde))
         L += [('Mută în sus', 'Alt+Sus', (A, wx.WXK_UP), lambda: s.pas(-1)),
@@ -45,6 +46,15 @@ class Banci(Pagina):
         s.taste[s.l][(0, wx.WXK_ESCAPE)] = s.ch.SetFocus
         if tip in ('combi', 'prog'):
             s.l.Bind(wx.EVT_LIST_ITEM_FOCUSED, lambda e: (e.Skip(), s.spre_kronos(e.GetIndex())))
+
+    def canta(s):
+        import asculta as asc
+        L = [(s.banca, i) for i in range(s.ed.locuri(s.tip, s.banca)) if not s.ed.e_gol(s.tip, s.banca, i)]
+        x = (s.banca, s.alese()[0])
+        if x not in L:
+            raise ValueError('Locul e gol.')
+        asc.asculta_din_set(s, s.ed, L, L.index(x), s.tip)
+        s.l.SetFocus()
 
     def spre_kronos(s, i=None):
         """Cu Kronos-ul legat, fiecare săgeată îl trece pe combi-ul sau programul ales."""
