@@ -79,6 +79,7 @@ class Cantat(Fereastra):
         s.l.SetName('Comenzi')
         s.b.Add(s.l, 1, wx.EXPAND | wx.ALL, 8)
         s.Bind(wx.EVT_CHAR_HOOK, s._tasta)
+        s.l.Bind(wx.EVT_CHAR, s._car)
         s.incarca()
         s.butoane(('Închide', None))
         s.l.SetFocus()
@@ -179,19 +180,35 @@ class Cantat(Fereastra):
                 if s.l.GetSelection() >= 0:
                     s.com[s.l.GetSelection()][1]()
                 return
+            if k in (0, wx.WXK_NONE):               # tastă trimisă ca text: vine apoi ca EVT_CHAR
+                e.Skip()
+                return
             if wx.WXK_NUMPAD0 <= k <= wx.WXK_NUMPAD9:
                 k = ord('0') + k - wx.WXK_NUMPAD0
-            if ord('1') <= k <= ord('7') and m in (0, A):
-                s.acord(TREPTE[k - ord('1')] + (1 if m else 0))
-            elif k == ord('0') and not m:
-                s.tempo(0)
-            elif k in (ord('+'), ord('='), wx.WXK_NUMPAD_ADD) and not m & (A | C):
-                s.tempo(2)
-            elif k in (ord('-'), wx.WXK_NUMPAD_SUBTRACT) and not m & (A | C):
-                s.tempo(-2)
-            elif (m, k) in s.taste:
-                s.taste[(m, k)]()
-            else:
+            if not s.aplica(k, m):
+                e.Skip()
+        except Exception as x:
+            eroare(s, x)
+
+    def aplica(s, k, m):
+        if ord('1') <= k <= ord('7') and m in (0, A):
+            s.acord(TREPTE[k - ord('1')] + (1 if m else 0))
+        elif k == ord('0') and not m:
+            s.tempo(0)
+        elif k in (ord('+'), ord('='), wx.WXK_NUMPAD_ADD) and not m & (A | C):
+            s.tempo(2)
+        elif k in (ord('-'), wx.WXK_NUMPAD_SUBTRACT) and not m & (A | C):
+            s.tempo(-2)
+        elif (m, k) in s.taste:
+            s.taste[(m, k)]()
+        else:
+            return False
+        return True
+
+    def _car(s, e):
+        t = chr(e.GetUnicodeKey()) if e.GetUnicodeKey() else ''
+        try:
+            if not (t.isprintable() and t and s.aplica(ord(t.upper()), S if t.isalpha() and t.isupper() else 0)):
                 e.Skip()
         except Exception as x:
             eroare(s, x)
