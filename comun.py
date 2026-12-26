@@ -118,8 +118,8 @@ def vorbeste(text):
 
 def spune(text):
     """Scrie în bara de stare și spune prin NVDA."""
-    f = wx.GetApp().GetTopWindow() if wx.GetApp() else None
-    if f and hasattr(f, 'stare'):
+    f = next((w for w in wx.GetTopLevelWindows() if hasattr(w, 'stare')), None) if wx.GetApp() else None    # și când e deschisă o fereastră mică
+    if f:
         f.SetStatusText(text)
     vorbeste(text)
 
