@@ -25,6 +25,7 @@ class Pasi(Fereastra):
         s.l.SetSelection(0)
         s.butoane(('Gata', s.gata), ('Renunță', None))
         s.Bind(wx.EVT_CHAR_HOOK, s.tasta)
+        s.l.Bind(wx.EVT_CHAR, s.car)
         s.l.SetFocus()
 
     def locul(s, k):
@@ -50,14 +51,19 @@ class Pasi(Fereastra):
         s.ok = True
         s.EndModal(wx.ID_OK)
 
+    def car(s, e):
+        v = {49: 55, 50: 90, 51: 120}.get(e.GetUnicodeKey())
+        if v and s.l.GetSelection() >= 0:
+            s.pune(s.l.GetSelection(), v)
+        else:
+            e.Skip()
+
     def tasta(s, e):
         k, c = s.l.GetSelection(), e.GetKeyCode()
         if wx.Window.FindFocus() is not s.l or k < 0:
             e.Skip()
         elif c == wx.WXK_SPACE:
             s.pune(k, 0 if s.P.get(k) else 100)
-        elif c in (ord('1'), ord('2'), ord('3')) and not e.GetModifiers():
-            s.pune(k, {49: 55, 50: 90, 51: 120}[c])
         elif c in (wx.WXK_DELETE, wx.WXK_NUMPAD_DELETE):
             s.pune(k, 0)
         elif c in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
