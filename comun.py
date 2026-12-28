@@ -149,6 +149,15 @@ def cere_text(parinte, eticheta, val=''):
     return r
 
 
+def alege_din(parinte, titlu, L):
+    """Numărul rândului ales din listă, sau None."""
+    d = wx.SingleChoiceDialog(parinte, titlu + ':', titlu, L)
+    d.SetSelection(0)
+    r = d.GetSelection() if d.ShowModal() == wx.ID_OK else None
+    d.Destroy()
+    return r
+
+
 def cere_numar(parinte, eticheta, val, mic, mare):
     t = cere_text(parinte, '%s, de la %d la %d' % (eticheta, mic, mare), str(val))
     if t is None:

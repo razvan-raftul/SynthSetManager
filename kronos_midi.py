@@ -53,10 +53,12 @@ class Kronos:
         s.mod, s.msb, s.lsb = 'combi', 0, 0
         s.mod_trimis = None     # primul sunet trimite mereu și schimbarea de mod
         s._ultim = None
+        s._cerut = s._rasp = None
         s.clape = None          # funcția care primește tot ce cânți pe Kronos, cât e deschisă fereastra Ascultă
         s._lacat = threading.Lock()
         if s.nume_in:
-            s.i = r.MidiIn(); s.i.ignore_types(sysex=False, timing=True, active_sense=True)
+            s.i = r.MidiIn()
+            s.i.ignore_types(sysex=False, timing=True, active_sense=True)
             s.i.open_port(intr.index(s.nume_in)); s.i.set_callback(s._primit)
 
     def inchide(s):
@@ -120,36 +122,32 @@ class Kronos:
         L = banca[2:]
         return 0x40 + 'ABCDEFG'.index(L[0]) + (7 if len(L) == 2 else 0)
 
-    def _astept_sysex(s, f, timp=4.0):
-        import time
-        s._sx = None
-        s._sx_func = f
-        t0 = time.time()
-        while time.time() - t0 < timp:
-            if s._sx is not None:
-                return s._sx
-            time.sleep(0.02)
-        return None
+    def cere(s, corp, bun, timp=4.0):
+        """Trimite un mesaj Korg și așteaptă răspunsul pentru care bun(mesaj) e adevărat; None dacă nu vine."""
+        gata = threading.Event()
+        s._rasp = None
+        s._cerut = (bun, gata)
+        try:
+            with s._lacat:
+                s.o.send_message([0xF0, 0x42, 0x30 | s.canal, 0x68] + list(corp) + [0xF7])
+            return s._rasp if gata.wait(timp) else None
+        finally:
+            s._cerut = None
 
     def scrie_curent(s, tip, banca, nr):
         """Ce se aude acum pe Kronos (cu schimbările live) se scrie în memoria lui, pe locul sunetului. Întoarce None sau eroarea."""
         if not s.i:
             return 'Nu primesc nimic de la Kronos, verifică cablul.'
         obj = 1 if tip == 'combi' else 0
-        g = 0x30 | s.canal
-        s.o.send_message([0xF0, 0x42, g, 0x68, 0x74, obj, 0xF7])
-        m = s._astept_sysex(0x75)
-        if not m or m[5] != obj:
+        m = s.cere([0x74, obj], lambda m: m[4] == 0x75 and m[5] == obj)
+        if not m:
             return 'Kronos-ul nu mi-a trimis sunetul.'
-        ver, date = m[6], list(m[7:-1])
         bk = s._bank_cod(tip, banca)
-        s.o.send_message([0xF0, 0x42, g, 0x68, 0x73, obj, bk, (nr >> 7) & 127, nr & 127, ver] + date + [0xF7])
-        r = s._astept_sysex(0x24)
-        if r is not None and len(r) > 5 and r[5]:
+        r = s.cere([0x73, obj, bk, (nr >> 7) & 127, nr & 127, m[6]] + list(m[7:-1]), lambda m: m[4] == 0x24)
+        if r and r[5]:
             return 'Kronos-ul a refuzat, cod %d.' % r[5]
-        s.o.send_message([0xF0, 0x42, g, 0x68, 0x76, obj, bk, 0xF7])
-        r = s._astept_sysex(0x24, 8.0)
-        if r is not None and len(r) > 5 and r[5]:
+        r = s.cere([0x76, obj, bk], lambda m: m[4] == 0x24, 8.0)
+        if r and r[5]:
             return 'Kronos-ul nu a scris, cod %d.' % r[5]
         return None
 
@@ -174,8 +172,11 @@ class Kronos:
         st = m[0]
         if s.clape and st < 0xF0:
             s.clape(m)
-        if st == 0xF0 and len(m) >= 6 and m[1] == 0x42 and m[3] == 0x68 and m[4] == getattr(s, '_sx_func', None):
-            s._sx = list(m)
+        c = s._cerut
+        if c and st == 0xF0 and len(m) >= 7 and m[-1] == 0xF7 and m[1] == 0x42 and m[3] == 0x68 and c[0](m):
+            s._rasp = m
+            s._cerut = None
+            c[1].set()
             return
         if st == 0xF0 and len(m) >= 7 and m[1] == 0x42 and m[3] == 0x68 and m[4] == 0x4E:
             s.mod = {0: 'combi', 2: 'prog'}.get(m[5], s.mod)

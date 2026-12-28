@@ -10,6 +10,7 @@ from sts import Sts
 from foldere import Foldere5
 from asculta import Asculta
 
+COPII_KRONOS = os.path.join(DATE, 'copii de pe Kronos')
 FELURI = (('kronos', 'Kronos'), ('pa', 'Pa4'), ('pa5', 'Pa5'))
 EXT = {'pa': '.SET', 'pa5': '.KST'}
 
@@ -479,7 +480,9 @@ class Cadru(wx.Frame):
         m('&Kronos', [('Lucrez doar pe Kronos, pornit sau oprit\tCtrl+K', s.leaga_kronos),
                       ('Scala: coma, terța, tonul…\tF5', s.fereastra_scala),
                       ('Transpunerea…\tF6', s.fereastra_transp),
-                      ('Write: scrie pe Kronos sunetul ales\tCtrl+W', s.write_kronos)])
+                      ('Write: scrie pe Kronos sunetul ales\tCtrl+W', s.write_kronos),
+                      ('&Trimite din set în Kronos, fără Disk…\tCtrl+Shift+W', s.trimite_in_kronos),
+                      ('&Pune înapoi ce era pe Kronos înainte de ultima trimitere', s.inapoi_kronos)])
         m('&Editare', [('&Anulează\tCtrl+Z', lambda: s.sec() and s.sec().pas_istoric(False)), ('&Refă\tCtrl+Y', lambda: s.sec() and s.sec().pas_istoric(True)),
                        (None, None), ('&Caută în set…\tCtrl+F', c('cauta'))])
         m('&Taburi', [('%s\tCtrl+%d' % (n, k + 1), lambda k=k: s.tab(k)) for k, n in enumerate([n for _, n in FELURI] + ['Setări'])])
@@ -585,6 +588,67 @@ class Cadru(wx.Frame):
             return
         er = lucreaza(s, 'Scriu pe Kronos', lambda p: k.scrie_curent(tip, b, i))
         spune(er or 'Scris pe Kronos')
+
+    def _trimit(s, k, CE, gata):
+        import kronos_trimite as kt
+        op = {}
+        try:
+            n, la_fel = lucreaza(s, 'Trimit în Kronos', lambda p: kt.trimite(k, CE, COPII_KRONOS, p, op), op)
+        except ValueError as e:
+            return eroare(s, e)
+        except Exception:
+            noteaza_eroarea()
+            s.kronos = None
+            return eroare(s, ValueError('S-a rupt legătura cu Kronos-ul. Dacă ceva nu sună bine, oprește-l și pornește-l.'))
+        k.reaplica()
+        spune(gata if n else 'Pe Kronos era deja totul la fel')
+
+    def trimite_in_kronos(s):
+        """Programe, combi-uri și set list-uri din setul deschis, direct în memoria Kronos-ului."""
+        import kronos_trimite as kt
+        sec = s.sectiuni[0]
+        ed = sec.ed
+        if not ed:
+            return spune('Deschide întâi un set Kronos')
+        p = sec.nb.GetCurrentPage()
+        tot = lambda t, b: [(t, b, i) for i in range(ed.p.count(t, b))]
+        O = []
+        if getattr(p, 'tip', None) in ('combi', 'prog') and getattr(p, 'B', None):
+            L = [i for i in p.l.alese() if not ed.e_gol(p.tip, p.banca, i)]
+            if L:
+                O.append(('Doar %s' % ed.nume(p.tip, p.banca, L[0]) if len(L) == 1 else 'Cele %d sunete alese' % len(L), [(p.tip, p.banca, i) for i in L]))
+            O.append(('Toată banca %s de %s' % (p.banca.replace('-', ''), 'combi-uri' if p.tip == 'combi' else 'programe'), tot(p.tip, p.banca)))
+        elif isinstance(p, SetListuri) and p.L >= 0:
+            O.append(('Set list-ul %03d, %s' % (p.L, ed.lista_nume(p.L) or 'fără nume'), [('lista', '', p.L)]))
+        O.append(('Toate programele și combi-urile din set', [x for t, B in (('prog', ed.p.prog_banks()), ('combi', ed.p.combi_banks())) for b in B for x in tot(t, b)]))
+        i = alege_din(s, 'Ce trimit în Kronos', [x[0] for x in O])
+        if i is None:
+            return
+        k = s.cauta_kronos(tacut=False)
+        if not k:
+            return
+        L = O[i][1]
+        T = kt.cu_ce_foloseste(ed, L)
+        if len(T) > len(L):
+            r = intreaba(s, 'Trimit și sunetele pe care le folosesc? Sunt încă %s.' % kt.spus([x for x in T if x not in set(L)]), 'Da, cu tot', 'Doar ce am ales', True)
+            if r is None:
+                return
+            L = T if r else L
+        if not intreaba(s, 'Scriu în Kronos %s? Ce e acum în locurile acelea se înlocuiește. Fac întâi o copie.' % kt.spus(L), 'Trimite', 'Renunță'):
+            return
+        s._trimit(k, [x + (kt.corp(ed, *x),) for x in L], 'Trimis în Kronos')
+
+    def inapoi_kronos(s):
+        import kronos_trimite as kt
+        c = kt.ultima_copie(COPII_KRONOS)
+        if not c:
+            return spune('Nu ai trimis nimic în Kronos încă')
+        k = s.cauta_kronos(tacut=False)
+        if not k:
+            return
+        V = kt.citeste_copia(c)
+        if intreaba(s, 'Pun înapoi în Kronos %s, cum erau înainte de trimiterea din %s?' % (kt.spus(V), os.path.basename(c)[:16].replace('.', ':')), 'Pune înapoi', 'Renunță'):
+            s._trimit(k, [(t, b, n, x) for t, b, n, _, x in V], 'Am pus înapoi ce era')
 
     def trimite_curent(s):
         """Kronos-ul trece pe sunetul pe care stai acum în aplicație."""
