@@ -1,4 +1,4 @@
-"""Seria Pa4 și Pa3X: ritmurile, padurile, performance-urile și sunetele din set, cântate cu motorul din pa5_canta.py.
+"""Pa4X și Pa3X: ritmurile, padurile, performance-urile și sunetele din set, cântate cu motorul din pa5_canta.py.
 
 Ritmul (.STY, tipul 2; padul are aceeași formă): 01000308 = numele; 02000000 = clipurile (01000008 = [câte clipuri, câte legături, legăturile, de la 1]);
 apoi câte un 03000000 pe element, în ordinea rolurilor de la Pa5 (0-3 variațiuni, 4 5 11 intro, 6 7 13 14 fill, 10 break, 8 9 12 ending). În element:
@@ -7,7 +7,7 @@ apoi câte un 03000000 pe element, în ordinea rolurilor de la Pa5 (0-3 variați
   03000008, câte unul pe CV = când pornește și se oprește fiecare clip (09 7e 00 04 03 loc / 00 02 04 loc), apoi [câte, (felul, pista)…].
 Clipul (02 tobe, 03 bas, 04 acompaniament, 05 chitară): [0, lungimea pe 3 octeți, numărul de octeți pe 4], evenimente, apoi acordul și tonica în care e scris.
   Evenimentul: timpul (octeți cu bitul 7 pus; lipsă = 0), codul (1 notă, 0 stinsă, 3 CC, 5 bend, 9 sfârșit), valorile; ultimul octet are bitul 7 pus.
-Intrarea de tipul 7 a ritmului: 04000108 (tempoul la +7, wrap pe piste la +16), 09000008 pe piste (volumul la +16, panorama +17, octava în semitonuri +19) și cele 4 STS-uri.
+Intrarea de tipul 7 a ritmului: 04000108 (tempoul la 70 de octeți de la capăt, wrap pe piste la 61), 09000008 pe piste (volumul la +16, panorama +17, octava în semitonuri +19) și cele 4 STS-uri.
 """
 import struct
 import pa_lib as pl
@@ -156,9 +156,9 @@ class Stil:
         s.tempo, wrap, regl = 120, [8] * 8, [([(7, 100), (10, 64)], 0)] * 8
         if d7:
             B = _copii(_copii(_copii(d7)[0][1])[0][1])
-            q = next(x for t, x in B if t & 0xffff00ff == 0x04000008)
-            s.tempo, wrap = q[7] or 120, list(q[16:24])
-            R = [x for t, x in _copii(_copii(next(x for t, x in B if t == 0x02000000))[0][1]) if t == 0x09000008]
+            q = next(x for t, x in B if t >> 24 == 4 and t & 255 == 8)
+            s.tempo, wrap = q[-70] or 120, list(q[-61:-53])
+            R = [x for t, x in _copii(_copii(next(x for t, x in B if t == 0x02000000))[0][1]) if t >> 24 == 9]
             if len(R) >= 8:
                 regl = [_reglaje(x) for x in R]
         s.el = {}
@@ -196,13 +196,15 @@ def maini(bucata):
     A = _copii(_copii(_copii(bucata)[0][1])[0][1])
     q = next((x for t, x in A if t == 0x10000008), None)
     m.split = q[3] if q and q[3] else 60
-    m.parti = [Parte(x, k == 0) for k, x in enumerate([x for t, x in A if t == 0x09000008][:4])]
+    m.parti = [Parte(x, k == 0) for k, x in enumerate([x for t, x in A if t >> 24 == 9][:4])]
     return m
 
 
 # ----------------------------------------------------------------------------- sunetele setului
 
 def trusa(S, e):
+    if e.ver > 2:                   # truse făcute pe Pa4X: ca la Pa5
+        return pc.trusa(S, e)
     d = e.date()
     t, pas, m0, pm = 516, 18, 2822, 30
     if len(d) < m0 + 128 * pm or (len(d) - m0) % pm:
@@ -224,14 +226,14 @@ def trusa(S, e):
 
 
 class Sunete:
-    """Ce îi trebuie lui Font din setul de Pa3X."""
+    """Ce îi trebuie lui Font din setul de Pa3X sau Pa4X."""
 
     def __init__(s, ed):
         s.ed, s.mid, s.did, s.k = ed, ed.mid, ed.did, ed.s.kmp
         s.k.zone = s.k.m_zone
 
     def sunet(s, b, slot):
-        return next(iter(s.ed.intrari('sunet', 'USERDK' if b.startswith('USERDK') else b, slot)), None)
+        return next(iter(s.ed.intrari('sunet', 'USERDK' if b == 'USERDK01' else b, slot)), None)
 
     def _pcm(s, i):
         return s.ed.s.pcm().get(s.k.s_pcm(s.k.S[i]))

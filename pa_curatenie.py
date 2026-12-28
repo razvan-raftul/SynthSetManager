@@ -72,7 +72,7 @@ def curata(cale, nou, scoate=()):
         x = bytearray(k.S[si])
         key = k.s_pcm(x)
         if key in loc_nou:
-            x[92], x[93] = loc_nou[key]
+            x[-7], x[-6] = loc_nou[key]
         harta_s[si] = len(S2)
         S2.append(x)
     Z2, M2 = [], []
@@ -99,7 +99,7 @@ def curata(cale, nou, scoate=()):
     k.S, k.Z, k.M, k.D = S2, Z2, M2, D2
     s.modificate.add('MULTISMP/RAM.KMP')
     s._pcm = None
-    dupa = sum(len(e.chunk) for fn in s.lista('PCM', '.PCM') for e in s.fisier('PCM/' + fn).intrari)
+    dupa = sum(e.marime for fn in s.lista('PCM', '.PCM') for e in s.fisier('PCM/' + fn).intrari)
     J.append(f'Sample-uri în RAM: {pl.mb(inainte)} -> {pl.mb(dupa)}, eliberat {pl.mb(inainte - dupa)}.')
     s.salveaza()
     return J

@@ -10,6 +10,28 @@ TIPURI = {
     'style': ('STYLE', '.STY', ['FAVORITE%02d' % i for i in range(1, 13)] + ['USER%02d' % i for i in range(1, 4)]),
     'pad': ('PAD', '.PAD', ['USER%02d' % i for i in range(1, 10)]),
 }
+
+
+def tipuri(S):
+    """TIPURI pentru setul dat: la Pa4X sunt mai multe bănci, iar cele din fabrică (BANK, LOCAL) apar doar dacă sunt în set."""
+    if not S.pa4x:
+        return TIPURI
+    if not hasattr(S, '_tipuri'):
+        B = {'sunet': ['USER%02d' % i for i in range(1, 7)] + ['USERDK', 'USERDK02', 'USERDK03'], 'perf': ['USER%02d' % i for i in range(1, 12)],
+             'style': ['FAVORITE%02d' % i for i in range(1, 11)] + ['USER%02d' % i for i in range(1, 4)], 'pad': ['USER%02d' % i for i in range(1, 11)]}
+        S._tipuri = {}
+        for tip, (f, ext, _) in TIPURI.items():
+            alte = [x[:-4].upper() for x in S.lista(f, ext)]
+            if tip == 'sunet':
+                alte = [x for x in alte if x in pl.BANCI_SUNET]
+            S._tipuri[tip] = (f, ext, B[tip] + [x for x in alte if x not in B[tip]])
+    return S._tipuri
+
+
+def nume_banca(S, b):
+    return 'USERDK01' if S.pa4x and b == 'USERDK' else b
+
+
 NUME_TIP = {'sunet': 'sunete', 'perf': 'performance-uri', 'style': 'style-uri', 'pad': 'pad-uri'}
 
 
@@ -106,7 +128,7 @@ class Info:
 
 
 def banci(info, tip):
-    folder, ext, toate = TIPURI[tip]
+    folder, ext, toate = (tipuri(info.s) if info else TIPURI)[tip]
     exist = {f[:-len(ext)].upper() for f in info.s.lista(folder, ext)} if info else set()
     out = []
     for b in toate:
@@ -156,6 +178,7 @@ def _sabloane(src, dst):
     if f and f.intrari:
         e = f.intrari[0]
         dst.sablon_kmp = (e.tip, e.banca, e.slot, e.ver, e.chunk_tip, f.korf)
+        dst.kmp.ver = src.kmp.ver
 
 
 def transfer(sursa, tinta, alese, opt, progres):
@@ -185,7 +208,10 @@ def _transfer(sursa, cale, alese, opt, progres):
     src = pl.Set(sursa)
     dst = pl.Set(cale)
     if opt.get('gol'):
+        dst.pa4x = src.pa4x
         _sabloane(src, dst)
+    if src.pa4x != dst.pa4x:
+        raise ValueError('Seturile sunt de la orgi diferite: cel din care aduci e de %s, iar cel în care pui e de %s.' % (src.orga, dst.orga))
     tr = pt.Transfer(src, dst, peste=opt.get('peste', False), cu_sunete=opt.get('cu_sunete', True))
     n = len(alese)
     for k, e in enumerate(alese):

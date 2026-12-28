@@ -92,15 +92,17 @@ class Transfer:
         f, sl = self._fisier_pcm()
         rel = 'PCM/RAM%02d.PCM' % (f + 1)
         F = self.dst.fisier(rel, creeaza=True)
-        F.intrari.append(pl.Intrare(nume, 6, f, sl, 0, 0, 0, e.chunk_tip, e.chunk))
+        n = e.copie()
+        n.banca, n.slot = f, sl
+        F.intrari.append(n)
         self.dst.modificate.add(rel)
         self._pcm_marimi.setdefault(f, [0, -1])
         self._pcm_marimi[f][0] += L
         self._pcm_marimi[f][1] = sl
-        self.dst.pcm()[(f, sl)] = (nume, L, bytes(e.chunk[:8]), F.intrari[-1])
+        self.dst.pcm()[(f, sl)] = (nume, L, bytes(e.inceput()), F.intrari[-1])
         baza = (self.sfarsit + 63) // 64 * 64
         nx = pl.muta_adrese(x, baza - sk.s_baza(x))
-        nx[92], nx[93] = f, sl
+        nx[-7], nx[-6] = f, sl
         self.sfarsit = baza + L
         dk = self.dst.kmp
         dk.S.append(nx)
@@ -238,7 +240,7 @@ class Transfer:
                 if 0x14 <= b <= 0x1d:
                     r = self.pad_ref(b, sl)
                     if r:
-                        d[off], d[off + 2] = r
+                        pl.muta_pad(d, off, *r)
         return bytes(d)
 
     def pad_ref(self, banca, slot):
@@ -317,10 +319,10 @@ class Transfer:
 
     def gata(self):
         tot = self.dst.marime_pcm()
-        self.log(f'Sample-uri aduse: {pl.mb(self.adus_mb)}. Setul nou ocupă {pl.mb(tot)} din 256 MB.')
+        self.log(f'Sample-uri aduse: {pl.mb(self.adus_mb)}. Setul nou ocupă {pl.mb(tot)}{'' if self.dst.pa4x else ' din 256 MB'}.')
         if self.fara_date:
             self.log('Sample-uri fără date în setul sursă (tac și acolo), puse ca zone goale: ' + ', '.join(sorted(self.fara_date)))
-        if tot > pl.MAX_RAM:
+        if tot > pl.MAX_RAM and not self.dst.pa4x:
             self.log('ATENȚIE: setul nou trece de 256 MB, Pa3X nu-l va încărca întreg. Trebuie scos ceva.')
 
 

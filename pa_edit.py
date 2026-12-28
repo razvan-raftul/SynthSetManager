@@ -15,6 +15,13 @@ POZ_NUME = {'sunet': 2, 'style': 17, 'pad': 17}      # unde mai stă numele, în
 BANCA = {'sunet': lambda b: pl.BANCI_SUNET[b][0], 'perf': pl.banca_perf, 'style': pl.banca_style, 'pad': pl.banca_pad}
 
 
+_F4 = (0x03000000, 0x0a010000, 0x0f000008, 0x10000008, 0x11000008, 0x12000108, 0x13000008, 0x1d000008, 0x1d000008)
+_P4 = (0x08000008,) * 4 + (0x15000108,) * 4
+# STS-urile întâlnite în ritmurile de Pa4X; performance-urile au exact aceleași forme
+FORME4 = {_F4 + (0x15000108,) * 4 + (0x09010108,) * 4 + (0x22000008,), _F4 + _P4 + (0x09010108,) * 4 + (0x22000008,), _F4 + (0x14000008,) + _P4 + (0x09010008,) * 4,
+          (0x03000000, 0x0a000000, 0x0f000008, 0x10000008, 0x11000008, 0x12000108, 0x13000008) + (0x07000008,) * 4 + (0x14000008,) + (0x08000008,) * 4 + (0x15000008,) * 4 + (0x09000008,) * 4}
+
+
 class Editor:
     baza = 1
 
@@ -23,6 +30,7 @@ class Editor:
         s.id = s.cale = cale
         s.s = pl.Set(cale)
         s._ist, s._ref, s._salvat = [], [], True
+        s.tipuri = po.tipuri(s.s)
         s.harta = {'sunet': {}, 'pad': {}}     # locul de la ultima salvare -> locul de acum
         s._cache = {}
         s._refs = {}
@@ -31,11 +39,15 @@ class Editor:
         for k, f in enumerate(L):
             s.s.fisier('PCM/' + f)
             progres(10 + k * 70 // max(len(L), 1))
-        for tip, (folder, ext, _) in po.TIPURI.items():
+        for tip, (folder, ext, _) in s.tipuri.items():
             for f in s.s.lista(folder, ext):
                 F = s.s.fisier('%s/%s' % (folder, f))
                 s.s.sabloane_korf.setdefault(folder, F.korf)
         progres(85)
+        s.reindexeaza()
+        progres(100)
+
+    def reindexeaza(s):
         k = s.s.kmp
         s.mid, s.did = s.s.indexuri()
         pcm = s.s.pcm()
@@ -43,7 +55,6 @@ class Editor:
         for i, x in enumerate(k.S):
             v = pcm.get(k.s_pcm(x))
             s.marime[i] = v[1] if v and v[2] == k.s_id(x) else 0
-        progres(100)
 
     @property
     def nume_set(s):
@@ -58,12 +69,15 @@ class Editor:
     def _poza(s):
         f = {rel: [(e, e.nume, e.banca, e.slot, e.chunk) for e in F.intrari]
              for rel, F in s.s.fisiere.items() if not rel.startswith('PCM/')}
-        return f, {k: dict(v) for k, v in s.harta.items()}, set(s.s.modificate), s._salvat
+        k = s.s.kmp
+        sm = ({rel: list(F.intrari) for rel, F in s.s.fisiere.items() if rel.startswith('PCM/')}, dict(s.s.pcm()), [list(x) for x in (k.S, k.D, k.Z, k.M)])
+        return f, {k: dict(v) for k, v in s.harta.items()}, set(s.s.modificate), s._salvat, sm
 
     def _pune_poza(s, p):
-        f, h, m, sv = p
+        f, h, m, sv, (pcm, loc, K) = p
         for rel, F in s.s.fisiere.items():
             if rel.startswith('PCM/'):
+                F.intrari = list(pcm.get(rel, []))
                 continue
             F.intrari = []
             for e, e.nume, e.banca, e.slot, e.chunk in f.get(rel, []):
@@ -71,6 +85,11 @@ class Editor:
         s.harta = {k: dict(v) for k, v in h.items()}
         s.s.modificate = set(m)
         s._salvat = sv
+        k = s.s.kmp
+        if [len(x) for x in K] != [len(x) for x in (k.S, k.D, k.Z, k.M)]:
+            k.S, k.D, k.Z, k.M = [list(x) for x in K]
+            s.s._pcm = dict(loc)
+            s.reindexeaza()
 
     @contextmanager
     def actiune(s, eticheta):
@@ -104,7 +123,7 @@ class Editor:
 
     # ------------------------------------------------------------------ bănci
     def _rel(s, tip, b):
-        folder, ext, _ = po.TIPURI[tip]
+        folder, ext, _ = s.tipuri[tip]
         return '%s/%s%s' % (folder, b, ext)
 
     def _f(s, tip, b, creeaza=False):
@@ -113,6 +132,10 @@ class Editor:
     def intrari(s, tip, b, i):
         F = s._f(tip, b)
         return [e for e in F.intrari if e.slot == i] if F else []
+
+    def intrari_banca(s, b, tip='sunet'):
+        F = s._f(tip, b)
+        return F.intrari if F else []
 
     def nume(s, tip, b, i):
         return next((e.nume for e in s.intrari(tip, b, i) if e.nume), '').strip()
@@ -126,14 +149,14 @@ class Editor:
 
     def banci(s, tip):
         out = []
-        for b in po.TIPURI[tip][2]:
+        for b in s.tipuri[tip][2]:
             F = s._f(tip, b)
             n = len({e.slot for e in F.intrari}) if F else 0
-            out.append((b, '%s, %d ocupate' % ('Truse de tobe, USERDK' if b == 'USERDK' else b, n)))
+            out.append((b, '%s, %d ocupate' % ('Truse de tobe, ' + po.nume_banca(s.s, b) if b.startswith('USERDK') else b, n)))
         return out
 
     def poz(s, b, i):
-        return '%s %d' % (b, i + 1)
+        return '%s %d' % (po.nume_banca(s.s, b), i + 1)
 
     def randuri(s, tip, b):
         F = s._f(tip, b)
@@ -157,7 +180,7 @@ class Editor:
         text = text.lower()
         out = []
         for tip in tipuri:
-            for b in po.TIPURI[tip][2]:
+            for b in s.tipuri[tip][2]:
                 F = s._f(tip, b)
                 for e in sorted(F.intrari if F else [], key=lambda e: e.slot):
                     if e.nume and text in e.nume.lower():
@@ -168,8 +191,8 @@ class Editor:
         harta = {a: b for a, b in harta.items() if a != b}
         if not harta:
             return
-        if tip == 'sunet' and any((a[0] == 'USERDK') != (b[0] == 'USERDK') for a, b in harta.items()):
-            raise ValueError('Trusele de tobe stau doar în USERDK, iar sunetele doar în USER01 până la USER04.')
+        if tip == 'sunet' and any(a[0].startswith('USERDK') != b[0].startswith('USERDK') for a, b in harta.items()):
+            raise ValueError('Trusele de tobe stau doar în USERDK, iar sunetele doar în USER.')
         muta = []
         for b in {a[0] for a in harta}:
             F = s._f(tip, b)
@@ -227,7 +250,7 @@ class Editor:
             for a, b in zip(A, B):
                 if not s.e_gol(tip, *b):
                     raise ValueError('%s e ocupat.' % s.poz(*b))
-                if tip == 'sunet' and (a[0] == 'USERDK') != (b[0] == 'USERDK'):
+                if tip == 'sunet' and a[0].startswith('USERDK') != b[0].startswith('USERDK'):
                     raise ValueError('Trusele de tobe stau doar în USERDK.')
                 F = s._f(tip, b[0], True)
                 for e in s.intrari(tip, *a):
@@ -255,6 +278,51 @@ class Editor:
             e.nume = t
             s.s.modificate.add(s._rel(tip, b))
         return t
+
+    # ------------------------------------------------------------------ ritmul pe dinăuntru
+    def ritm(s, b, i):
+        import pa4_ritm
+        E = s.intrari('style', b, i)
+        d, d7 = (next((e.date() for e in E if e.tip == t), None) for t in (2, 7))
+        if not d:
+            raise ValueError('Setul are doar STS-urile acestui ritm, nu și ritmul.' if E else 'Locul e gol.')
+        return pa4_ritm.Ritm(d, d7)
+
+    def pune_ritm(s, x, R, eticheta, pregateste=None):
+        """Scrie în memorie ritmul schimbat; îl citește înapoi înainte. pregateste() = ce mai e de pus în set (sample-uri), întoarce ritmul gata."""
+        import pa4_canta
+        with s.actiune(eticheta):
+            if pregateste:
+                pregateste()
+            d = R.octeti()
+            try:
+                pa4_canta.Stil(d)
+            except ValueError:                          # rămas fără nicio notă: e voie
+                pass
+            next(e for e in s.intrari('style', *x) if e.tip == 2).pune_date(d)
+            s.s.modificate.add(s._rel('style', x[0]))
+
+    def copie_ritm(s, x, nume, loc):
+        """Același ritm pe un loc gol, cu alt nume."""
+        s.duplica('style', [x], [loc])
+        s.redenumeste('style', loc[0], loc[1], nume)
+        _, p = s._ist[-2]                               # copia și numele sunt un singur pas
+        s._ist[-2:] = [('copia ritmului', p)]
+
+    def cheia(s, b, i):
+        """Cum se scrie într-un ritm sunetul de pe locul (b, i): în date stau locurile de la ultima salvare."""
+        h = s.harta['sunet']
+        k = next((k for k, v in h.items() if v == (b, i)), None)
+        if k is None:
+            if (b, i) in h:
+                raise ValueError('Sunetul e pus pe un loc de unde ai mutat altul. Salvează întâi setul.')
+            k = (b, i)
+        return pl.BANCI_SUNET[k[0]][1:] + (k[1],)
+
+    def acum(s, msb, lsb, pc):
+        """Invers: (banca, locul) de acum, sau None dacă sunetul e din fabrică."""
+        b = pl.DUPA_MSB_LSB.get((msb, lsb))
+        return s._acum('sunet', (b, pc)) if b else None
 
     # ------------------------------------------------------------------ STS
     # Un ritm are lângă el o intrare de tip 7: 00000000 > 01000000 > antetul, setările ritmului (02000000) și patru bucăți 03000000, câte un STS.
@@ -300,7 +368,8 @@ class Editor:
         e = s._sts(b, i)
         d = e.date()
         p, q = s._bucati_sts(d)[n]
-        if s._forma_sts(x) != s._forma_sts(d[p:q]) or x[16:20] != b'\x0f\0\0\x08':
+        fx, fd = tuple(s._forma_sts(x)), tuple(s._forma_sts(d[p:q]))
+        if not (fx == fd or s.s.pa4x and {fx, fd} <= FORME4) or x[16:20] != b'\x0f\0\0\x08':
             raise ValueError('Performance-ul are alt format decât ritmul.')
         x = bytearray(x)
         cap = struct.unpack('>I', x[20:24])[0]
@@ -327,7 +396,7 @@ class Editor:
         return s.harta[tip].get(k, k)
 
     def _toate(s, progres=None):
-        L = [(tip, b) for tip in ('perf', 'style', 'pad') for b in po.TIPURI[tip][2] if s._f(tip, b)]
+        L = [(tip, b) for tip in ('perf', 'style', 'pad') for b in s.tipuri[tip][2] if s._f(tip, b)]
         for k, (tip, b) in enumerate(L):
             if progres:
                 progres(k * 100 // len(L))
@@ -392,7 +461,7 @@ class Editor:
 
     def _folosite(s):
         m = collections.defaultdict(list)
-        for b in po.TIPURI['sunet'][2]:
+        for b in s.tipuri['sunet'][2]:
             F = s._f('sunet', b)
             for e in (F.intrari if F else []):
                 ms, dr = s.legaturi(e)
@@ -409,7 +478,7 @@ class Editor:
                 for fel, n in (('ms', len(k.M)), ('tobe', len(k.D))) for i in range(n)]
 
     def cine_sample(s, key):
-        return ['%s %s %s' % ('Trusa de tobe' if b == 'USERDK' else 'Sunetul', s.poz(b, i), s.nume('sunet', b, i)) for b, i in s._folosite().get(tuple(key), [])]
+        return ['%s %s %s' % ('Trusa de tobe' if b.startswith('USERDK') else 'Sunetul', s.poz(b, i), s.nume('sunet', b, i)) for b, i in s._folosite().get(tuple(key), [])]
 
     def bucati(s, key):
         """Sample-urile unui multisample sau ale unei tobe: [(text, locul în PCM sau None)]."""
@@ -457,7 +526,7 @@ class Editor:
                 for off, x, sl in pl.refs_paduri(bytes(d)):
                     n = hp.get(('USER%02d' % (x - 0x13), sl)) if 0x14 <= x <= 0x1d else None
                     if n:
-                        d[off], d[off + 2] = pl.banca_pad(n[0]), n[1]
+                        pl.muta_pad(d, off, pl.banca_pad(n[0]), n[1])
                 gata[id(e)] = (e, e.chunk, bytes(d))
         mod = set(s.s.modificate)
         vechi = []
@@ -471,13 +540,15 @@ class Editor:
                 from kronos_lib import copiaza_folder
                 copiaza_folder(s.cale, cale_noua, lambda p: progres(60 + p * 35 // 100))
             for rel in sorted(mod):
-                c = os.path.join(dest, *rel.split('/'))
+                c = os.path.join(dest, *s.s.pe_disc(rel).split('/'))
                 tmp = c + '.nou'
                 s.s.fisiere[rel].scrie(tmp)
                 with open(tmp, 'rb') as f:
                     date = f.read()
                 os.remove(tmp)
                 scrie_sigur(c, date)
+                if not cale_noua and rel.startswith('PCM/'):
+                    s.s.fisiere[rel].recitite(c)
         except BaseException:
             for e, c in vechi:
                 e.chunk = c

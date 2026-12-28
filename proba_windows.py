@@ -1,6 +1,7 @@
 """Proba din build, pe Windows: face un set Kronos de jucărie, pornește exe-ul și îl folosește de la tastatură."""
 import json, os, shutil, struct, subprocess, sys, tempfile, time
 import glob
+import pa_edit, pa_lib as pl, pa4_ritm as r4
 import kronos_edit as ke, kronos_lib as kl, pa5_edit, pa5_lib as p5, pa5_piesa as pp, pa5_sunete as ps
 
 
@@ -99,6 +100,27 @@ def set_pa5(d, cu_ritm=False):
                 x.write(pp.Nod(b'Root', b'\1', sts_pa5('Acordeon')).octeti())
 
 
+def ritm_pa4(nume):
+    """Un ritm de Pa4 cu toba mare și fusul pe Drum, în Variațiunea 1; celelalte elemente goale."""
+    b = r4._bloc
+    sun = b(0x02000308, (bytes((127, 120, 0, 0, 0, 127)) * 2 + bytes((127, 121, 0, 0, 21, 108)) * 6).ljust(72, b'\0') + b'\1' * 8 + b'\4' * 8)
+    clip = r4._clip(2, 1536, r4._fa_ev([[0, 36, 100, 96], [768, 42, 90, 96]], 1536))
+    plin = b(0x03000008, r4._scrie(1536, [(0, bytes((9, 0x7e, 0, 4, 3, 0, 0, 0)))], b'\1\0\0'))
+    gol = b(0x03000008, r4._scrie(1536, [], b'\0'))
+    E = b''.join(b(0x03000000, b(0x01010108, b'\3\x22\x18' + bytes(24) + bytes((3 if r < 4 else 1,))) + sun + (plin if r == 0 else gol) + gol) for r in range(15))
+    return b(0x01050000, b(0x01000308, b'\0' + nume.encode().ljust(16, b'\0') + bytes(8)) + b(0x02000000, b(0x01000008, struct.pack('>HHH', 1, 1, 1)) + b(*clip)) + E)
+
+
+def set_pa4(d):
+    """Un set de Pa4X mic: un ritm și o tobă."""
+    os.makedirs(os.path.join(d, 'KEYBOARDSET'))
+    for rel, e in (('STYLE/FAVORITE01.STY', pl.Intrare('Sarba de proba', 2, pl.banca_style('FAVORITE01'), 0, 0, 0, 0, 0x06000030, pl.oc31_pack(ritm_pa4('Sarba de proba')))),
+                   ('MULTISMP/RAM.KMP', pl.Intrare('', 5, 1, 0, 5, 0, 0, 0x11050018, b'\1\3' + bytes(8)))):
+        F = pl.Fisier()
+        F.dir_nou, F.intrari = True, [e]
+        F.scrie(os.path.join(d, *rel.split('/')))
+
+
 def main(exe):
     from pywinauto import Application, keyboard
     from PIL import ImageGrab
@@ -110,9 +132,11 @@ def main(exe):
     kst = os.path.join(d, 'PROBA5.KST')
     set_pa5(kst)
     set_pa5(os.path.join(d, 'ALTUL.KST'), True)
+    pa4 = os.path.join(d, 'PROBA4.SET')
+    set_pa4(pa4)
     ap = os.path.join(d, 'appdata', 'SynthSetManager')
     os.makedirs(ap)
-    json.dump(dict(kronos_dirs=[d], pa_dirs=[], kronos_out=d, pa_out=d, kronos_set=pcg, pa_set='', pa5_dirs=[d], pa5_out=d, pa5_set=kst, tab=0), open(os.path.join(ap, 'setari.json'), 'w'))
+    json.dump(dict(kronos_dirs=[d], pa_dirs=[d], kronos_out=d, pa_out=d, kronos_set=pcg, pa_set=pa4, pa5_dirs=[d], pa5_out=d, pa5_set=kst, tab=0), open(os.path.join(ap, 'setari.json'), 'w'))
     env = dict(os.environ, APPDATA=os.path.join(d, 'appdata'), SSM_FARA_SUNET='1')
     if os.path.exists('sunete.sf2'):
         os.makedirs(os.path.join(d, 'appdata', 'SynthSetManager'), exist_ok=True)
@@ -258,7 +282,14 @@ def main(exe):
         assert os.listdir(os.path.join(c5, 'KEYBOARDSET')) == ['Local01'] and x.foldere()[0][:2] == ('Piano', 'HORE') and '\\Local01\\' in x.m['pref'][0]
         assert pa5_edit.Editor(kst).lista(0) == ['Hora 01', 'Hora 02', 'Hora 03'], 'setul Pa5 încărcat s-a schimbat'
         assert glob.glob(os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), '**', '*portaudio*.dll'), recursive=True), 'lipsește PortAudio'
-        T('^2'); time.sleep(1); T('%9'); time.sleep(1); T('^4'); time.sleep(1); ImageGrab.grab().save('proba.png')
+        # Pa4: același tab, pe un set de Pa4X
+        T('^2'); time.sleep(2); T('%0'); time.sleep(1.5); r, e, q = viz(); print('schimbă Pa4:', titlu(), rand(r), rand(e)[:5], rand(q)); assert rand(r) == ['1, Sarba de proba'] and rand(e)[4] == 'Intro 1, gol' and rand(q)[0].startswith('Drum, 2 note')
+        r.set_focus(); T('{HOME}'); T('{ENTER}'); T('{HOME}'); T('{ENTER}'); T('{HOME}'); T('{ENTER}'); time.sleep(1); T('nota{SPACE}36'); T('{ENTER}'); time.sleep(1); T('{ENTER}'); time.sleep(1)
+        T('{SPACE}'); T('{DOWN}'); T('3'); T('{ENTER}'); time.sleep(1.5); print(rand(q)[0], '|', sb()); assert 'o bătaie' in sb()
+        e.set_focus(); T('{HOME}'); T('^c'); T('{DOWN 4}'); T('^v'); time.sleep(1); print(rand(e)[4], sb()); assert rand(e)[4] == 'Intro 1, o măsură'
+        T('^s'); time.sleep(1.5); c4 = json.load(open(os.path.join(ap, 'setari.json'), encoding='utf-8'))['pa_set']; q = pa_edit.Editor(c4).ritm('FAVORITE01', 0); print('ritm Pa4 salvat:', c4, r4.note(q.pdc(0, 'Drum')))
+        assert sorted(n[:3] for n in r4.note(q.pdc(0, 'Drum'))) == [[96, 36, 120], [768, 42, 90]] and r4.note(q.pdc(4, 'Drum')) == r4.note(q.pdc(0, 'Drum'))
+        T('%9'); time.sleep(1); T('^4'); time.sleep(1); ImageGrab.grab().save('proba.png')
         assert p.poll() is None and not os.path.exists(os.path.join(ap, 'erori.txt')), open(os.path.join(ap, 'erori.txt'), encoding='utf-8').read()
         w.close(); time.sleep(2)
         print('PROBA OK')

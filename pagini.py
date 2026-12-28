@@ -457,7 +457,7 @@ class Sampleuri(Pagina):
                 t += ', liber %s' % kl.mb(liber_kronos() - ocupat)
             s.total.SetValue(t + '; nefolosite %s' % kl.mb(sum(x[2] for x in T if not x[3])))
         else:
-            s.total.SetValue('%s din 256 MB' % kl.mb(s.ed.s.marime_pcm()))
+            s.total.SetValue(kl.mb(s.ed.s.marime_pcm()) + ('' if s.ed.s.pa4x else ' din 256 MB'))
 
     def cine(s):
         k = s.ales()
@@ -639,7 +639,7 @@ class Adu(Pagina):
             s.unde.Set(L)
             s.unde.SetSelection(L.index('U-A') if 'U-A' in L else 0)
         else:
-            s.unde.Set(['Aceeași bancă'] + po.TIPURI[s.tip()][2])
+            s.unde.Set(['Aceeași bancă'] + s.ed.tipuri[s.tip()][2])
             s.unde.SetSelection(0)
 
     def banci(s):

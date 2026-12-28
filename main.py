@@ -9,7 +9,7 @@ from setlist import SetListuri
 from sts import Sts
 from foldere import Foldere5
 from asculta import Asculta
-from parti import Parti
+from parti import Parti, Parti4
 
 COPII_KRONOS = os.path.join(DATE, 'copii de pe Kronos')
 FELURI = (('kronos', 'Kronos'), ('pa', 'Pa4'), ('pa5', 'Pa5'))
@@ -80,8 +80,8 @@ class Sectiune(wx.Panel):
         if fel == 'pa5':
             P.append(('Foldere', lambda: Foldere5(s.nb, s)))
         P.append(('Ascultă', lambda: Asculta(s.nb, s)))
-        if fel == 'pa5':
-            P.append(('Schimbă ritmul', lambda: Parti(s.nb, s)))
+        if fel != 'kronos':
+            P.append(('Schimbă ritmul', lambda: (Parti if fel == 'pa5' else Parti4)(s.nb, s)))
         for n, f in P:
             s.nb.AddPage(f(), n)
         s.nb.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, lambda e: (e.Skip(), s.arata()))
@@ -490,12 +490,12 @@ class Cadru(wx.Frame):
                        (None, None), ('&Caută în set…\tCtrl+F', c('cauta'))])
         m('&Taburi', [('%s\tCtrl+%d' % (n, k + 1), lambda k=k: s.tab(k)) for k, n in enumerate([n for _, n in FELURI] + ['Setări'])])
         s.SetMenuBar(mb)
-        # Alt+1, Alt+2… = taburile din secțiune
+        # Alt+1, Alt+2… = taburile din secțiune; Alt+0 = al zecelea
         A_ = []
-        for k in range(9):
+        for k in range(10):
             i = wx.NewIdRef()
             s.Bind(wx.EVT_MENU, lambda e, k=k: s.subtab(k), id=i)
-            A_.append((wx.ACCEL_ALT, ord('1') + k, i))
+            A_.append((wx.ACCEL_ALT, ord('1') + k if k < 9 else ord('0'), i))
         s.SetAcceleratorTable(wx.AcceleratorTable(A_))
 
     def cauta_kronos(s, tacut=True):

@@ -20,7 +20,7 @@ def analiza(cale):
 
     tot_pcm = s.marime_pcm()
     w(f'Setul {s.nume}')
-    w(f'Sample-uri în RAM: {len(k.S)}, ocupă {pl.mb(tot_pcm)} din 256 MB, liber {pl.mb(max(0, pl.MAX_RAM - tot_pcm))}.')
+    w(f'Sample-uri în RAM: {len(k.S)}, ocupă {pl.mb(tot_pcm)}' + ('.' if s.pa4x else f' din 256 MB, liber {pl.mb(max(0, pl.MAX_RAM - tot_pcm))}.'))
     w(f'Multisample-uri: {len(k.M)}, sample-uri de tobe: {len(k.D)}.')
     w('')
 

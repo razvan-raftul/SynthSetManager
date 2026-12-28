@@ -1,4 +1,4 @@
-"""pa_lib – citirea și scrierea fișierelor din seturile Korg Pa3X (refăcut în oct. 2026).
+"""pa_lib – citirea și scrierea fișierelor din seturile Korg Pa3X și Pa4X (refăcut în oct. 2026; Pa4X din 28 dec. 2026).
 
 Ce știe:
   containerul KORF (toate fișierele din set), cu directorul vechi (05000018) și cel nou (05010018);
@@ -7,6 +7,8 @@ Ce știe:
   referințele: sunet -> multisample/sample de tobe (după ID de 8 octeți),
                performance/STS/style/pad -> sunet (MSB/LSB/PC), performance/STS -> pad.
 Formatul e descris pe larg în CITESTE-MA.md.
+Pa4X față de Pa3X: folderul KEYBOARDSET în loc de PERFORM, trusele în USERDK01-03 (aici prima se numește tot USERDK), RAM.KMP cu versiunea 01 03 și
+  sample-uri de 111 octeți în loc de 99 (12 în plus înaintea numelui, adresele toate ff), directorul nou, cu sumă la capătul fiecărei intrări.
 """
 import os
 import struct
@@ -216,6 +218,9 @@ INDEX_TYPE = 0xfe000018
 class Intrare:
     """O intrare din fișier: nume, tip, bancă, slot, versiune + bucata de date (cum e pe disc)."""
 
+    lenes = None                    # (calea, locul, lungimea): bucata mare rămâne pe disc până e nevoie de ea
+    antet = None                    # octeții din directorul nou, fără lungime și sumă
+
     def __init__(self, nume, tip, banca, slot, ver=0, x6=0, x7=0, chunk_tip=0, chunk=b'', coada=b''):
         self.nume = nume
         self.tip = tip
@@ -226,7 +231,27 @@ class Intrare:
         self.x7 = x7
         self.chunk_tip = chunk_tip
         self.chunk = chunk          # conținutul bucății (adesea 'OC31...')
-        self.coada = coada          # cei 4 octeți de la capătul intrării noi (păstrați)
+        self.coada = coada
+
+    @property
+    def chunk(self):
+        if self.lenes:
+            cale, p, n = self.lenes
+            with open(cale, 'rb') as f:
+                f.seek(p)
+                return f.read(n)
+        return self._chunk
+
+    @chunk.setter
+    def chunk(self, c):
+        self._chunk, self.lenes = c, None
+
+    @property
+    def marime(self):
+        return self.lenes[2] if self.lenes else len(self._chunk)
+
+    def inceput(self, n=8):
+        return self._chunk[:n]      # la cele rămase pe disc, _chunk ține primii octeți
 
     def date(self):
         if self.chunk[:4] == b'OC31':
@@ -240,8 +265,34 @@ class Intrare:
             self.chunk = bytes(d)
 
     def copie(self):
-        return Intrare(self.nume, self.tip, self.banca, self.slot, self.ver, self.x6, self.x7,
-                       self.chunk_tip, self.chunk, self.coada)
+        n = Intrare(self.nume, self.tip, self.banca, self.slot, self.ver, self.x6, self.x7,
+                    self.chunk_tip, self._chunk, self.coada)
+        n.lenes, n.antet = self.lenes, self.antet
+        return n
+
+    def antet_nou(self):
+        """Intrarea pentru directorul nou: cea citită, cu numele, locul și versiunea de acum, sau una făcută de la zero."""
+        x = self.nume.encode('utf8')[:27].decode('utf8', 'ignore').encode('utf8')
+        C = []
+        if self.antet:
+            q = 2
+            for _ in range(struct.unpack('>H', self.antet[:2])[0]):
+                k, n = struct.unpack('>HH', self.antet[q:q + 4])
+                C.append([k, self.antet[q + 4:q + 4 + n]])
+                q += 4 + n
+        else:
+            import datetime
+            a = datetime.datetime.now()
+            C = [[2, bytes(28)], [0, b''], [1, b'']] + ([[4, bytes(self.inceput())]] if self.tip == 6 else []) + [
+                [5, bytes((a.year // 100, a.year % 100, a.month, a.day, a.hour, a.minute, a.second))], [6, b'Z110A ORT v3.0.0']]
+        for c in C:
+            if c[0] == 2 and c[1].split(b'\0')[0] != x:
+                c[1] = x.ljust(max(28, len(c[1])), b'\0')
+            elif c[0] == 0:
+                c[1] = bytes((self.tip, self.banca, self.slot)) + c[1][3:]
+            elif c[0] == 1:
+                c[1] = bytes((self.ver, self.x6)) + c[1][2:]
+        return struct.pack('>H', len(C)) + b''.join(struct.pack('>HH', k, len(v)) + v for k, v in C)
 
     def __repr__(self):
         return f'<{self.nume!r} tip {self.tip} banca {self.banca:#x} slot {self.slot}>'
@@ -268,14 +319,21 @@ class Fisier:
             self.citeste(cale)
 
     def citeste(self, cale):
-        b = open(cale, 'rb').read()
-        t, s = struct.unpack('>II', b[:8])
-        if t != HDR_TYPE:
-            raise ValueError(f'{cale}: nu e fișier Korg (antet {t:08x})')
         dirs = []
         datas = []
-        for p, t, s in _walk(b, 8, 8 + s):
-            c = b[p + 8:p + 8 + s]
+        mare = cale.upper().endswith('.PCM')        # sample-urile rămân pe disc: un set de Pa4X are și peste 1 GB
+        with open(cale, 'rb') as f:
+            t, s = struct.unpack('>II', f.read(8).ljust(8, b'\0'))
+            if t != HDR_TYPE:
+                raise ValueError(f'{cale}: nu e fișier Korg (antet {t:08x})')
+            L, p, sf = [], 8, 8 + s
+            while p + 8 <= sf:
+                t, s = struct.unpack('>II', f.read(8).ljust(8, b'\0'))
+                lenes = (cale, p + 8, s) if mare and s > 4096 and t not in (KORF_TYPE, DIR_OLD, DIR_NEW, INDEX_TYPE) else None
+                L.append((t, f.read(66 if lenes else s), lenes))
+                p += 8 + s
+                f.seek(p)
+        for t, c, lenes in L:
             if t == KORF_TYPE:
                 self.korf = c
             elif t == DIR_OLD:
@@ -292,11 +350,20 @@ class Fisier:
             elif t == INDEX_TYPE:
                 pass
             else:
-                datas.append((t, c))
+                datas.append((t, c, lenes))
         if len(dirs) != len(datas):
             raise ValueError(f'{cale}: {len(dirs)} nume dar {len(datas)} bucăți de date')
-        for (nm, tip, banca, slot, ver, x6, x7, coada), (t, c) in zip(dirs, datas):
-            self.intrari.append(Intrare(nm, tip, banca, slot, ver, x6, x7, t, c, coada))
+        for (nm, tip, banca, slot, ver, x6, x7, antet), (t, c, lenes) in zip(dirs, datas):
+            e = Intrare(nm, tip, banca, slot, ver, x6, x7, t, c)
+            e.antet, e.lenes = antet or None, lenes
+            self.intrari.append(e)
+
+    def recitite(self, cale):
+        """După ce fișierul a fost scris peste cel vechi: bucățile rămase pe disc sunt acum în alt loc."""
+        n = Fisier(cale)
+        for a, b in zip(self.intrari, n.intrari):
+            if b.lenes:
+                a._chunk, a.lenes = b._chunk, b.lenes
 
     @staticmethod
     def _intrare_noua(e):
@@ -309,21 +376,33 @@ class Fisier:
             v = e[q + 4:q + 4 + L]
             q += 4 + L
             if tag == 2:
-                nume = v.split(b'\0')[0].decode('latin1')
+                v = v.split(b'\0')[0]
+                try:
+                    nume = v.decode('utf8')
+                except UnicodeDecodeError:
+                    nume = v.decode('latin1')
             elif tag == 0:
                 tip, banca, slot = v[0], v[1], v[2]
             elif tag == 1:
                 ver, x6 = v[0], (v[1] if len(v) > 1 else 0)
-        return (nume, tip, banca, slot, ver, x6, 0, e[q:])
+        return (nume, tip, banca, slot, ver, x6, 0, e[:q])
 
     def scrie(self, cale):
-        """Scrie mereu cu directorul vechi (îl citesc toate versiunile de Pa3X)."""
+        """Cu directorul cu care a fost citit (cel vechi la Pa3X, cel nou la Pa4X)."""
         parts = [struct.pack('>II', KORF_TYPE, len(self.korf)) + self.korf]
         dd = b''.join(e.nume.encode('latin1', 'replace')[:16].ljust(16, b'\0') +
                       bytes((0, 0, e.tip, e.banca, e.slot, e.ver, e.x6, e.x7)) for e in self.intrari)
-        parts.append(struct.pack('>II', DIR_OLD, len(dd)) + dd)
+        if self.dir_nou:
+            from pa5_lib import suma
+            dd = b''
+            for e in self.intrari:
+                x = e.antet_nou()
+                x = struct.pack('>H', len(x) + 4) + x
+                dd += x + struct.pack('>I', suma(x))
+        parts.append(struct.pack('>II', DIR_NEW if self.dir_nou else DIR_OLD, len(dd)) + dd)
         for e in self.intrari:
-            parts.append(struct.pack('>II', e.chunk_tip, len(e.chunk)) + e.chunk)
+            c = e.chunk
+            parts.append(struct.pack('>II', e.chunk_tip, len(c)) + c)
         # indexul de la final: offseturile bucăților începând cu directorul
         off = 8 + len(parts[0])
         offs = []
@@ -386,15 +465,19 @@ class KMP:
         self.S, self.D, self.Z, self.M = [], [], [], []
         if d is not None:
             self.ver = d[:2]
-            if self.ver == b'\x01\x03':
-                raise ValueError('Setul e de Pa4X. Aici se deschid deocamdată doar seturi de Pa3X.')
+            if self.ver not in (b'\x00\x03', b'\x01\x03'):
+                raise ValueError('Setul e de la o orgă pe care nu o cunosc.')
             ns, nd, nz, nm = struct.unpack('>HHHH', d[2:10])
             p = 10
-            for lst, n, L in ((self.S, ns, SAMPLE_LEN), (self.D, nd, DRUM_LEN), (self.Z, nz, ZONA_LEN), (self.M, nm, MS_LEN)):
+            for lst, n, L in ((self.S, ns, SAMPLE_LEN + (12 if self.pa4x else 0)), (self.D, nd, DRUM_LEN), (self.Z, nz, ZONA_LEN), (self.M, nm, MS_LEN)):
                 for _ in range(n):
                     lst.append(bytearray(d[p:p + L])); p += L
             if p != len(d):
                 raise ValueError('RAM.KMP: lungime neașteptată')
+
+    @property
+    def pa4x(self):
+        return self.ver == b'\x01\x03'
 
     def bytes(self):
         return (self.ver + struct.pack('>HHHH', len(self.S), len(self.D), len(self.Z), len(self.M)) +
@@ -402,13 +485,13 @@ class KMP:
 
     # --- câmpuri
     @staticmethod
-    def s_id(s): return bytes(s[84:92])
+    def s_id(s): return bytes(s[-15:-7])
     @staticmethod
-    def s_nume(s): return nume_din(bytes(s[68:84]))
+    def s_nume(s): return nume_din(bytes(s[-31:-15]))
     @staticmethod
-    def s_pcm(s): return s[92], s[93]
+    def s_pcm(s): return s[-7], s[-6]
     @staticmethod
-    def s_baza(s): return struct.unpack('>I', s[7:11])[0]
+    def s_baza(s): return struct.unpack('>I', s[7:11])[0] if len(s) == SAMPLE_LEN else 0
     @staticmethod
     def d_id(x): return bytes(x[40:48])
     @staticmethod
@@ -443,6 +526,8 @@ class KMP:
 
 def muta_adrese(s, delta):
     s = bytearray(s)
+    if len(s) != SAMPLE_LEN:        # la Pa4X nu sunt adrese
+        return s
     for o in ADRESE:
         v = struct.unpack('>I', s[o:o + 4])[0]
         s[o:o + 4] = struct.pack('>I', (v + delta) & 0xffffffff)
@@ -454,6 +539,8 @@ def muta_adrese(s, delta):
 BANCI_SUNET = {  # fișier -> (octet bancă în director, MSB, LSB)
     'USER01': (0x09, 121, 64), 'USER02': (0x0a, 121, 65), 'USER03': (0x0c, 121, 66),
     'USER04': (0x0d, 121, 67), 'USERDK': (0x0b, 120, 64),
+    # doar la Pa4X:
+    'USER05': (0x18, 121, 68), 'USER06': (0x19, 121, 69), 'USERDK02': (0x14, 120, 65), 'USERDK03': (0x1a, 120, 66),
 }
 DUPA_MSB_LSB = {(v[1], v[2]): k for k, v in BANCI_SUNET.items()}
 MAX_RAM = 256 * 1024 * 1024
@@ -461,15 +548,15 @@ MAX_RAM = 256 * 1024 * 1024
 
 def banca_pad(nume):          # USER01.PAD -> 0x14, LOCAL04.PAD -> 0x21
     n = int(nume[-2:])
-    return (0x13 if nume.startswith('USER') else 0x1d) + n
+    return (0x13 if nume.startswith('USER') else -1 if nume.startswith('BANK') else 0x1d) + n
 
 
 def banca_style(nume):        # FAVORITE01 -> 0x14, USER01 -> 0x11 (văzut în setul Mugurel)
-    return (0x10 if nume.upper().startswith('USER') else 0x13) + int(nume[-2:])
+    return (0x10 if nume.upper().startswith('USER') else -1 if nume.upper().startswith('BANK') else 0x13) + int(nume[-2:])
 
 
-def banca_perf(nume):         # BANK01 -> 0
-    return int(nume[-2:]) - 1
+def banca_perf(nume):         # BANK01 -> 0, USER01 (Pa4X) -> 0x0b
+    return int(nume[-2:]) + (0x0a if nume.upper().startswith('USER') else -1)
 
 
 def mb(n):
@@ -487,22 +574,40 @@ class Set:
         self.modificate = set()
         self.sablon_kmp = None       # (tip, bancă, slot, ver, chunk_tip, korf) luat din sursă pentru un set gol
         self.sabloane_korf = {}      # folder -> korf luat din sursă
+        self.pa4x = os.path.isdir(os.path.join(cale, 'KEYBOARDSET'))
+        if not self.pa4x and not os.path.isdir(os.path.join(cale, 'PERFORM')):
+            f = self.fisier('MULTISMP/RAM.KMP')
+            self.pa4x = bool(f and f.intrari and f.intrari[0].date()[:2] == b'\x01\x03')
+
+    @property
+    def orga(self):
+        return 'Pa4X' if self.pa4x else 'Pa3X'
+
+    def pe_disc(self, rel):
+        """Calea adevărată: la Pa4X performance-urile stau în KEYBOARDSET, iar prima bancă de truse e USERDK01."""
+        if self.pa4x:
+            if rel.startswith('PERFORM/'):
+                rel = 'KEYBOARDSET/' + rel[8:]
+            elif rel == 'SOUND/USERDK.PCG':
+                rel = 'SOUND/USERDK01.PCG'
+        return rel
 
     # --- fișiere
     def lista(self, folder, ext):
-        d = os.path.join(self.cale, folder)
+        d = os.path.join(self.cale, 'KEYBOARDSET' if self.pa4x and folder == 'PERFORM' else folder)
         if not os.path.isdir(d):
             return []
-        return sorted(f for f in os.listdir(d) if f.upper().endswith(ext))
+        return sorted('USERDK.PCG' if self.pa4x and f.upper() == 'USERDK01.PCG' else f for f in os.listdir(d) if f.upper().endswith(ext))
 
     def fisier(self, rel, creeaza=False):
         rel = rel.replace('\\', '/')
         if rel not in self.fisiere:
-            p = os.path.join(self.cale, *rel.split('/'))
+            p = os.path.join(self.cale, *self.pe_disc(rel).split('/'))
             if os.path.exists(p):
                 self.fisiere[rel] = Fisier(p)
             elif creeaza:
                 self.fisiere[rel] = Fisier()
+                self.fisiere[rel].dir_nou = self.pa4x
                 k = self.sabloane_korf.get(rel.split('/')[0])
                 if k:
                     self.fisiere[rel].korf = k
@@ -530,7 +635,7 @@ class Set:
                 n = int(fn[3:5]) - 1
                 f = self.fisier('PCM/' + fn)
                 for e in f.intrari:
-                    self._pcm[(n, e.slot)] = (e.nume, len(e.chunk), bytes(e.chunk[:8]), e)
+                    self._pcm[(n, e.slot)] = (e.nume, e.marime, bytes(e.inceput()), e)
         return self._pcm
 
     def marime_pcm(self):
@@ -601,6 +706,10 @@ class Set:
                     tot += v[1]
         return tot
 
+    def pune_kmp(self):
+        e = self.fisier('MULTISMP/RAM.KMP').intrari[0]
+        e.chunk = oc31_pack(self.kmp.bytes()) if e.chunk_tip & 0x20 else self.kmp.bytes()
+
     # --- salvare
     def salveaza(self, cale_noua=None):
         """Scrie fișierele modificate. cale_noua = alt folder (setul vechi rămâne neatins)."""
@@ -617,9 +726,12 @@ class Set:
                     f.intrari.append(Intrare('RAM', 5, 1, 0, 3, 0, 0, 0x11030038, b''))
                 self.fisiere['MULTISMP/RAM.KMP'] = f
                 self._kmp_f = f
-            f.intrari[0].chunk = oc31_pack(self.kmp.bytes())
+            self.pune_kmp()
         for rel in sorted(self.modificate):
-            self.fisiere[rel].scrie(os.path.join(dest, *rel.split('/')))
+            c = os.path.join(dest, *self.pe_disc(rel).split('/'))
+            self.fisiere[rel].scrie(c)
+            if not cale_noua and rel.startswith('PCM/'):
+                self.fisiere[rel].recitite(c)
         return sorted(self.modificate)
 
 
@@ -630,9 +742,9 @@ def refs_sunete(d):
     decomprimat: [(offset, MSB, LSB, PC)]."""
     out = []
     for adanc, t, p, c in arbore(d):
-        if t == 0x09000008 and len(c) == 242:
+        if t >> 24 == 9 and t & 0xff == 8 and len(c) in (242, 382):
             out.append((p + 12, c[12], c[13], c[15]))
-        elif t in (0x02000308, 0x02000208) and len(c) >= 48:
+        elif t in (0x02000408, 0x02000308, 0x02000208) and len(c) >= 48:
             for k in range(8):
                 out.append((p + 6 * k + 1, c[6 * k + 1], c[6 * k + 2], c[6 * k + 3]))
     return [r for r in out if (r[1], r[2]) in DUPA_MSB_LSB]
@@ -642,9 +754,9 @@ def refs_sunete_poz(d):
     """Ca refs_sunete, plus unde stă PC-ul: la performance și STS la +3 față de MSB, la style și pad la +2."""
     out = []
     for adanc, t, p, c in arbore(d):
-        if t == 0x09000008 and len(c) == 242:
+        if t >> 24 == 9 and t & 0xff == 8 and len(c) in (242, 382):
             out.append((p + 12, c[12], c[13], c[15], p + 15))
-        elif t in (0x02000308, 0x02000208) and len(c) >= 48:
+        elif t in (0x02000408, 0x02000308, 0x02000208) and len(c) >= 48:
             for k in range(8):
                 out.append((p + 6 * k + 1, c[6 * k + 1], c[6 * k + 2], c[6 * k + 3], p + 6 * k + 3))
     return [r for r in out if (r[1], r[2]) in DUPA_MSB_LSB]
@@ -657,3 +769,13 @@ def refs_paduri(d):
         if t == 0x08000008 and len(c) == 19 and c[4] == 0x09 and c[5] != 0xff:
             out.append((p + 5, c[5], c[7]))
     return out
+
+
+def muta_pad(d, off, banca, slot):
+    """Schimbă în datele d (bytearray) o referință găsită de refs_paduri; la Pa4X și în copia cu nume dinaintea ei."""
+    d[off], d[off + 2] = banca, slot
+    p = off - 13                    # începutul înregistrării 08000008
+    for n in range(40, 200):
+        q = p - 8 - n
+        if q >= 0 and bytes(d[q:q + 8]) == struct.pack('>II', 0x08000100, n) and d[q + 24] == 9:
+            d[q + 25], d[q + 26] = slot, banca

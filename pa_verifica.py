@@ -66,8 +66,8 @@ def verifica(cale):
     if orfane:
         w(f'De curățat: {len(orfane)} sample-uri în PCM pe care RAM.KMP nu le folosește, {pl.mb(sum(v[1] for v in orfane))}.')
     tot = s.marime_pcm()
-    w(f'Sample-uri: {len(k.S)}, {pl.mb(tot)} din 256 MB.')
-    if tot > pl.MAX_RAM:
+    w(f'Sample-uri: {len(k.S)}, {pl.mb(tot)}{'' if s.pa4x else ' din 256 MB'}.')
+    if tot > pl.MAX_RAM and not s.pa4x:
         erori += 1; w('EROARE: setul trece de 256 MB.')
     # 5. referințe goale
     are = {(fn, e.slot) for fn, e in s.sunete()}
