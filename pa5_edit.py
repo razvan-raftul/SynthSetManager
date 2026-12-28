@@ -496,6 +496,38 @@ class Editor:
         s._pas('piesa nouă', f)
         return nume
 
+    # ------------------------------------------------------------------ schimbarea unui ritm (pa5_ritm.py)
+    def pune_ritm(s, x, R, eticheta, fisiere=None):
+        """Scrie în memorie ritmul schimbat (și sunetele noi). Îl citește înapoi înainte."""
+        import pa5_canta
+        d = R.octeti()
+        pa5_canta.Stil(d)
+        noi = dict(fisiere or {})
+        noi[s.rel(x)] = d
+
+        def f():
+            s.m['fis'] = dict(s.m['fis'])
+            s.m['fis'].update(noi)
+        s._pas(eticheta, f)
+
+    def copie_ritm(s, x, nume):
+        """Același ritm, cu alt nume, în același folder. Întoarce calea lui."""
+        nume = curata_nume(nume).strip()
+        if not nume or any(c in nume for c in '<>:"/\\|?*%'):
+            raise ValueError('Numele acesta nu e bun.')
+        if len(nume) > 27:
+            raise ValueError('Numele poate avea cel mult 27 de litere.')
+        n = '%s/%s.stg' % (x.rsplit('/', 1)[0], nume)
+        if n.upper() in {y.upper() for y in s.fisiere('STYLE', '.STG')}:
+            raise ValueError('Există deja un ritm cu numele %s.' % nume)
+        d = s.octeti(x)
+
+        def f():
+            s.m['fis'] = dict(s.m['fis'])
+            s.m['fis'][n] = d
+        s._pas('copia ritmului', f)
+        return n
+
     # ------------------------------------------------------------------ STS-uri
     def performance_uri(s):
         """[(eticheta, calea relativă)] cele din set (cele din fabrică nu au fișier, deci nu se pot pune)"""

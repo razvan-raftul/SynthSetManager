@@ -39,6 +39,10 @@ def sts_pa5(nume):
     return [pp.Nod(b'Branch', b'Main.ssn', [F('SessionDescription.xml', '<SESSION/>')]), F('ClipDescription.xml', '<CLIP nume="%s"/>' % nume)]
 
 
+CLIP_TOBE = '<CLIP>\n  <PARAMS>\n    <Loop number="-1" length="-1"/>\n    <Pattern type="Drum"/>\n    <DrumMap table="0" kick="0" snare="0"/>\n    <ORIGINAL_CHORD/>\n    <CHORD_TABLE>\n      <Maj cv="1"/>\n    </CHORD_TABLE>\n  </PARAMS>\n</CLIP>\n'
+SCENA = '<SCENE>\n  <RESOURCE name="Drum.pdc" type="PadClip" track="2"/>\n  <PARAMS>\n    <TimeSignature numerator="4" denominator="2" beatsubdivisions="1"/>\n  </PARAMS>\n</SCENE>\n'
+
+
 def ritm_pa5(program):
     """Un .stg mic: o singură variațiune, cu tobe din USERDK01."""
     N = lambda n, *c: pp.Nod(b'Branch', n.encode(), list(c))
@@ -48,7 +52,7 @@ def ritm_pa5(program):
     note = pp.pista_noua([(1536, 0x90, b'\x24\x64'), (200, 0x80, b'\x24\0'), (184, 0x90, b'\x26\x64'), (200, 0x80, b'\x26\0'), (952, 0xff, b'\x2f\0')])[14:]
     tobe = tobe[:8] + struct.pack('>HHH', 1, 2, 384) + tobe[14:] + note
     res = lambda *L: '<SESSION>\n' + ''.join('  <RESOURCE %s/>\n' % x for x in L) + '  <PARAMS>\n    <NextClips/>\n    <NextScenes/>\n  </PARAMS>\n</SESSION>\n'
-    stc = N('R.stc', N('Main.ssn', N('Var1.scn', N('Drum.pdc', F('Main.mid', tobe))), F('SessionDescription.xml', res('scenenum="1" role="0" name="Var1.scn"'))),
+    stc = N('R.stc', N('Main.ssn', N('Var1.scn', N('Drum.pdc', F('Main.mid', tobe), F('ClipDescription.xml', CLIP_TOBE)), F('SceneDescription.xml', SCENA)), F('SessionDescription.xml', res('scenenum="4" role="0" name="Var1.scn"'))),
             F('MFX.mid', mid((0, 0xf0, bytes((11,)) + bytes.fromhex('427f780210000001007ff7')))), F('ClipDescription.xml', '<CLIP><Initial styleelement="0" variation="0"/></CLIP>'))
     ssn = N('Main.ssn', N('SongStyle1.scn', stc), N('PadSet1.scn', F('SceneDescription.xml', '<SCENE/>')), *[N('KbdSet%d.scn' % k, N('STS %d.ksc' % k, *sts_pa5('STS %d' % k)),
                 F('SceneDescription.xml', '<SCENE>\n  <RESOURCE name="STS %d.ksc" type="KeyboardSetClip" track="21"/>\n</SCENE>\n' % k)) for k in range(1, 5)],
@@ -237,9 +241,18 @@ def main(exe):
         T('a'); time.sleep(.6); T('x'); time.sleep(.5); print(sb()); assert 'Octava 5' in sb()
         ImageGrab.grab().save('proba.png'); T('{SPACE}'); time.sleep(1); print(titlu()); assert titlu() == '01.Hora mare, oprit'
         T('{ESC}'); time.sleep(1)
+        # Schimbă ritmul: pe Drum scot bătaia de pe primul pas și pun una tare pe al doilea
+        w.set_focus(); T('%9'); time.sleep(1.5); r, e, q = viz(); print('schimbă:', rand(r), rand(e)[:5], rand(q)); assert rand(r) == ['1, 01.Hora mare'] and rand(e)[0].startswith('Variațiunea 1, ') and rand(e)[4] == 'Intro 1, nu există'
+        assert rand(q)[1].startswith('Drum, 2 note')
+        r.set_focus(); T('{ENTER}'); T('{HOME}'); T('{ENTER}'); T('{HOME}{DOWN}'); T('{ENTER}'); time.sleep(1); T('nota{SPACE}36'); T('{ENTER}'); time.sleep(1); T('{ENTER}'); time.sleep(1)
+        T('{SPACE}'); T('{DOWN}'); T('3'); ImageGrab.grab().save('proba.png'); T('{ENTER}'); time.sleep(1.5); print(rand(q)[1], '|', sb()); assert 'o bătaie' in sb()
+        e.set_focus(); T('{HOME}'); T('^c'); T('{DOWN 4}'); T('^v'); time.sleep(1); print(rand(e)[4], sb()); assert rand(e)[4].startswith('Intro 1, ') and 'nu există' not in rand(e)[4]
         T('%5'); time.sleep(1); T('^s'); time.sleep(1.5); print('titlu:', titlu()); assert 'nesalvat' not in titlu()
         c5 = json.load(open(os.path.join(ap, 'setari.json'), encoding='utf-8'))['pa5_set']; print('copia Pa5:', c5)
         x = pa5_edit.Editor(c5); assert x.lista(0) == ['Hora 02', 'Hora 01', 'Hora 03', 'Hora 14', 'Hora mea'] and p5.nume_cale(x.m['pref'][0]) == 'Acordeon' and p5.nume_cale(x.m['matrix'][0][1][0]) == 'Tambal' and not x.verifica() and x.sunete().total() > 300000 and x.sunete_din('STYLE/HORE/01.Hora mare.stg') == {('USERDK01', 5)}
+        import pa5_ritm as pr
+        q = pr.Ritm(x.octeti('STYLE/HORE/01.Hora mare.stg')); print('ritm salvat:', pr.note(q.pdc(0, 'Drum')), sorted(q.r.roluri))
+        assert [n[:3] for n in sorted(pr.note(q.pdc(0, 'Drum'))) if n[1] == 36] == [[96, 36, 120]] and pr.note(q.pdc(4, 'Drum')) == pr.note(q.pdc(0, 'Drum'))
         print('STS salvate:', x.sts('style', 'STYLE/HORE/01.Hora mare.stg'), x.sts('piesa', 'Hora mea'))
         assert x.sts('style', 'STYLE/HORE/01.Hora mare.stg') == x.sts('piesa', 'Hora mea') == ['STS 1', 'Acordeon', 'STS 3', 'STS 4']
         assert os.listdir(os.path.join(c5, 'KEYBOARDSET')) == ['Local01'] and x.foldere()[0][:2] == ('Piano', 'HORE') and '\\Local01\\' in x.m['pref'][0]

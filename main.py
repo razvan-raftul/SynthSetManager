@@ -9,6 +9,7 @@ from setlist import SetListuri
 from sts import Sts
 from foldere import Foldere5
 from asculta import Asculta
+from parti import Parti
 
 COPII_KRONOS = os.path.join(DATE, 'copii de pe Kronos')
 FELURI = (('kronos', 'Kronos'), ('pa', 'Pa4'), ('pa5', 'Pa5'))
@@ -79,6 +80,8 @@ class Sectiune(wx.Panel):
         if fel == 'pa5':
             P.append(('Foldere', lambda: Foldere5(s.nb, s)))
         P.append(('Ascultă', lambda: Asculta(s.nb, s)))
+        if fel == 'pa5':
+            P.append(('Schimbă ritmul', lambda: Parti(s.nb, s)))
         for n, f in P:
             s.nb.AddPage(f(), n)
         s.nb.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, lambda e: (e.Skip(), s.arata()))

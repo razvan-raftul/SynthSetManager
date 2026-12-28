@@ -12,7 +12,7 @@ Claude poate urca direct în depozit (add_repo cu acces push).
 Control+1 Kronos, Control+2 Pa4 (Pa3X și Pa4X, fosta Seria Pa), Control+3 Pa5, Control+4 Setări. Alt+1, Alt+2... taburile din secțiune.
 Kronos: Set list-uri, Combi-uri, Programe, Sample-uri, Adu din alt set, Verificare.
 Pa4: Performance-uri, Style-uri, Sunete, Pad-uri, Sample-uri, Adu din alt set, Verificare, STS-uri.
-Pa5: Set List-uri, Matrix, Preferate, Adu din alt set, Verificare, STS-uri, Foldere, Ascultă. Ascultă e ultimul și la Pa4 și la Kronos.
+Pa5: Set List-uri, Matrix, Preferate, Adu din alt set, Verificare, STS-uri, Foldere, Ascultă, Schimbă ritmul.
 În liste: Alt+săgeți mută, F2 redenumește, Control+M mută la, Control+X/C/V taie, copiază, lipește, Delete șterge, Enter arată sample-urile, Spațiu ascultă un sample (Control+L în Adu din alt set), Control+U unde e folosit, tasta Aplicații = toate comenzile.
 Control+S salvează, Control+Shift+S set nou, Control+Z anulează, Control+Y reface, Control+F caută. Fără F12 (îl folosește un add-on NVDA).
 Textele: scurte, fără explicații.
@@ -48,3 +48,4 @@ KSF: SMD1 = rata (4), atribute (bitul 0x10 = comprimat), canale, biți, număr d
 ## Fișiere
 main.py fereastra; pagini.py și setlist.py taburile; comun.py setări, NVDA, liste; actualizare.py; kronos_edit.py și pa_edit.py modificarea seturilor; kronos_lib.py și pa_*.py citirea și transferul; teste.py probe pe seturi adevărate (și `teste.py pa5 <KST>`, `teste.py pa5adu <sursa.KST> <tinta.KST>`); proba_windows.py proba din build.
 Setările: %APPDATA%\SynthSetManager\setari.json. Erorile: erori.txt, în același loc.
+Schimbă ritmul (28 decembrie 2026; parti.py, pa5_ritm.py, Pa5, Alt+9): ritmuri, elemente, piste. Pe pistă: Enter bate pas cu pas, Ctrl+I fișier MIDI, Ctrl+U WAV (face sample, tobă și o trusă cu toate clapele pe el), F2 sunetul, Delete, Ctrl+C/V. Pe element: Ctrl+C/V, Ctrl+I îl ia din alt ritm. Pe ritm: Ctrl+D copie. Ctrl+L ascultă. Formatul e descris în pa5_ritm.py; scrierea notelor verificată pe 6869 de piste. NEÎNCERCAT pe o orgă adevărată.
