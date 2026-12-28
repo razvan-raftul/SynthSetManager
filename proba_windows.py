@@ -168,7 +168,7 @@ def main(exe):
         print('F5/F6 ok')
         # Trimiterea în Kronos: aici nu e niciun Kronos, deci alege ce trimite și spune că nu-l găsește
         T('^+w'); time.sleep(1); dl = app.window(title='Ce trimit în Kronos'); R = dl.child_window(class_name='ListBox').item_texts(); print('de trimis:', R)
-        assert R[0].startswith('Set list-ul 000') and R[-1].startswith('Toate programele'), R
+        assert R[0] == 'Doar Vioara' and R[1] == 'Toată banca UA de programe' and R[-1].startswith('Toate programele'), R
         T('{ENTER}'); time.sleep(1.5); print('fara Kronos:', sb()); assert 'Nu găsesc Kronos-ul' in sb()
         assert p.poll() is None and not os.path.exists(os.path.join(ap, 'erori.txt')), 'Ctrl+K a stricat ceva'
         T('^s'); time.sleep(1.5); print('titlu:', titlu()); assert 'nesalvat' not in titlu()
