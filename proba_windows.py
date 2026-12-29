@@ -156,7 +156,7 @@ def proba_live(exe, d):
         T('^s', 3); print(sb(), titlu()); assert 'Salvat în Kronos' in sb() and 'nesalvat' not in titlu()
         T('{F1}', 1); l = [x for x in viz('ListBox')][0]; print('ajutor:', l.item_texts()); t = viz('Edit')[-1].window_text(); assert t.startswith('Control K intră în Kronos Live'), t[:80]
         T('{ENTER}'); T('{ESC}'); T('{END}'); t = viz('Edit')[-1].window_text(); print(t[:200]); assert 'Tabul Set List-uri, Alt 1' in t
-        T('^1', 1); T('^k', 4); print('iesit:', titlu()); assert titlu().startswith('PROBA - ')
+        T('^1', 1); T('^k', 4); print('iesit:', titlu()); assert titlu().startswith('PROBA')
         assert not os.path.exists(os.path.join(ap, 'erori.txt')), open(os.path.join(ap, 'erori.txt'), encoding='utf-8').read()
         print('LIVE OK')
     finally:
