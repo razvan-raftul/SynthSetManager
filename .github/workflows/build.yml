@@ -53,7 +53,7 @@ jobs:
           --add-data "versiune.txt;." --add-binary "nvdaControllerClient.dll;." --hidden-import rtmidi --collect-all sounddevice --collect-all _sounddevice_data --add-data "fluidsynth;fluidsynth"
           --exclude-module tkinter main.py
       - name: Proba de la tastatura
-        timeout-minutes: 5
+        timeout-minutes: 8
         run: python proba_windows.py dist/SynthSetManager/SynthSetManager.exe
       - name: Poza
         if: always()
@@ -92,7 +92,7 @@ jobs:
             sunete.sf2
       - name: Proba de actualizare (o versiune veche trebuie sa ajunga singura la cea noua)
         shell: pwsh
-        timeout-minutes: 5
+        timeout-minutes: 8
         run: |
           $d = "$env:LOCALAPPDATA\Programs\Synth Set Manager"
           Set-Content "$d\_internal\versiune.txt" "1.0.0" -NoNewline

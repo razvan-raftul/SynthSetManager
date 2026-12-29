@@ -146,11 +146,11 @@ def proba_live(exe, d):
     T = lambda k, t=.7: (keyboard.send_keys(k, pause=.08), time.sleep(t))
     try:
         w = Application(backend='win32').connect(process=p.pid, timeout=40).window(title_re='.*Synth Set Manager')
-        w.wait('visible', 40); time.sleep(5); w.set_focus()
+        w.wait('visible', 40); time.sleep(20); w.set_focus()          # Kronos-ul simulat se încarcă greu
         titlu = lambda: w.wrapper_object().window_text()
         sb = lambda: ' | '.join(x.window_text() for x in w.descendants(class_name='msctls_statusbar32'))
         viz = lambda c='SysListView32': sorted([x for x in w.descendants(class_name=c) if x.is_visible()], key=lambda x: x.rectangle().top)
-        T('^k', 12); print('live:', titlu(), sb()); assert titlu().startswith('Kronos Live - '), titlu()
+        T('^k', 20); print('live:', titlu(), sb()); assert titlu().startswith('Kronos Live - '), titlu()
         s = viz()[1]; s.set_focus(); T('{HOME}'); T('%{DOWN}', 1.5); R = [s.item(i, 0).text() for i in range(3)]; print(R, titlu())
         assert R[:2] == ['000, Acordeon', '001, Vioara'] and 'nesalvat' in titlu()
         T('^s', 3); print(sb(), titlu()); assert 'Salvat în Kronos' in sb() and 'nesalvat' not in titlu()
