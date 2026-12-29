@@ -1,0 +1,91 @@
+"""Un Kronos simulat, pentru probe: are în memorie un PCG și răspunde la mesajele Korg ca în KRONOS_MIDI_SysEx.txt.
+Se folosește doar când SSM_KRONOS_PROBA arată spre un PCG."""
+import hashlib, threading
+import kronos_edit as ke, kronos_lib as kl, kronos_midi, kronos_trimite as kt
+
+T = {v: t for t, v in kt.OBJ.items()}
+
+
+class Kronos(kronos_midi.Kronos):
+    def __init__(s, pcg, la_schimbare=None):
+        s.canal, s.la_schimbare, s.nume_in = 0, la_schimbare, 'fals'
+        s.mod, s.msb, s.lsb, s.mod_trimis = 'combi', 0, 0, None
+        s._ultim = s._cerut = s._rasp = s.clape = s.anunt = None
+        s._lacat, s._coada = threading.Lock(), threading.Lock()
+        s.o = s.i = s
+        s.e = e = ke.Editor(pcg) if isinstance(pcg, str) else pcg
+        L = [('prog', b) for b in e.p.prog_banks()] + [('combi', b) for b in e.p.combi_banks()] + [('lista', '')]
+        s.mem = {(t, b, i): kt.corp(e, t, b, i) for t, b in L for i in range(128)}
+        s.scris = dict(s.mem)
+        s.log, s.strica, s.mut, s.protejat, s.sampl = [], 0, False, False, []
+
+    def close_port(s): pass
+    def delete(s): pass
+
+    def _amprenta(s, t, b):
+        return hashlib.sha1(b''.join(s.scris[t, b, i] for i in range(128))).digest()
+
+    def _da(s, *corp):
+        s._primit((tuple([0xF0, 0x42, 0x30, 0x68] + list(corp) + [0xF7]),))
+
+    def scrie_pe_panou(s, t, b, i, c):
+        """Cineva apasă Write pe Kronos."""
+        s.mem[t, b, i] = s.scris[t, b, i] = c
+        s._da(0x38, kt.OBJ[t], kt.cod_banca(t, b), *kt.in7(s._amprenta(t, b)))
+
+    def opreste(s):
+        s.mem = dict(s.scris)
+
+    def send_message(s, m):
+        m = list(m)
+        if m[0] != 0xF0 or m[1] != 0x42:
+            s.log.append(tuple(m))
+            return
+        if not s.mut:
+            threading.Thread(target=s._raspunde, args=(m,), daemon=True).start()
+
+    def _raspunde(s, m):
+        f = m[4]
+        s.log.append((f,) + tuple(m[5:9]) if f in (0x72, 0x73, 0x76) else (f,))
+        if f in (0x72, 0x73, 0x76, 0x37):
+            t = T.get(m[5])
+            b = kt.BANCA_DIN_COD.get((t, m[6]))
+            if b is None or (t, b, 0) not in s.mem:
+                return s._da(0x24, 4)
+        if f == 0x72:
+            s._da(0x73, *m[5:9], kt.VERSIUNE[t], *kt.in7(s.mem[t, b, m[7] << 7 | m[8]]))
+        elif f == 0x73:
+            c = kt.din7(bytes(m[10:-1]))
+            if s.protejat:
+                return s._da(0x24, 65)
+            if s.strica:
+                s.strica -= 1
+                return s._da(0x24, 3)
+            if len(c) != len(s.mem[t, b, 0]):
+                return s._da(0x24, 64)
+            s.mem[t, b, m[7] << 7 | m[8]] = c
+            s._da(0x24, 0)
+        elif f == 0x76:
+            for i in range(128):
+                s.scris[t, b, i] = s.mem[t, b, i]
+            s._da(0x24, 0)
+        elif f == 0x37:
+            s._da(0x38, m[5], m[6], *kt.in7(s._amprenta(t, b)))
+        elif f == 0x39:
+            d = b''.join(bytes((kt.OBJ[t], kt.cod_banca(t, b))) + s._amprenta(t, b) for t, b, i in s.mem if i == 0)
+            s._da(0x3A, 0, len(d) // 22, *kt.in7(d))
+        elif f == 0x60:
+            d = [0, 0, 0]
+            for j, b in enumerate(kl.PB):
+                if ('prog', b, 0) in s.mem and len(s.mem['prog', b, 0]) == kt.EXI:
+                    d[(j + 1) // 7] |= 1 << (j + 1) % 7
+            s._da(0x61, 21, *d)
+        elif f == 0x30:
+            U = s.e.k.U
+            d = b''
+            if m[5] == 0 and U:
+                d = U + b'\3' + b'PROBA'.ljust(80, b'\0') + b'Proba'.ljust(80, b'\0')
+            elif m[5] == 1:
+                d = b''.join(bytes((k >> 8, k & 255)) + s.e.ss.nume_ms(k).encode('latin1')[:24].ljust(24, b'\0') + b'\1' for k in sorted(s.e.ss.idx))
+            x = kt.in7(d)
+            s._da(0x31, m[5], *m[6:25], len(x) >> 21, len(x) >> 14 & 127, len(x) >> 7 & 127, len(x) & 127, *x)

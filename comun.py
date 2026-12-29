@@ -436,6 +436,7 @@ class Pagina(wx.Panel):
     def comenzi(s, lista, L, butoane=()):
         """Meniu contextual și scurtături din aceeași listă: (text, scurtătură, (mod, cod) sau None, funcție).
         Butoane au doar cele din `butoane`; dacă rămân altele, butonul „Mai multe” deschide tot meniul."""
+        s.__dict__.setdefault('toate_comenzile', []).append((lista.GetName(), [x[:2] for x in L]))      # de aici își ia Ajutorul tastele
         h = wx.WrapSizer(wx.HORIZONTAL)
         for text, sc, tasta, f in L:
             if not butoane or text in butoane:

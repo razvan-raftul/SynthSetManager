@@ -9,7 +9,7 @@ La pornire aplicația caută versiune nouă și o instalează singură (bara de 
 Claude poate urca direct în depozit (add_repo cu acces push).
 
 ## Fereastra
-Control+1 Kronos, Control+2 Pa4 (Pa3X și Pa4X, fosta Seria Pa), Control+3 Pa5, Control+4 Setări. Alt+1, Alt+2... taburile din secțiune.
+Control+1 Kronos, Control+2 Pa4 (Pa3X și Pa4X, fosta Seria Pa), Control+3 Pa5, Control+4 Ajutor, Control+5 Setări. F1 = ajutorul pentru locul în care ești. Alt+1, Alt+2... taburile din secțiune.
 Kronos: Set list-uri, Combi-uri, Programe, Sample-uri, Adu din alt set, Verificare.
 Pa4: Performance-uri, Style-uri, Sunete, Pad-uri, Sample-uri, Adu din alt set, Verificare, STS-uri.
 Pa5: Set List-uri, Matrix, Preferate, Adu din alt set, Verificare, STS-uri, Foldere, Ascultă, Schimbă ritmul (la Pa4: Alt+0, al zecelea tab).
@@ -21,6 +21,8 @@ Textele: scurte, fără explicații.
 Tot ce se modifică stă în memorie până la Salvează. Scrierea: întâi fișier alăturat, apoi înlocuire. Nu face backup (le face Răzvan).
 Kronos, mutarea: se schimbă singure timbrele combi-urilor, programul de Drum Track al programelor (octeții 2688 număr, 2689 bancă, verificat pe setul de fabrică) și sloturile din set list-uri. HD-1 și EXi nu se amestecă.
 Kronos, trimiterea prin cablu (kronos_trimite.py, meniul Kronos, Ctrl+Shift+W, 28 decembrie 2026): programe, combi-uri și set list-uri din setul deschis, direct în memoria Kronos-ului, fără Disk (mesajele 72, 73, 76). Citește întâi ce e acolo, sare peste ce e la fel, face copie în APPDATA\SynthSetManager\copii de pe Kronos (ultimele 20), scrie, recitește, salvează banca. „Pune înapoi” folosește ultima copie. Nu trimite sample-uri, drum kituri și wave sequence-uri. Băncile HD-1/EXi de alt fel decât pe Kronos se refuză. ÎNCERCAT DOAR CU UN KRONOS SIMULAT; codurile răspunsului 24 sunt toate explicate în CODURI (1–7, 64–66, din documentul Korg). Set list-ul are 80 KB într-un mesaj: de văzut dacă driverul îl lasă.
+Kronos Live (kronos_live.py, Ctrl+K, 29 decembrie 2026): memoria Kronos-ului citită prin cablu și deschisă ca un set, cu aceleași taburi. Schimbările pleacă imediat (73), rămân după oprire doar la Ctrl+S (76); „Nu salva” trimite înapoi ce era. Băncile neschimbate se iau din APPDATA\SynthSetManager\Kronos Live, după amprentele SHA-1 ale Kronos-ului (37–3A). Sample-urile: doar văzut și legat, Korg nu are mesaj pentru adăugat sau șters. Probat cu un Kronos simulat (kronos_fals.py, SSM_KRONOS_PROBA=<pcg>), pe setul 22 întreg. NEÎNCERCAT pe unul adevărat: de văzut viteza citirii și mesajele de 80 KB. Fostul Ctrl+K, „Lucrez doar pe Kronos”, nu mai există.
+Ajutor (ajutor.py): secțiunile scrise se schimbă în același commit cu funcția pe care o descriu; tastele se iau singure din meniuri și din comenzile taburilor.
 Seria Pa, mutarea: referințele din performance-uri, STS, style-uri și pad-uri se rescriu la salvare.
 Legătura cu sample-uri: pe zonele active ale unui program HD-1 (tip 1, UUID-ul setului, număr) sau înlocuind ID-ul multisample-ului într-un sunet Pa.
 
@@ -46,7 +48,7 @@ SDB1 (numele vechi din set list) are și el octet de control la +11.
 KSF: SMD1 = rata (4), atribute (bitul 0x10 = comprimat), canale, biți, număr de sample-uri, apoi date pe 16 biți big endian.
 
 ## Fișiere
-main.py fereastra; pagini.py și setlist.py taburile; comun.py setări, NVDA, liste; actualizare.py; kronos_edit.py și pa_edit.py modificarea seturilor; kronos_lib.py și pa_*.py citirea și transferul; teste.py probe pe seturi adevărate (și `teste.py pa5 <KST>`, `teste.py pa5adu <sursa.KST> <tinta.KST>`); proba_windows.py proba din build.
+main.py fereastra; ajutor.py ajutorul; kronos_live.py Kronos Live; kronos_fals.py Kronos-ul simulat pentru probe; pagini.py și setlist.py taburile; comun.py setări, NVDA, liste; actualizare.py; kronos_edit.py și pa_edit.py modificarea seturilor; kronos_lib.py și pa_*.py citirea și transferul; teste.py probe pe seturi adevărate (și `teste.py pa5 <KST>`, `teste.py pa5adu <sursa.KST> <tinta.KST>`); proba_windows.py proba din build.
 Setările: %APPDATA%\SynthSetManager\setari.json. Erorile: erori.txt, în același loc.
 Schimbă ritmul (28 decembrie 2026; parti.py, pa5_ritm.py, Pa5, Alt+9): ritmuri, elemente, piste. Pe pistă: Enter bate pas cu pas, Ctrl+I fișier MIDI, Ctrl+U WAV (face sample, tobă și o trusă cu toate clapele pe el), F2 sunetul, Delete, Ctrl+C/V. Pe element: Ctrl+C/V, Ctrl+I îl ia din alt ritm. Pe ritm: Ctrl+D copie. Ctrl+L ascultă. Formatul e descris în pa5_ritm.py; scrierea notelor verificată pe 6869 de piste. NEÎNCERCAT pe o orgă adevărată.
 Schimbă ritmul la Pa4 și Pa3X (pa4_ritm.py; Alt+0): aceleași comenzi. Scrierea verificată: 229 de ritmuri rescrise identic, 1280 de schimbări la întâmplare fără să se strice altceva. Regula lui: ce se face la Pa5 se face și la celelalte Pa.

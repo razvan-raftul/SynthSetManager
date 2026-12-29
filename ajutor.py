@@ -1,0 +1,260 @@
+"""Tabul Ajutor: secțiuni alese dintr-o listă, fiecare cu textul ei.
+
+Textele scrise sunt în SECTIUNI; când se schimbă ceva în aplicație, se schimbă și aici, în același commit.
+Tastele nu se scriu de mână: se iau din meniuri și din comenzile taburilor, deci sunt mereu cele adevărate.
+Proba din build pică dacă un tab nou nu are secțiune în TABURI."""
+import wx
+from comun import *
+
+SECTIUNI = [
+('inceput', 'Cum începi', '''
+Synth Set Manager lucrează cu seturile de Kronos, Pa4, Pa3X și Pa5. Le deschizi pe laptop, le aranjezi și le duci înapoi pe orgă.
+Sus sunt filele mari: Control 1 Kronos, Control 2 Pa4 și Pa3X, Control 3 Pa5, Control 4 Ajutor, Control 5 Setări.
+Fiecare claviatură are taburile ei: Alt 1, Alt 2 și așa mai departe. Alt 0 e al zecelea.
+Control O deschide un set. Aplicația face singură o copie de lucru în Documente, Synth Set Manager. Setul de unde l-ai luat nu se atinge.
+În orice listă, tasta Aplicații arată toate comenzile de acolo, cu tastele lor.
+Scrii un număr într-o listă și sari la locul acela.
+F1 deschide ajutorul pentru locul în care ești.
+'''),
+('salvare', 'Salvarea, anularea și căutarea', '''
+Ce schimbi stă în memorie până apeși Control S.
+Control Shift S salvează ca set nou.
+Control Z anulează, Control Y refă.
+Control F caută în set după nume. În tabul Ajutor caută în ajutor.
+Pe butonul cu numele setului, stânga și dreapta trec prin seturile încărcate, iar Delete scoate setul din aplicație. Fișierele rămân pe laptop.
+Aplicația nu face copii de rezervă ale seturilor tale. Pe acelea le faci tu.
+'''),
+('k_set', 'Kronos: set list-uri, combi-uri și programe', '''
+În Set list-uri, prima listă are set list-urile, a doua sloturile. Enter te duce la sloturi, Escape te aduce înapoi.
+Enter pe un slot pune un sunet acolo. Insert îl bagă între celelalte.
+F2 redenumește. Alt cu săgeți mută. Control X, C și V taie, copiază și lipesc. Delete golește.
+F3 spune din ce bancă e slotul, iar de două ori repede spune dacă e combi sau program. F4 spune volumul.
+În Combi-uri și Programe alegi banca, apoi sunetul. Când muți un sunet, timbrele din combi-uri și sloturile din set list-uri merg singure după el.
+Băncile HD-1 și EXi nu se pot amesteca. Așa e făcut Kronos-ul.
+Enter pe un combi arată timbrele. De acolo poți pune alt program pe un timbru.
+Control U spune unde e folosit un sunet.
+'''),
+('live', 'Kronos Live: lucrezi direct pe Kronos', '''
+Control K intră în Kronos Live și tot Control K iese. Îți trebuie doar cablul USB.
+La intrare aplicația citește memoria Kronos-ului. Prima dată poate ține câteva minute. După aceea citește doar ce s-a schimbat. Escape oprește citirea.
+Cât citește, Kronos-ul poate să nu cânte note noi. Nu intra în Kronos Live în timpul unei cântări.
+După aceea lucrezi ca într-un set: set list-uri, bănci, combi-uri, programe, nume, timbre, mutări, anulare. Tastele sunt aceleași.
+Ce schimbi pleacă imediat pe Kronos și se aude. Rămâne și după oprire doar dacă apeși Control S.
+Dacă ieși și alegi Nu salva, Kronos-ul primește înapoi ce era.
+Dacă scrii ceva din panoul Kronos-ului, aplicația citește din nou banca aceea.
+Înainte de fiecare salvare se face o copie pe laptop. După ce ieși din Kronos Live, din meniul Kronos, Pune înapoi aduce ce era înainte de ultima salvare.
+Control Shift S face un set nou pe laptop din ce e pe Kronos. Merge dacă setul din care ai încărcat Kronos-ul e în aplicație.
+
+Sample-urile în Kronos Live
+Vezi sample-urile încărcate în Kronos și ce programe le folosesc. Poți lega un program la alt sample încărcat.
+Nu poți adăuga, șterge sau muta sample-uri. Kronos-ul nu primește asta prin cablu. Sample-urile noi intră doar din Disk.
+Adu din alt set merge dacă sample-urile sunetului sunt deja încărcate în Kronos.
+'''),
+('k_cablu', 'Kronos: cum îl legi cu cablul', '''
+Folosești un cablu USB ca la imprimantă. Capătul pătrat intră în Kronos, celălalt în laptop. Kronos-ul trebuie să fie pornit.
+Aplicația îl găsește singură. Cât e legat, săgețile din liste trec Kronos-ul pe sunetul ales. Când schimbi sunetul pe Kronos, aplicația îi spune numele.
+Pe Kronos, în Global, pagina MIDI, trebuie bifat Enable Exclusive.
+Canalul din Global trebuie să fie același cu cel din Setările aplicației. De obicei e 1.
+Dacă nu-l găsește: verifică să nu fie deschis alt program care folosește Kronos-ul, scoate și pune cablul, apoi apasă din nou.
+'''),
+('k_trimite', 'Kronos: trimiți din set, fără Disk', '''
+Control Shift W trimite din setul deschis în Kronos: un sunet, o bancă, un set list sau toate programele și combi-urile.
+Te întreabă dacă trimite și sunetele pe care le folosesc. De obicei răspunzi da.
+Întâi face o copie cu ce era pe Kronos, apoi scrie, citește din nou și salvează.
+Dacă nu-ți place rezultatul, din meniul Kronos alegi Pune înapoi.
+Nu trimite sample-uri, truse de tobe și wave sequence-uri. Pe acelea le încarci din Disk.
+Control W scrie pe Kronos sunetul care cântă acum, cu ce ai schimbat la el.
+'''),
+('k_scala', 'Kronos: scala, terța și transpunerea', '''
+F5 deschide scala pentru sunetul ales. C pornește sau oprește coma. 1 până la 7 aleg tonul, Do până la Si, iar cu Alt e diez. T pornește sau oprește terța. A spune cum e acum.
+F6 deschide transpunerea. Plus sau minus, apoi cifra. Sus și jos schimbă cu câte un semiton. 0 e normal.
+Escape închide fereastra.
+'''),
+('k_disk', 'Kronos: încarci și salvezi seturi de pe orgă', '''
+Pentru încărcare, pui setul pe un stick: fișierul PCG, fișierele KSC și folderul cu sample-uri, toate împreună, la fel cum sunt în folderul setului.
+Pe Kronos apeși Disk, apoi fila Load. Alegi stick-ul, intri în folder, alegi fișierul și deschizi meniul paginii, Load Selected.
+Dacă alegi KSC-ul se încarcă sample-urile. Dacă alegi PCG-ul, te întreabă dacă încarcă și KSC-ul cu același nume.
+Atenție: încărcarea înlocuiește ce e în băncile din set. Salvează întâi ce ai pe Kronos.
+Pentru salvare, tot în Disk, fila Save, din meniu alegi Save All. Asta scrie sunetele și lista de sample-uri.
+Ce se vede pe ecran diferă puțin de la o versiune de sistem la alta.
+'''),
+('sample', 'Sample-urile', '''
+La Kronos, tabul Sample-uri arată fiecare multisample, cât ocupă și câte programe îl folosesc. Poți arăta doar pe cele nefolosite.
+Spațiu ascultă. Enter spune cine îl folosește. Control L deschide lista notelor. Control E le scoate ca fișiere WAV.
+Delete șterge sample-ul din set. Fișierele merg în Coșul de reciclare. Ștergerea asta nu se anulează cu Control Z.
+Pe un program, Enter arată sample-urile lui, iar de acolo îl poți lega la altul.
+La Pa4 și Pa3X, sample-urile nefolosite se scot din Verificare.
+Dacă scrii în Setări câtă memorie liberă ai pe Kronos, aplicația îți spune cât îți mai rămâne.
+'''),
+('adu', 'Adu din alt set', '''
+Alegi setul, apoi Deschide setul ales. Alegi ce fel de sunete aduci și banca.
+Bifezi cu Spațiu ce vrei. La fiecare auzi câți MB adaugă și cu ce împarte sample-uri.
+Control L ascultă sunetul înainte să-l aduci.
+Adu în setul deschis pune totul în locuri libere, cu sample-uri cu tot. Nu calcă peste ce ai.
+La Pa5 vin și ritmuri, performance-uri și paduri, cu sunetele lor.
+'''),
+('verificare', 'Verificarea setului', '''
+Verifică setul caută legături stricate: timbre și sloturi care cer sunete goale, sample-uri lipsă.
+Doar îți spune, nu schimbă nimic.
+La Pa4 și Pa3X ai și raport pe sample-uri și curățenie, care face un set nou fără sample-urile nefolosite.
+'''),
+('canta', 'Ascultă și cântă pe laptop', '''
+Control L pe un sunet sau pe un ritm deschide fereastra de cântat.
+Literele A până la L sunt clapele albe, rândul de sus cele negre. X urcă o octavă, Z coboară.
+Poți cânta și de pe orice claviatură MIDI legată la laptop. Acordul din stânga schimbă ritmul.
+La ritmuri: Spațiu pornește și oprește. F1 până la F4 variațiunile. F5 până la F8 break-urile. B pauză. I intro. R ending.
+1 până la 7 aleg acordul, cu Alt e diez. M face minor, V septimă. Plus și minus schimbă tempoul.
+Shift cu F1 până la F4 alege STS-ul. N și P trec la următorul și la cel dinainte.
+La Kronos, Q schimbă de unde vine sunetul: din laptop sau de pe Kronos.
+Pe laptop nu sună chiar ca pe orgă. Lipsesc efectele și filtrele, iar sunetele din fabrică sunt înlocuite cu unele asemănătoare.
+'''),
+('pa4', 'Pa4 și Pa3X: ce poți face', '''
+Ai performance-uri, style-uri, sunete și pad-uri, bancă cu bancă. Le muți, le copiezi, le redenumești și le ștergi cu aceleași taste ca la Kronos.
+Când muți un sunet, performance-urile, STS-urile, style-urile și pad-urile merg după el.
+Enter pe un performance sau pe un style arată sunetele pe care le folosește.
+Se deschid și seturile de Pa4X.
+SongBook-ul nu urmează încă sunetele mutate.
+'''),
+('pa5', 'Pa5: Set List-uri, Matrix, Preferate și Foldere', '''
+Set List-uri are piesele de pe butoanele Matrix, câte 12 pe pagină. Control N adaugă o piesă. Control R face o piesă nouă dintr-un ritm.
+F3 spune pagina și butonul, F4 ritmul și tempoul. Control T deschide STS-urile piesei.
+Matrix are cele trei seturi de pad-uri. Preferate are cele 11 performance-uri de pe butoane.
+Foldere pune folderele cu performance-uri pe butoanele Piano, Organ, Strings și celelalte, cu Control B. Alt cu săgeți schimbă butonul.
+'''),
+('sts', 'STS-urile, la Pa4, Pa3X și Pa5', '''
+Alegi banca sau folderul, apoi ritmul, apoi unul din cele patru STS-uri.
+Enter alege performance-ul care intră în el. Control C și Control V copiază un STS în altul.
+STS-ul e o copie. Dacă schimbi apoi performance-ul, STS-ul rămâne cum era.
+La Pa5 te întreabă dacă schimbă și în piesele făcute din ritmul acela.
+'''),
+('ritm', 'Schimbă ritmul, la Pa4, Pa3X și Pa5', '''
+Alegi ritmul, elementul, de exemplu Variațiunea 1, apoi pista. Enter merge mai adânc, Escape înapoi.
+Pe pistă, Enter bate pas cu pas. Spațiu pune sau scoate bătaia, iar 1, 2 și 3 înseamnă încet, mediu și tare.
+Control I pune un fișier MIDI pe pistă. Control U pune un WAV. F2 schimbă sunetul.
+Pe element, Control C și V copiază, iar Control I ia elementul din alt ritm. Așa iei un intro sau un ending.
+Pe ritm, Control D face o copie. Lucrează pe copie, ca să rămână și cel vechi.
+Control L ascultă.
+'''),
+('pa_orga', 'Pa: cum duci setul pe orgă', '''
+Salvezi cu Control S. Copiezi folderul setului pe un stick. Numele lui se termină în SET la Pa4 și Pa3X și în KST la Pa5. Nu-i schimba terminația și nu scoate nimic din el.
+La Pa4 și Pa3X apeși Media, apoi fila Load, alegi stick-ul și setul și apeși Load.
+La Pa5 apeși Menu, apoi Media, Load.
+Atenție: încărcarea unui set întreg înlocuiește ce ai în memoria User. Salvează întâi setul de pe orgă, tot din Media, fila Save, cu Save All.
+Lucrurile noi, mai ales cele de la Pa5, n-au fost încă probate pe o orgă adevărată. Păstrează mereu și setul vechi.
+'''),
+('fabrica', 'Sunetele din fabrică', '''
+Sunetele din fabrică nu sunt în set, deci laptopul pune altele în locul lor.
+Dacă legi orga la laptop, cu cablul USB și cu sunetul din ieșirea ei în intrarea laptopului, aplicația le poate înregistra. Alegi Ia de pe orgă sunetele din fabrică, în fereastra de cântat.
+Rămân doar pe laptopul tău.
+'''),
+('setari', 'Setările și actualizările', '''
+În Setări alegi folderele unde aplicația caută seturi și unde pune seturile noi.
+Tot acolo sunt canalul MIDI al Kronos-ului și memoria lui liberă.
+Aplicația se actualizează singură. Caută la pornire și apoi la 30 de minute. Dacă ai ceva nesalvat, instalează abia când închizi.
+'''),
+('nu_merge', 'Când Kronos-ul refuză ceva', lambda: '''
+Când trimiterea prin cablu nu merge, Kronos-ul dă un cod, iar aplicația îl spune în cuvinte.
+%s
+Dacă nu răspunde deloc: verifică pe Kronos, în Global, pagina MIDI, să fie bifat Enable Exclusive.
+Dacă s-a rupt legătura în mijlocul lucrului, oprește și pornește Kronos-ul. Are iar ce era salvat.
+''' % '\n'.join('Codul %d: %s.' % x for x in __import__('kronos_trimite').CODURI.items())),
+]
+
+# tabul -> secțiunea care îl explică (F1)
+TABURI = {'Set list-uri': 'k_set', 'Combi-uri': 'k_set', 'Programe': 'k_set', 'Sample-uri': 'sample', 'Adu din alt set': 'adu', 'Verificare': 'verificare', 'Ascultă': 'canta',
+          'Performance-uri': 'pa4', 'Style-uri': 'pa4', 'Sunete': 'pa4', 'Pad-uri': 'pa4', 'STS-uri': 'sts', 'Schimbă ritmul': 'ritm',
+          'Set List-uri': 'pa5', 'Matrix': 'pa5', 'Preferate': 'pa5', 'Foldere': 'pa5'}
+
+
+def spus(t):
+    """Ctrl+Shift+W -> Control Shift W"""
+    return t.replace('Ctrl', 'Control').replace('+', ' ')
+
+
+def taste_generale(cadru):
+    out = []
+    mb = cadru.GetMenuBar()
+    for k in range(mb.GetMenuCount()):
+        out.append('Meniul ' + mb.GetMenuLabelText(k))
+        for it in mb.GetMenu(k).GetMenuItems():
+            if not it.IsSeparator():
+                t = it.GetItemLabel().replace('&', '').split('\t')
+                out.append('%s: %s.' % (spus(t[1]), t[0].rstrip('…')) if len(t) > 1 else 'Fără tastă: %s.' % t[0].rstrip('…'))
+        out.append('')
+    return '\n'.join(out)
+
+
+def taste_sectiune(sec):
+    out = ['Alt cu cifra tabului îl deschide. Tastele merg când ești în lista lor.', '']
+    for k, p in enumerate(sec.pagini):
+        out.append('Tabul %s, Alt %d' % (sec.nb.GetPageText(k), (k + 1) % 10))
+        for lista, L in getattr(p, 'toate_comenzile', []):
+            L = [x for x in L if x[1]]
+            if L:
+                out.append('În listă:' if lista == 'Listă' else 'În lista %s:' % lista)
+                out += ['%s: %s.' % (spus(sc), t.rstrip('…')) for t, sc in L]
+        out.append('')
+    return '\n'.join(out)
+
+
+class Ajutor(wx.Panel):
+    def __init__(s, parinte, cadru):
+        super().__init__(parinte)
+        s.cadru, s.cautat = cadru, ''
+        s.S = [(k, n, t) for k, n, t in SECTIUNI]
+        s.S.append(('taste', 'Comenzi rapide: peste tot', lambda: taste_generale(cadru)))
+        for x in cadru.sectiuni:
+            s.S.append(('taste_' + x.fel, 'Comenzi rapide: ' + x.nume, lambda x=x: taste_sectiune(x)))
+        b = wx.BoxSizer(wx.VERTICAL)
+        s.SetSizer(b)
+        s.l = eticheta(s, b, 'Secțiuni, Enter citește:', lambda: wx.ListBox(s, choices=[x[1] for x in s.S]), 1)
+        s.l.SetName('Secțiuni')
+        s.t = eticheta(s, b, 'Textul:', lambda: wx.TextCtrl(s, style=wx.TE_MULTILINE | wx.TE_READONLY), 2)
+        s.l.Bind(wx.EVT_LISTBOX, lambda e: s.pune())
+        s.Bind(wx.EVT_CHAR_HOOK, s._tasta)
+        s.l.SetSelection(0)
+
+    def text(s, i):
+        t = s.S[i][2]
+        return (t() if callable(t) else t).strip()
+
+    def pune(s):
+        s.t.SetValue(s.text(max(0, s.l.GetSelection())))
+        s.t.SetInsertionPoint(0)
+
+    def arata(s):
+        s.pune()
+
+    def du_te(s, cheie):
+        """cheie: secțiunea, sau (felul, tabul) din care ai apăsat F1."""
+        if isinstance(cheie, tuple):
+            cheie = TABURI.get(cheie[1])
+        s.l.SetSelection(next((i for i, x in enumerate(s.S) if x[0] == cheie), 0))
+        s.pune()
+        s.l.SetFocus()
+
+    def cauta(s):
+        t = cere_text(s, 'Caută în ajutor:', s.cautat)
+        if not t:
+            return
+        s.cautat = t
+        R = [(i, j, r) for i in range(len(s.S)) for j, r in enumerate(s.text(i).split('\n')) if t.lower() in r.lower()]
+        if not R:
+            spune('Nu găsesc %s în ajutor' % t)
+            return
+        k = alege_din(s, 'Găsit în ajutor', ['%s: %s' % (s.S[i][1], r) for i, j, r in R])
+        if k is not None:
+            i, j, r = R[k]
+            s.l.SetSelection(i)
+            s.pune()
+            s.t.SetInsertionPoint(s.t.XYToPosition(0, j))
+            s.t.SetFocus()
+
+    def _tasta(s, e):
+        k, f = e.GetKeyCode(), wx.Window.FindFocus()
+        if f is s.l and k in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            s.t.SetFocus()
+        elif f is s.t and k == wx.WXK_ESCAPE:
+            s.l.SetFocus()
+        else:
+            e.Skip()

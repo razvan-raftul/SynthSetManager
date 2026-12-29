@@ -162,7 +162,10 @@ class SampleSet:
 class Pcg:
     def __init__(s, path):
         s.path = path
-        s.d = bytearray(open(path, 'rb').read())
+        s.citeste(open(path, 'rb').read())
+
+    def citeste(s, date):
+        s.d = bytearray(date)
         s.top = {}; o = 0x1c
         while o + 12 <= len(s.d):
             s.top[bytes(s.d[o:o + 4])] = (o, s.gi(o + 4, 4)); o += 12 + s.gi(o + 4, 4)

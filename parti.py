@@ -106,6 +106,7 @@ class Parti(Pagina):
         s.B, s.R, s.gata, s.q = [], [], False, None
 
     def _meniu(s, lista, L):
+        s.toate_comenzile.append((lista.GetName(), [x[:2] for x in L]))
         for _, _, t, f in L:
             s.taste.setdefault(lista, {})[t] = f
 

@@ -72,7 +72,7 @@ class Scala(Mica):
     def __init__(s, cadru, sunet):
         super().__init__(cadru, 'Scala', 'Scala')
         s.sunet, s.ed = sunet, cadru.ed_kronos()
-        s.in_set = not cadru.doar_k and s.ed is not None
+        s.in_set = s.ed is not None
         tip, b, i = sunet
         s.ton = SETARI.get('kronos_ton', 2)
         s.coma = False
@@ -172,9 +172,10 @@ class Transpunere(Mica):
     def __init__(s, cadru, sunet):
         super().__init__(cadru, 'Transpunere', 'Transpunere')
         s.sunet, s.ed = sunet, cadru.ed_kronos()
-        s.in_set = not cadru.doar_k and s.ed is not None and sunet and sunet[0] == 'combi'
+        s.in_set = s.ed is not None and sunet and sunet[0] == 'combi'
+        s.live = s.in_set and getattr(s.ed, 'live', False)      # combi-ul însuși pleacă pe Kronos, transpus
         s.baza = s.ed.transpunere_timbre(*sunet[1:]) if s.in_set else None
-        s.semn, s.n, s.ultima = 1, cadru.k_transp, (0, 0)
+        s.semn, s.n, s.ultima = 1, 0 if s.live else cadru.k_transp, (0, 0)
         s.arata_stare(s.text())
 
     def text(s):
@@ -182,11 +183,13 @@ class Transpunere(Mica):
 
     def pune(s, n):
         s.n = max(-12, min(12, n))
-        s.cadru.k_transp = s.n
+        if not s.live:
+            s.cadru.k_transp = s.n
         if s.in_set:
             s.ed.transpune_combi(s.sunet[1], s.sunet[2], s.baza, s.n)
             s.cadru.set_schimbat()
-        s.cadru.pe_kronos(lambda k: k.transpune(s.n))
+        if not s.live:
+            s.cadru.pe_kronos(lambda k: k.transpune(s.n))
         s.arata_stare(s.text())
 
     def tasta(s, e):

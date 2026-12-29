@@ -77,4 +77,4 @@ class Kronos(Banci):
 
 
 def sursa(ed):
-    return {'kronos_edit': Kronos, 'pa_edit': Pa4, 'pa5_edit': Pa5}[type(ed).__module__](ed)
+    return {'kronos_edit': Kronos, 'kronos_live': Kronos, 'pa_edit': Pa4, 'pa5_edit': Pa5}[type(ed).__module__](ed)

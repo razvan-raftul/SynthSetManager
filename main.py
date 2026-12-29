@@ -9,9 +9,11 @@ from setlist import SetListuri
 from sts import Sts
 from foldere import Foldere5
 from asculta import Asculta
+from ajutor import Ajutor
 from parti import Parti, Parti4
 
 COPII_KRONOS = os.path.join(DATE, 'copii de pe Kronos')
+CACHE_LIVE = os.path.join(DATE, 'Kronos Live')
 FELURI = (('kronos', 'Kronos'), ('pa', 'Pa4'), ('pa5', 'Pa5'))
 EXT = {'pa': '.SET', 'pa5': '.KST'}
 
@@ -105,7 +107,70 @@ class Sectiune(wx.Panel):
         for p in s.pagini:
             if p is not de_la and not isinstance(p, Verificare):
                 p.veche = True
+        if s.live:
+            s.ed.schimbat()
         s.cadru.titlu()
+
+    # --- Kronos Live
+    @property
+    def live(s):
+        return getattr(s.ed, 'live', False)
+
+    def intra_live(s):
+        import kronos_live
+        if not s.cadru.cauta_kronos(tacut=False) or not s.gata_de_inchis():
+            return
+        C = [x['id'] for x in s.seturi()]
+        if s.ed:
+            C.insert(0, s.ed.id)
+        op = {}
+        try:
+            ed = lucreaza(s.cadru, 'Citesc Kronos-ul', lambda p: kronos_live.Live(s.cadru.leaga_live, CACHE_LIVE, COPII_KRONOS, C, p, op, wx.CallAfter, lambda *a: wx.CallAfter(s._anunt_live, *a)), op)
+        except Exception as e:
+            if op.get('da'):
+                spune('Oprit')
+            else:
+                eroare(s, e)
+            return
+        s._pune_ed(ed)
+        s.but.SetLabel('Kronos Live. Schimbă…')
+        s.Layout()
+        s.arata()
+        s.cadru.titlu()
+        spune('Kronos Live')
+
+    def iese_live(s):
+        if not s.gata_de_inchis():
+            return
+        s._pune_ed(None)
+        s.but.SetLabel('Deschide un set…')
+        sid = SETARI[s.fel + '_set']
+        if sid and os.path.exists(sid):
+            try:
+                s.deschide(sid)
+            except Exception as e:
+                eroare(s, e)
+        s.cadru.titlu()
+        spune('Am ieșit din Kronos Live')
+
+    def _anunt_live(s, text, schimbat=False):
+        if s.live:
+            if schimbat:
+                for p in s.pagini:
+                    p.veche = True
+                s.arata()
+            s.cadru.titlu()
+            spune(text)
+
+    def _pune_ed(s, ed, pastreaza=False):
+        if s.live and ed is not s.ed:
+            s.ed.inchide()
+        s.ed, s.clip = ed, None
+        for p in s.pagini:
+            if pastreaza:
+                p.veche = True
+            else:
+                p.goleste()
 
     def seturi(s):
         mod = s.mod
@@ -164,12 +229,7 @@ class Sectiune(wx.Panel):
             if k in A:
                 A.remove(k)          # îl deschizi din nou: reapare în listă
         ed = lucreaza(s.cadru, 'Deschid setul', lambda p: s.Editor(sid, p))
-        s.ed, s.clip = ed, None
-        for p in s.pagini:
-            if pastreaza:
-                p.veche = True
-            else:
-                p.goleste()
+        s._pune_ed(ed, pastreaza)
         s.but.SetLabel('Set: %s. Schimbă…' % ed.nume_set)
         s.Layout()
         SETARI[s.fel + '_set'] = sid
@@ -269,14 +329,15 @@ class Sectiune(wx.Panel):
 
     def sterge_set(s, parinte, sid):
         """Delete: setul dispare doar din aplicație. Fișierele rămân pe laptop, neatinse."""
+        if s.live and sid == s.ed.id:
+            spune('Ctrl+K iese din Kronos Live')
+            return False
         nume = os.path.basename(os.path.dirname(sid) if s.fel == 'kronos' else sid)
         if not intreaba(parinte, 'Scot setul %s din aplicație?' % nume, 'Scoate', 'Renunță'):
             return False
         cheie = os.path.normcase(os.path.abspath(sid))
         if s.ed and os.path.normcase(os.path.abspath(s.ed.id)) == cheie:
-            s.ed, s.clip = None, None
-            for p in s.pagini:
-                p.goleste()
+            s._pune_ed(None)
             s.but.SetLabel('Deschide un set…')
             SETARI[s.fel + '_set'] = ''
         A = SETARI.setdefault('ascunse', [])
@@ -297,12 +358,12 @@ class Sectiune(wx.Panel):
         if s.fel == 'kronos' and s.ed.schimbat_pe_disc() and not intreaba(s, 'Setul s-a schimbat pe disc de când l-ai deschis. Scriu peste?', 'Scrie peste', 'Renunță'):
             return False
         try:
-            lucreaza(s.cadru, 'Salvez', lambda p: s.ed.salveaza(None, p))
+            lucreaza(s.cadru, 'Salvez în Kronos' if s.live else 'Salvez', lambda p: s.ed.salveaza(None, p))
         except Exception as e:
             eroare(s, e)
             return False
         s.cadru.titlu()
-        spune('Salvat')
+        spune('Salvat în Kronos' if s.live else 'Salvat')
         return True
 
     def cere_nume_nou(s):
@@ -325,7 +386,8 @@ class Sectiune(wx.Panel):
             if not c:
                 return
             n = lucreaza(s.cadru, 'Salvez', lambda p: s.ed.salveaza(c, p))
-            s.deschide(n)
+            if not s.live:
+                s.deschide(n)
             spune('Salvat')
         except Exception as e:
             eroare(s, e)
@@ -337,7 +399,20 @@ class Sectiune(wx.Panel):
         return r is False and not obligatoriu
 
     def gata_de_inchis(s):
-        return not s.ed or not s.ed.modificat or s.intreaba_salvare('Salvez modificările din %s?' % s.ed.nume_set)
+        if not s.ed or not s.ed.modificat:
+            return True
+        if not s.live:
+            return s.intreaba_salvare('Salvez modificările din %s?' % s.ed.nume_set)
+        if not s.intreaba_salvare('Salvez în Kronos ce ai schimbat?'):
+            return False
+        if s.ed.modificat:              # Nu salva: Kronos-ul primește înapoi ce era
+            try:
+                lucreaza(s.cadru, 'Pun înapoi ce era', s.ed.renunta)
+            except Exception as e:
+                eroare(s, ValueError('%s Oprește și pornește Kronos-ul, și are iar ce avea.' % e))
+                s.ed.salvat[:] = s.ed.d
+            s.schimbat()
+        return True
 
     # --- comenzi generale
     def pas_istoric(s, refa):
@@ -448,13 +523,15 @@ class Cadru(wx.Frame):
         s.sectiuni = [Sectiune(s.nb, s, f, n) for f, n in FELURI]
         for x in s.sectiuni:
             s.nb.AddPage(x, x.nume)
-        s.nb.AddPage(Setari(s.nb, s), 'Setări')
         s.meniu()
+        s.ajutor = Ajutor(s.nb, s)
+        s.nb.AddPage(s.ajutor, 'Ajutor')
+        s.nb.AddPage(Setari(s.nb, s), 'Setări')
         s.incercat = set()
         s.inceput = False
         s.pregatita = None      # actualizarea descărcată, care se instalează la închidere
         s.kronos = None         # legătura prin cablu cu Kronos-ul (Ctrl+K)
-        s.doar_k, s.k_transp, s._incercat_k = False, 0, 0
+        s.k_transp, s._incercat_k = 0, 0
         wx.CallLater(2500, s.cauta_kronos)
         s.nb.SetSelection(SETARI['tab'] if SETARI['tab'] in range(len(FELURI)) else 0)
         s.nb.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, lambda e: (e.Skip(), e.GetEventObject() is s.nb and wx.CallAfter(s.arata)))
@@ -480,15 +557,16 @@ class Cadru(wx.Frame):
         c = lambda f: lambda: s.sec() and getattr(s.sec(), f)()
         m('&Fișier', [('&Deschide un set…\tCtrl+O', c('alege')), ('&Salvează\tCtrl+S', c('salveaza')), ('Salvează ca set &nou…\tCtrl+Shift+S', c('salveaza_ca')),
                       (None, None), ('&Ieșire\tAlt+F4', s.Close)])
-        m('&Kronos', [('Lucrez doar pe Kronos, pornit sau oprit\tCtrl+K', s.leaga_kronos),
+        m('&Kronos', [('Kronos Live, pornit sau oprit\tCtrl+K', s.kronos_live),
                       ('Scala: coma, terța, tonul…\tF5', s.fereastra_scala),
                       ('Transpunerea…\tF6', s.fereastra_transp),
                       ('Write: scrie pe Kronos sunetul ales\tCtrl+W', s.write_kronos),
                       ('&Trimite din set în Kronos, fără Disk…\tCtrl+Shift+W', s.trimite_in_kronos),
                       ('&Pune înapoi ce era pe Kronos înainte de ultima trimitere', s.inapoi_kronos)])
         m('&Editare', [('&Anulează\tCtrl+Z', lambda: s.sec() and s.sec().pas_istoric(False)), ('&Refă\tCtrl+Y', lambda: s.sec() and s.sec().pas_istoric(True)),
-                       (None, None), ('&Caută în set…\tCtrl+F', c('cauta'))])
-        m('&Taburi', [('%s\tCtrl+%d' % (n, k + 1), lambda k=k: s.tab(k)) for k, n in enumerate([n for _, n in FELURI] + ['Setări'])])
+                       (None, None), ('&Caută în set sau în ajutor…\tCtrl+F', lambda: s.sec().cauta() if s.sec() else s.ajutor.cauta() if s.nb.GetCurrentPage() is s.ajutor else None)])
+        m('&Taburi', [('%s\tCtrl+%d' % (n, k + 1), lambda k=k: s.tab(k)) for k, n in enumerate([n for _, n in FELURI] + ['Ajutor', 'Setări'])])
+        m('A&jutor', [('Ajutor pentru locul în care ești\tF1', s.arata_ajutor)])
         s.SetMenuBar(mb)
         # Alt+1, Alt+2… = taburile din secțiune; Alt+0 = al zecelea
         A_ = []
@@ -506,8 +584,12 @@ class Cadru(wx.Frame):
             return None
         s._incercat_k = time.time()
         try:
-            s.kronos = kronos_midi.Kronos(lambda *a: wx.CallAfter(s.de_pe_kronos, *a), SETARI.get('kronos_canal', 0),
-                                          SETARI.get('kronos_out'), SETARI.get('kronos_in'))
+            if os.environ.get('SSM_KRONOS_PROBA'):
+                import kronos_fals
+                s.kronos = kronos_fals.Kronos(os.environ['SSM_KRONOS_PROBA'], lambda *a: wx.CallAfter(s.de_pe_kronos, *a))
+            else:
+                s.kronos = kronos_midi.Kronos(lambda *a: wx.CallAfter(s.de_pe_kronos, *a), SETARI.get('kronos_canal', 0),
+                                              SETARI.get('kronos_out'), SETARI.get('kronos_in'))
             if not tacut:
                 spune('Kronos găsit')
         except Exception as e:
@@ -518,13 +600,35 @@ class Cadru(wx.Frame):
                 spune(str(e))
         return s.kronos
 
-    def leaga_kronos(s):
-        s.doar_k = not s.doar_k
-        k = s.cauta_kronos()
-        if s.doar_k:
-            spune('Lucrez doar pe Kronos' + ('' if k else ', dar nu găsesc Kronos-ul. Verifică cablul.'))
-        else:
-            spune('Lucrez în set' + (' și pe Kronos' if k else ''))
+    def kronos_live(s):
+        """Kronos Live: memoria Kronos-ului, deschisă ca un set. Ctrl+K intră și iese."""
+        x = s.sectiuni[0]
+        if s.nb.GetSelection() != 0:
+            s.incercat.add('kronos')
+            s.nb.SetSelection(0)
+        x.iese_live() if x.live else x.intra_live()
+        if not x.ed:                    # n-a mers: rămâne ultimul set
+            s.incercat.discard('kronos')
+            s.arata()
+        if wx.Window.FindFocus() is None or not x.IsDescendant(wx.Window.FindFocus()):
+            x.nb.SetFocus()
+
+    def leaga_live(s, din_nou=False):
+        """Legătura pentru Kronos Live; din_nou: cea veche nu mai răspunde."""
+        if din_nou and s.kronos:
+            s.kronos.inchide()
+            s.kronos = None
+        if not s.kronos:
+            s._incercat_k = 0
+        return s.cauta_kronos()
+
+    def arata_ajutor(s):
+        x = s.sec()
+        cheie = (x.fel, x.nb.GetPageText(x.nb.GetSelection())) if x else None
+        if cheie and x.live:
+            cheie = 'live'
+        s.nb.SetSelection(len(FELURI))
+        s.ajutor.du_te(cheie)
 
     def ed_kronos(s):
         return s.sectiuni[0].ed
@@ -559,9 +663,6 @@ class Cadru(wx.Frame):
         v = s.sunet_curent()
         if not v:
             spune('Alege întâi un combi sau un program, în set sau pe Kronos')
-        if v and s.doar_k and not s.cauta_kronos():
-            spune('Nu găsesc Kronos-ul. Verifică cablul.')
-            return None
         return v
 
     def fereastra_scala(s):
@@ -590,6 +691,12 @@ class Cadru(wx.Frame):
         if not intreaba(s, 'Scriu pe Kronos %s %s %03d%s, cu tot ce ai schimbat live? Ce era acolo se înlocuiește.' % ('combi-ul' if tip == 'combi' else 'programul', b.replace('-', ''), i, ', ' + nume if nume else ''), 'Scrie', 'Renunță'):
             return
         er = lucreaza(s, 'Scriu pe Kronos', lambda p: k.scrie_curent(tip, b, i))
+        if not er and s.sectiuni[0].live:
+            try:
+                lucreaza(s, 'Scriu pe Kronos', lambda p: ed.reia(tip, b, i))
+                s.sectiuni[0]._anunt_live('', True)
+            except Exception as e:
+                return eroare(s, e)
         spune(er or 'Scris pe Kronos')
 
     def _trimit(s, k, CE, gata):
@@ -613,6 +720,8 @@ class Cadru(wx.Frame):
         ed = sec.ed
         if not ed:
             return spune('Deschide întâi un set Kronos')
+        if sec.live:
+            return spune('Ești în Kronos Live, tot ce schimbi e deja pe Kronos. Ctrl+S salvează.')
         p = sec.nb.GetCurrentPage()
         tot = lambda t, b: [(t, b, i) for i in range(ed.p.count(t, b))]
         O = []
@@ -646,6 +755,8 @@ class Cadru(wx.Frame):
         c = kt.ultima_copie(COPII_KRONOS)
         if not c:
             return spune('Nu ai trimis nimic în Kronos încă')
+        if s.sectiuni[0].live:
+            return spune('Ieși întâi din Kronos Live, cu Ctrl+K')
         k = s.cauta_kronos(tacut=False)
         if not k:
             return
@@ -702,6 +813,8 @@ class Cadru(wx.Frame):
         x = s.sec()
         s.titlu()
         if not x:
+            if s.nb.GetCurrentPage() is s.ajutor:
+                s.ajutor.arata()
             return
         SETARI['tab'] = s.nb.GetSelection()
         sid = SETARI[x.fel + '_set']
@@ -783,6 +896,9 @@ class Cadru(wx.Frame):
                 e.Veto()
                 return
         taci()
+        for x in s.sectiuni:
+            if x.live:
+                x.ed.inchide()
         if s.kronos:
             s.kronos.inchide()
         scrie_setari()

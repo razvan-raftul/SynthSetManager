@@ -54,6 +54,8 @@ class Kronos:
         s.mod_trimis = None     # primul sunet trimite mereu și schimbarea de mod
         s._ultim = None
         s._cerut = s._rasp = None
+        s.anunt = None          # funcția care primește amprentele pe care le trimite singur, când se scrie ceva pe el (Kronos Live)
+        s._coada = threading.Lock()     # o singură întrebare odată
         s.clape = None          # funcția care primește tot ce cânți pe Kronos, cât e deschisă fereastra Ascultă
         s._lacat = threading.Lock()
         if s.nume_in:
@@ -124,20 +126,22 @@ class Kronos:
 
     def cere(s, corp, bun, timp=4.0):
         """Trimite un mesaj Korg și așteaptă răspunsul pentru care bun(mesaj) e adevărat; None dacă nu vine."""
-        gata = threading.Event()
-        s._rasp = None
-        s._cerut = (bun, gata)
-        try:
-            with s._lacat:
-                s.o.send_message([0xF0, 0x42, 0x30 | s.canal, 0x68] + list(corp) + [0xF7])
-            return s._rasp if gata.wait(timp) else None
-        finally:
-            s._cerut = None
+        with s._coada:
+            gata = threading.Event()
+            s._rasp = None
+            s._cerut = (bun, gata)
+            try:
+                with s._lacat:
+                    s.o.send_message([0xF0, 0x42, 0x30 | s.canal, 0x68] + list(corp) + [0xF7])
+                return s._rasp if gata.wait(timp) else None
+            finally:
+                s._cerut = None
 
     def scrie_curent(s, tip, banca, nr):
         """Ce se aude acum pe Kronos (cu schimbările live) se scrie în memoria lui, pe locul sunetului. Întoarce None sau eroarea."""
         if not s.i:
             return 'Nu primesc nimic de la Kronos, verifică cablul.'
+        from kronos_trimite import _cod
         obj = 1 if tip == 'combi' else 0
         m = s.cere([0x74, obj], lambda m: m[4] == 0x75 and m[5] == obj)
         if not m:
@@ -145,10 +149,10 @@ class Kronos:
         bk = s._bank_cod(tip, banca)
         r = s.cere([0x73, obj, bk, (nr >> 7) & 127, nr & 127, m[6]] + list(m[7:-1]), lambda m: m[4] == 0x24)
         if r and r[5]:
-            return 'Kronos-ul a refuzat, cod %d.' % r[5]
+            return 'Kronos-ul a refuzat: %s' % _cod(r[5])
         r = s.cere([0x76, obj, bk], lambda m: m[4] == 0x24, 8.0)
         if r and r[5]:
-            return 'Kronos-ul nu a scris, cod %d.' % r[5]
+            return 'Kronos-ul nu a scris: %s' % _cod(r[5])
         return None
 
     def reaplica(s):
@@ -177,6 +181,9 @@ class Kronos:
             s._rasp = m
             s._cerut = None
             c[1].set()
+            return
+        if s.anunt and st == 0xF0 and len(m) >= 31 and m[1] == 0x42 and m[3] == 0x68 and m[4] == 0x38:
+            s.anunt(m)
             return
         if st == 0xF0 and len(m) >= 7 and m[1] == 0x42 and m[3] == 0x68 and m[4] == 0x4E:
             s.mod = {0: 'combi', 2: 'prog'}.get(m[5], s.mod)

@@ -121,6 +121,48 @@ def set_pa4(d):
         F.scrie(os.path.join(d, *rel.split('/')))
 
 
+def kronos_de_proba(cale, din):
+    """Memoria unui Kronos întreg, cu sunetele din setul de probă."""
+    import kronos_live as kv
+    e = ke.Editor(din)
+    rec = lambda n, sz: n.encode().ljust(24, b'\0') + bytes(sz - 24)
+    o, p, c = e._lista(0), e._off('prog', 'U-A', 0)[0], e._off('combi', 'U-A', 0)[0]
+    date = {('lista', ''): bytes(e.d[o:o + 128 * ke.LISTA])}
+    for b in kl.PB:
+        date['prog', b] = bytes(e.d[p:p + 128 * 4960]) if b == 'U-A' else rec('Init Program', 4960) * 128
+    for b in kl.CB:
+        date['combi', b] = bytes(e.d[c:c + 128 * 7810]) if b == 'U-A' else rec('Init Combi', 7810) * 128
+    open(cale, 'wb').write(kv.construieste({b: False for b in kl.PB}, date))
+
+
+def proba_live(exe, d):
+    """Kronos Live și Ajutorul, cu un Kronos simulat."""
+    from pywinauto import Application, keyboard
+    pcg, k, ap = os.path.join(d, 'PROBA', 'PROBA.PCG'), os.path.join(d, 'KRONOS.PCG'), os.path.join(d, 'live', 'SynthSetManager')
+    kronos_de_proba(k, pcg)
+    os.makedirs(ap)
+    json.dump(dict(kronos_dirs=[os.path.join(d, 'PROBA')], pa_dirs=[], pa5_dirs=[], kronos_out=d, pa_out=d, pa5_out=d, kronos_set=pcg, pa_set='', pa5_set='', tab=0), open(os.path.join(ap, 'setari.json'), 'w'))
+    p = subprocess.Popen([exe, '--fara-actualizare'], env=dict(os.environ, APPDATA=os.path.join(d, 'live'), SSM_FARA_SUNET='1', SSM_KRONOS_PROBA=k))
+    T = lambda k, t=.7: (keyboard.send_keys(k, pause=.08), time.sleep(t))
+    try:
+        w = Application(backend='win32').connect(process=p.pid, timeout=40).window(title_re='.*Synth Set Manager')
+        w.wait('visible', 40); time.sleep(5); w.set_focus()
+        titlu = lambda: w.wrapper_object().window_text()
+        sb = lambda: ' | '.join(x.window_text() for x in w.descendants(class_name='msctls_statusbar32'))
+        viz = lambda c='SysListView32': sorted([x for x in w.descendants(class_name=c) if x.is_visible()], key=lambda x: x.rectangle().top)
+        T('^k', 12); print('live:', titlu(), sb()); assert titlu().startswith('Kronos Live - '), titlu()
+        s = viz()[1]; s.set_focus(); T('{HOME}'); T('%{DOWN}', 1.5); R = [s.item(i, 0).text() for i in range(3)]; print(R, titlu())
+        assert R[:2] == ['000, Acordeon', '001, Vioara'] and 'nesalvat' in titlu()
+        T('^s', 3); print(sb(), titlu()); assert 'Salvat în Kronos' in sb() and 'nesalvat' not in titlu()
+        T('{F1}', 1); l = [x for x in viz('ListBox')][0]; print('ajutor:', l.item_texts()); t = viz('Edit')[-1].window_text(); assert t.startswith('Control K intră în Kronos Live'), t[:80]
+        T('{ENTER}'); T('{ESC}'); T('{END}'); t = viz('Edit')[-1].window_text(); print(t[:200]); assert 'Tabul Set List-uri, Alt 1' in t
+        T('^1', 1); T('^k', 4); print('iesit:', titlu()); assert titlu().startswith('PROBA - ')
+        assert not os.path.exists(os.path.join(ap, 'erori.txt')), open(os.path.join(ap, 'erori.txt'), encoding='utf-8').read()
+        print('LIVE OK')
+    finally:
+        p.kill()
+
+
 def main(exe):
     from pywinauto import Application, keyboard
     from PIL import ImageGrab
@@ -233,7 +275,7 @@ def main(exe):
         T('{F3}'); print('F3:', sb()); assert 'pagina 1, butonul 4' in sb()
         T('{DELETE}'); assert len(rand(s)) == 3; T('^z'); assert len(rand(s)) == 4
         N = [(c.element_info.control_type, c.element_info.name) for c in u.descendants() if c.element_info.control_type in ('List', 'DataGrid', 'TabItem')]
-        print('accesibilitate Pa5:', N); assert any(n == 'Piese:' for _, n in N) and [n for t, n in N if t == 'TabItem'][-4:] == ['Kronos', 'Pa4', 'Pa5', 'Setări']
+        print('accesibilitate Pa5:', N); assert any(n == 'Piese:' for _, n in N) and [n for t, n in N if t == 'TabItem'][-5:] == ['Kronos', 'Pa4', 'Pa5', 'Ajutor', 'Setări']
         for k, nume in (('%2', 'Tambal'), ('%3', 'Acordeon')):
             T(k); time.sleep(.7); l, = viz(); l.set_focus(); T('{HOME}'); T('{ENTER}'); time.sleep(1); T(nume); T('{ENTER}'); time.sleep(1)
             print(k, rand(l)); assert rand(l)[0] == '1, ' + nume
@@ -292,6 +334,8 @@ def main(exe):
         T('%9'); time.sleep(1); T('^4'); time.sleep(1); ImageGrab.grab().save('proba.png')
         assert p.poll() is None and not os.path.exists(os.path.join(ap, 'erori.txt')), open(os.path.join(ap, 'erori.txt'), encoding='utf-8').read()
         w.close(); time.sleep(2)
+        p.kill()
+        proba_live(exe, d)
         print('PROBA OK')
     except BaseException:
         ImageGrab.grab().save('proba.png')

@@ -719,7 +719,10 @@ class Adu(Pagina):
     def adu(s, nou):
         if not s.alesi:
             raise ValueError('Nu ai bifat nimic.')
-        if s.ed.modificat and not s.sec.intreaba_salvare('Înainte de asta setul trebuie salvat. Îl salvez?', obligatoriu=True):
+        live = getattr(s.ed, 'live', False)
+        if live and nou:
+            raise ValueError('Ești în Kronos Live. Ca să faci un set nou, ieși cu Ctrl+K.')
+        if s.ed.modificat and not live and not s.sec.intreaba_salvare('Înainte de asta setul trebuie salvat. Îl salvez?', obligatoriu=True):
             return
         L = list(s.alesi.values())
         unde = s.unde.GetStringSelection()
@@ -729,18 +732,20 @@ class Adu(Pagina):
             if not n:
                 return
             opt['folder_nou'] = opt['nou'] = n
-        elif not intreaba(s, 'Aduc %d în %s și salvez setul?' % (len(L), s.ed.nume_set), 'Adu', 'Renunță'):
+        elif not intreaba(s, 'Aduc %d în Kronos?' % len(L) if live else 'Aduc %d în %s și salvez setul?' % (len(L), s.ed.nume_set), 'Adu', 'Renunță'):
             return
         if s.kr:
             bt = SETARI['banca_timbre']
             opt.update(sw_octava=SETARI['sw_octava'], banca_prog=unde if s.tip() == 'prog' else 'U-A', banca_combi=unde if s.tip() == 'combi' else 'U-A',
                        banca_timbre=[bt] + [x for x in kl.BANCI_TIMBRE if x != bt])
-            f = lambda p: kl.Transfer(s.src.id, s.ed.id, opt, p).ruleaza(L)
+            f = lambda p: s.ed.adu(s.src.id, opt, L, p) if live else kl.Transfer(s.src.id, s.ed.id, opt, p).ruleaza(L)
         else:
             opt.update(peste=False, cu_sunete=True, banca={s.tip(): '' if s.unde.GetSelection() <= 0 else unde})
             f = lambda p: po.transfer(s.src.id, s.ed.id, L, opt, p)
         J = lucreaza(s, 'Aduc', f)
-        if not nou:
+        if live:
+            s.sec.schimbat(s)
+        elif not nou:
             s.sec.deschide(s.ed.id, pastreaza=True)
         s.nimic()
         arata_lista(s, 'Rezultat', [x.strip() for x in J if x.strip()])
