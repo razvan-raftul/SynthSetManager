@@ -14,11 +14,21 @@ ORDINE = ('prog', 'combi', 'lista')     # întâi programele, apoi cine le folos
 HD1, EXI = 3706, 4960
 VERSIUNE = {'prog': 5, 'combi': 3, 'lista': 0}
 LISTA = 69416
-CODURI = {3: 'datele n-au ajuns întregi', 4: 'locul nu există'}
+CODURI = {      # toate codurile din documentul Korg (KRONOS_MIDI_SysEx.txt, nota 6)
+    1: 'modul în care e acum nu primește așa ceva, intră în Combi sau Program și încearcă din nou',
+    2: 'nu cunoaște acest fel de date',
+    3: 'datele n-au ajuns întregi, verifică cablul',
+    4: 'locul nu există',
+    5: 'nu mai are destule resurse acum, așteaptă puțin',
+    6: 'o valoare din date e în afara limitelor',
+    7: 'eroare internă a Kronos-ului',
+    64: 'datele nu se potrivesc, de obicei banca e de alt fel, HD-1 față de EXi',
+    65: 'memoria e protejată, scoate protecția din Global',
+    66: 'memoria e plină'}
 
 
 def _cod(r):
-    return CODURI.get(r, 'cod %d, vezi în Global dacă memoria e protejată' % r)
+    return '%s, cod %d' % (CODURI[r], r) if r in CODURI else 'cod necunoscut, %d' % r
 
 
 def in7(b):
