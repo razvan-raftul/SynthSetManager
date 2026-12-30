@@ -44,11 +44,31 @@ class Kronos(kronos_midi.Kronos):
         m = list(m)
         if m[0] != 0xF0 or m[1] != 0x42:
             s.log.append(tuple(m))
+            if m[0] & 0xF0 == 0xB0 and m[1] in (0, 32):
+                s.bk = m[2] if m[1] else s.bk
+            elif m[0] & 0xF0 == 0xC0:
+                s.alege_loc(m[1])
             return
+        if m[4] == 0x4E and s.stie_mod:
+            s.pe, s.slot = m[5], None
         if m[4] == 0x4E:
             s.log.append(('mod', m[5]))
         if not s.mut:
             threading.Thread(target=s._raspunde, args=(m,), daemon=True).start()
+
+    # ce cântă: modul, banca, sunetul și tamponul lui
+    pe, bk, tampon, canta, slot, stie_mod, tampon_in_lista = 0, 0, None, None, None, True, True
+
+    def alege_loc(s, n):
+        import kronos_midi as km
+        if s.pe == 9:
+            s.slot = s.bk, n
+            c = s.mem['lista', '', s.bk][24 + n * 542:]
+            t, b, i = c[24] & 3, c[25] & 31, c[26]
+            s.canta = ('prog', kl.ID_PB[b], i) if t == 1 else ('combi', kl.CB[b], i)
+        else:
+            s.canta = 'prog' if s.pe == 2 else 'combi', km.INAPOI[0, s.bk], n
+        s.tampon = bytearray(s.mem.get(s.canta, b''))
 
     def _raspunde(s, m):
         f = m[4]
@@ -70,6 +90,18 @@ class Kronos(kronos_midi.Kronos):
             if len(c) != len(s.mem[t, b, 0]):
                 return s._da(0x24, 64)
             s.mem[t, b, m[7] << 7 | m[8]] = c
+            s._da(0x24, 0)
+        elif f == 0x32:
+            if not s.canta:
+                return s._da(0x24, 1)
+            t, b, i = s.canta
+            s._da(0x33, *((1, next(k for k, v in kl.ID_PB.items() if v == b)) if t == 'prog' else (0, kl.CB.index(b))), 0, i)
+        elif f in (0x74, 0x75):
+            if not s.canta or kt.OBJ[s.canta[0]] != m[5] or s.pe == 9 and not s.tampon_in_lista:
+                return s._da(0x24, 1)
+            if f == 0x74:
+                return s._da(0x75, m[5], 5, *kt.in7(bytes(s.tampon)))
+            s.tampon = bytearray(kt.din7(bytes(m[7:-1])))
             s._da(0x24, 0)
         elif f == 0x4E:
             s._da(0x24, 0)

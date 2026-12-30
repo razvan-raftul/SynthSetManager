@@ -71,8 +71,13 @@ class Mica(wx.Dialog):
 class Scala(Mica):
     def __init__(s, cadru, sunet):
         super().__init__(cadru, 'Scala', 'Scala')
-        s.sunet, s.ed = sunet, cadru.ed_kronos()
+        s.incarca(sunet)
+        s.spune()
+
+    def incarca(s, sunet):
+        s.sunet, s.ed = sunet, s.cadru.ed_kronos()
         s.in_set = s.ed is not None
+        s.live = getattr(s.ed, 'live', False)
         tip, b, i = sunet
         s.ton = SETARI.get('kronos_ton', 2)
         s.coma = False
@@ -86,7 +91,17 @@ class Scala(Mica):
                 s.terte = s.ed.timbre_terta(b, i)
                 s.terta = any(s.ed.timbru_pornit(b, i, t) for t in s.terte)
         s.ton_t = s.ton_terta_din_set()
-        s.spune()
+
+    def schimba(s, param, octeti):
+        """Pe Kronos: în modul Set List schimb chiar sunetul din slot, altfel parametrii."""
+        k = s.cadru.cauta_kronos()
+        if k and k._slot:
+            try:
+                k.pe_slot(*s.sunet, octeti, doar_tampon=s.live)
+            except ValueError as e:
+                spune(str(e))
+        else:
+            s.cadru.pe_kronos(param)
 
     def ton_terta_din_set(s):
         """Tonul pe care e terța: din programul primului timbru de terță."""
@@ -148,7 +163,12 @@ class Scala(Mica):
                 if s.in_set:
                     s.ed.porneste_timbre(b, i, s.terte, s.terta)
                     s.cadru.set_schimbat()
-                s.cadru.pe_kronos(lambda k: k.timbre(s.terte, s.terta))
+
+                def pune(c):
+                    for t in s.terte:
+                        q = 4802 + t * 188 + 2
+                        c[q] = c[q] & 0x1F | (0x20 if s.terta else 0)
+                s.schimba(lambda k: k.timbre(s.terte, s.terta), pune)
                 s.spune('Terță pornită' if s.terta else 'Terță oprită')
             return True
         return False
@@ -158,7 +178,8 @@ class Scala(Mica):
         if s.in_set:
             s.ed.pune_scala(*s.sunet, tsc, ton)
             s.cadru.set_schimbat()
-        s.cadru.pe_kronos(lambda k: k.scala(tsc, ton))
+        o = 4793 if s.sunet[0] == 'combi' else 2569
+        s.schimba(lambda k: k.scala(tsc, ton), lambda c: c.__setitem__(slice(o, o + 2), bytes((tsc, ton))))
 
     def ton_terta(s):
         if not s.in_set:
@@ -171,12 +192,16 @@ class Scala(Mica):
 class Transpunere(Mica):
     def __init__(s, cadru, sunet):
         super().__init__(cadru, 'Transpunere', 'Transpunere')
+        s.incarca(sunet)
+        s.arata_stare(s.text())
+
+    def incarca(s, sunet):
+        cadru = s.cadru
         s.sunet, s.ed = sunet, cadru.ed_kronos()
         s.in_set = s.ed is not None and sunet and sunet[0] == 'combi'
         s.live = s.in_set and getattr(s.ed, 'live', False)      # combi-ul însuși pleacă pe Kronos, transpus
         s.baza = s.ed.transpunere_timbre(*sunet[1:]) if s.in_set else None
         s.semn, s.n, s.ultima = 1, 0 if s.live else cadru.k_transp, (0, 0)
-        s.arata_stare(s.text())
 
     def text(s):
         return 'Normal' if not s.n else '%s %d' % ('plus' if s.n > 0 else 'minus', abs(s.n))

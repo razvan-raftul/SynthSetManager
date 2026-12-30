@@ -157,12 +157,14 @@ class Live(ke.Editor):
         if not a or len(d) != 22 + n or d[:20] != a or d[21] != s._marime(tip, b)[1] % 251:
             return None
         s.ver[tip, b] = d[20]
-        if s.sha is None:
+        if not s.sha:
             s.sha = s._suma(tip, b, d[22:]) == a
         return d[22:]
 
     def _in_cache(s, tip, b, d):
         a = s.dig.get((tip, b))
+        if a and s.sha and s._suma(tip, b, d) != a:        # în memorie e ceva nesalvat: amprenta e a celei salvate
+            a = None
         try:
             if a:
                 ke.scrie_sigur(s._fisier(tip, b), a + bytes((s.ver[tip, b], s._marime(tip, b)[1] % 251)) + d)
@@ -185,7 +187,7 @@ class Live(ke.Editor):
             pas(i + 1)
         a = s.dig.get((tip, b))
         if a:
-            s.sha = s._suma(tip, b, out) == a and s.sha is not False
+            s.sha = s._suma(tip, b, out) == a or bool(s.sha)
         return bytes(out)
 
     # ------------------------------------------------------------------ sample-urile încărcate în Kronos
@@ -321,7 +323,7 @@ class Live(ke.Editor):
                     s.trimis[x:y] = c
                     trimise.append((tip, b, i))
                 progres(100 * (n + 1) // len(L))
-        if k and (('lista', '', k._slot[0]) in trimise if k._slot else k._ultim in trimise):
+        if k and (k._ultim in trimise or k._slot and ('lista', '', k._slot[0]) in trimise):
             k.reaplica()                # sunetul care cântă acum se reîncarcă, ca să se audă schimbarea
 
     def _trimite_unul(s, k, tip, b, i, c):
@@ -347,7 +349,6 @@ class Live(ke.Editor):
         nou = s._citeste_banca(tip, b)
         if a:
             s.dig[tip, b] = a
-        s._in_cache(tip, b, nou)
         ev, z = threading.Event(), s._marime(tip, b)[0]
 
         def pune():
@@ -369,6 +370,8 @@ class Live(ke.Editor):
                 ev.set()
         s.la_ui(pune)
         ev.wait(30)
+        o = s._inceput(tip, b)
+        s._in_cache(tip, b, bytes(s.salvat[o:o + 128 * z]))
 
     def _anunt_midi(s, m):
         """Kronos-ul spune singur când se scrie ceva din panoul lui."""

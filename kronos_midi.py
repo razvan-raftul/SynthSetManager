@@ -73,6 +73,8 @@ class Kronos:
             s.jurnal.append('%.2f ' % (time.time() % 1000) + ' '.join(map(str, a)))
 
     def inchide(s):
+        if s._orig and s.o:
+            s.pune_la_loc()
         for p in (s.o, s.i):
             try:
                 if p:
@@ -89,15 +91,18 @@ class Kronos:
         if tip not in ('combi', 'prog') or banca not in BANCI or not s.o:
             return False
         s._trece(tip, *BANCI[banca], nr)
+        s._alt_sunet()
         s._ultim, s._slot = (tip, banca, nr), None
         return True
 
-    def trimite_slot(s, lista, slot, tinta=None):
+    def trimite_slot(s, lista, slot, tinta=None, din_nou=False):
         """Modul Set List: banca e set list-ul, programul e slotul (Korg, Operation Guide). tinta: sunetul din slot."""
         if not s.o:
             return False
         if s._slot != (lista, slot) or s.mod != 'lista':
             s._trece('lista', 0, lista, slot)
+            if din_nou is False:
+                s._alt_sunet()
         s._ultim, s._slot = tinta, (lista, slot)
         return True
 
@@ -186,11 +191,68 @@ class Kronos:
             return 'Kronos-ul nu a scris: %s' % _cod(r[5])
         return None
 
+    # ---------------------------------------------- în modul Set List schimbările de parametri nu sunt primite (Korg, func. 43)
+    _orig = None        # {(tip, banca, nr): (versiunea, corpul)}: ce era în bancă, dacă a trebuit schimbată banca
+
+    def performanta(s):
+        """(tip, banca, nr) al sunetului care cântă acum, în orice mod, sau None (func. 32, 33)."""
+        import kronos_lib as kl
+        if not s.i or s._coada.locked():
+            return None
+        m = s.cere([0x32], lambda m: m[4] in (0x33, 0x24), 1.0)
+        if not m or m[4] != 0x33 or m[5] not in (0, 1):
+            return None
+        b = kl.ID_PB.get(m[6]) if m[5] == 1 else kl.CB[m[6]] if m[6] < len(kl.CB) else None
+        if b:
+            s._ultim = ('prog' if m[5] else 'combi', b, m[7] << 7 | m[8])
+            return s._ultim
+        return None
+
+    def pe_slot(s, tip, banca, nr, f, doar_tampon=False):
+        """Schimbă sunetul slotului care cântă: f(octeții lui). Întâi doar ce cântă acum (74, 75), care se uită la alt slot.
+        Dacă orga nu primește, schimbă locul din bancă și alege din nou slotul; ce era se pune înapoi când treci pe alt slot."""
+        import kronos_trimite as kt
+        ob = kt.OBJ[tip]
+        ver, r = kt.citeste(s, tip, banca, nr)
+        m = s.cere([0x74, ob], lambda m: m[4] == 0x75 and m[5] == ob or m[4] == 0x24 and m[5] != 0, 3)
+        if m and m[4] == 0x75:
+            c = bytearray(kt.din7(bytes(m[7:-1])))
+            if len(c) == len(r) and c[:24] == r[:24]:
+                f(c)
+                a = s.cere([0x75, ob, m[6]] + list(kt.in7(bytes(c))), lambda m: m[4] == 0x24, 4)
+                if a and a[5] == 0:
+                    return True
+        if doar_tampon:
+            return False
+        s._orig = s._orig or {}
+        s._orig.setdefault((tip, banca, nr), (ver, r))
+        c = bytearray(r)
+        f(c)
+        e = kt.scrie(s, tip, banca, nr, ver, bytes(c))
+        if e:
+            raise ValueError('Kronos-ul nu a primit schimbarea%s.' % (': ' + kt._cod(e) if e > 0 else ''))
+        s.reaplica()
+        return True
+
+    def pune_la_loc(s):
+        """Ce s-a schimbat în bancă pentru un slot revine cum era."""
+        import kronos_trimite as kt
+        O, s._orig = s._orig, None
+        for (tip, b, i), (ver, c) in (O or {}).items():
+            try:
+                kt.scrie(s, tip, b, i, ver, c)
+            except Exception:
+                pass
+
+    def _alt_sunet(s):
+        if s._orig:
+            threading.Thread(target=s.pune_la_loc, daemon=True).start()
+
     def reaplica(s):
         """Reîncarcă sunetul curent așa cum e salvat (scoate scala pusă live)."""
         if s._slot:
             (L, i), s._slot = s._slot, None
-            return s.trimite_slot(L, i, s._ultim)
+            return s.trimite_slot(L, i, s._ultim, True)
         if s._ultim:
             s.mod_trimis = None
             return s.trimite(*s._ultim)
@@ -246,6 +308,7 @@ class Kronos:
         elif st & 0xF0 == 0xC0 and len(m) >= 2:
             if s.mod == 'lista':
                 s._slot, s._ultim = (s.msb << 7 | s.lsb, m[1]), None
+                s._alt_sunet()
                 if s.la_schimbare:
                     s.la_schimbare('lista', *s._slot)
                 return

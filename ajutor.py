@@ -68,6 +68,7 @@ Control W scrie pe Kronos sunetul care cântă acum, cu ce ai schimbat la el.
 ('k_scala', 'Kronos: scala, terța și transpunerea', '''
 F5 deschide scala pentru sunetul ales. C pornește sau oprește coma. 1 până la 7 aleg tonul, Do până la Si, iar cu Alt e diez. T pornește sau oprește terța. A spune cum e acum.
 F6 deschide transpunerea. Plus sau minus, apoi cifra. Sus și jos schimbă cu câte un semiton. 0 e normal.
+Fereastra lucrează pe sunetul care cântă acum pe Kronos. Dacă schimbi slotul pe orgă cât e deschisă, trece și ea pe sunetul nou.
 Escape închide fereastra.
 '''),
 ('k_disk', 'Kronos: încarci și salvezi seturi de pe orgă', '''

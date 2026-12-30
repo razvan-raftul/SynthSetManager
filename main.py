@@ -124,6 +124,7 @@ class Sectiune(wx.Panel):
         if s.ed:
             C.insert(0, s.ed.id)
         op, K = {}, s.cadru.kronos
+        K.pune_la_loc()
         K.jurnal, K.oprire = [], op
         try:
             ed = lucreaza(s.cadru, 'Citesc Kronos-ul', lambda p: kronos_live.Live(s.cadru.leaga_live, CACHE_LIVE, COPII_KRONOS, C, p, op, wx.CallAfter, lambda *a: wx.CallAfter(s._anunt_live, *a)), op)
@@ -684,23 +685,34 @@ class Cadru(wx.Frame):
         return v
 
     def fereastra_scala(s):
-        v = s._sunet_sau_spune()
+        v = s._ce_canta()
         if v:
             import live
-            s._din_slot(v)
-            live.Scala(s, v).cere()
+            s._fereastra_vie(live.Scala, v)
 
     def fereastra_transp(s):
-        v = s._sunet_sau_spune()
+        v = s._ce_canta()
         if v:
             import live
-            s._din_slot(v)
-            live.Transpunere(s, v).cere()
+            s._fereastra_vie(live.Transpunere, v)
 
-    def _din_slot(s, v):
-        """Scala și transpunerea se pun pe combi sau program, deci Kronos-ul iese din modul Set List pe sunetul acela."""
-        if s.kronos and s.kronos._slot:
-            s.la_kronos(*v)
+    def _ce_canta(s):
+        """Sunetul pentru F5 și F6: cel care cântă chiar acum pe Kronos, altfel cel ales în aplicație."""
+        k = s.cauta_kronos()
+        try:
+            v = k.performanta() if k else None
+        except Exception:
+            v = None
+        return v or s._sunet_sau_spune()
+
+    vie = None          # fereastra F5 sau F6 deschisă: când schimbi slotul pe Kronos, trece și ea pe sunetul nou
+
+    def _fereastra_vie(s, F, v):
+        s.vie = F(s, v)
+        try:
+            s.vie.cere()
+        finally:
+            s.vie = None
 
     def write_kronos(s):
         k = s.cauta_kronos(tacut=False)
@@ -715,6 +727,10 @@ class Cadru(wx.Frame):
         nume = ed.nume(tip, b, i) if ed else ''
         if not intreaba(s, 'Scriu pe Kronos %s %s %03d%s, cu tot ce ai schimbat live? Ce era acolo se înlocuiește.' % ('combi-ul' if tip == 'combi' else 'programul', b.replace('-', ''), i, ', ' + nume if nume else ''), 'Scrie', 'Renunță'):
             return
+        if k._slot and s.sectiuni[0].live and ed.modificat:         # în modul Set List schimbarea e deja în bancă
+            s.sectiuni[0].salveaza()
+            return
+        k._orig = None
         er = lucreaza(s, 'Scriu pe Kronos', lambda p: k.scrie_curent(tip, b, i))
         if not er and s.sectiuni[0].live:
             try:
@@ -806,6 +822,16 @@ class Cadru(wx.Frame):
                 spune('Kronos-ul nu mai răspunde, l-am dezlegat')
 
     def de_pe_kronos(s, tip, banca, nr):
+        s._spune_de_pe_kronos(tip, banca, nr)
+        if s.vie:
+            try:
+                v = (s.kronos.performanta() if s.kronos else None) or (None if tip == 'lista' else (tip, banca, nr))
+                if v:
+                    s.vie.incarca(v)
+            except Exception:
+                noteaza_eroarea()
+
+    def _spune_de_pe_kronos(s, tip, banca, nr):
         ed = s.sectiuni[0].ed
         if tip == 'lista':
             try:
