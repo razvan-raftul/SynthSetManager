@@ -28,6 +28,8 @@ class Banci(Pagina):
         L.append(('Ascultă și cântă', 'Ctrl+L', (C, ord('L')), s.canta))
         if tip in ('combi', 'prog', 'sunet', 'pad'):
             L.append(('Unde e folosit', 'Ctrl+U', (C, ord('U')), s.unde))
+        if tip in ('combi', 'prog') and sec.fel == 'kronos':
+            L.append(('Spune în ce set list și pe ce slot e pus', 'F3', (0, wx.WXK_F3), s.f3))
         L += [('Mută în sus', 'Alt+Sus', (A, wx.WXK_UP), lambda: s.pas(-1)),
               ('Mută în jos', 'Alt+Jos', (A, wx.WXK_DOWN), lambda: s.pas(1)),
               ('Mută la…', 'Ctrl+M', (C, ord('M')), s.muta_la),
@@ -216,6 +218,15 @@ class Banci(Pagina):
         s.ed.sw_octava(s.tip, s.banca, s.alese())
         s.schimbat()
         spune('Gata')
+
+    def f3(s):
+        i = max(0, s.l.GetFocusedItem())
+        if s.ed.e_gol(s.tip, s.banca, i):
+            spune('gol')
+            return
+        L = s.ed.in_liste(s.tip, s.banca, i)
+        t = '. '.join('%s, slotul %d' % (s.ed.lista_nume(x) or 'set list-ul %d' % x, y) for x, y in L)
+        spune('Nu e în niciun set list' if not L else t if len(L) == 1 else 'În %d locuri. %s' % (len(L), t))
 
     def unde(s):
         i = s.alese()[0]

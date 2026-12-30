@@ -29,6 +29,7 @@ Aplicația nu face copii de rezervă ale seturilor tale. Pe acelea le faci tu.
 Enter pe un slot pune un sunet acolo. Insert îl bagă între celelalte.
 F2 redenumește. Alt cu săgeți mută. Control X, C și V taie, copiază și lipesc. Delete golește.
 F3 spune din ce bancă e slotul, iar de două ori repede spune dacă e combi sau program. F4 spune volumul.
+Tot F3, în Combi-uri și Programe, spune în ce set list și pe ce slot e pus sunetul. Dacă e în mai multe, le spune pe toate.
 În Combi-uri și Programe alegi banca, apoi sunetul. Când muți un sunet, timbrele din combi-uri și sloturile din set list-uri merg singure după el.
 Băncile HD-1 și EXi nu se pot amesteca. Așa e făcut Kronos-ul.
 Enter pe un combi arată timbrele. De acolo poți pune alt program pe un timbru.

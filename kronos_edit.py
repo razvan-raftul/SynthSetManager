@@ -191,6 +191,10 @@ class Editor:
             s._idx = c
         return s._idx
 
+    def in_liste(s, tip, b, i):
+        """Set list-urile și sloturile în care e pus sunetul: [(set list, slot)]."""
+        return sorted({(x, y) for ce, x, y, t in s._indexuri().get((tip, b, i), []) if ce == 'slot' and not s.slot_gol(x, y)})
+
     def folosiri(s, tip, b, i):
         out = []
         for ce, x, y, t in s._indexuri().get((tip, b, i), []):
