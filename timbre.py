@@ -55,12 +55,19 @@ class Timbre(Fereastra):
         s.butoane(('Închide', None))
         s.l.Bind(wx.EVT_LIST_ITEM_FOCUSED, lambda e: (e.Skip(), s.randuri()))
         s.Bind(wx.EVT_CHAR_HOOK, s._tasta)
+        s.l.Bind(wx.EVT_CHAR, s._litera)
         s.inceput = len(ed._istoric)
         s.leaga()
         s.randuri(0)
         s.l.SetFocus()
 
     comenzi, cu_f1, sigur, _tasta = Pagina.comenzi, Pagina.cu_f1, Pagina.sigur, Pagina._tasta
+
+    def _litera(s, e):
+        """Litera trimisă ca text (de alt program) nu trece prin EVT_CHAR_HOOK cu codul ei."""
+        k = e.GetUnicodeKey()
+        f = s.taste[s.l].get((0, k - 32 if 97 <= k <= 122 else k)) if not e.ControlDown() and not e.AltDown() and chr(k).isalpha() else None
+        s.sigur(f) if f else e.Skip()
 
     def titlu(s):
         s.cadru.titlu()
