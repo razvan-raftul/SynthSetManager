@@ -329,6 +329,109 @@ class Lista(wx.ListCtrl):
             s.EnsureVisible(f)
 
 
+class ListaSimpla(wx.ListBox):
+    """Ca Lista, cu o singură coloană, dar pe ListBox-ul din Windows: aici NVDA nu mai adaugă „5 din 128” după fiecare rând."""
+
+    def __init__(s, parinte, multi=True):
+        super().__init__(parinte, style=(wx.LB_EXTENDED if multi else wx.LB_SINGLE) | wx.LB_NEEDED_SB)
+        s.multi, s._loc = multi, -1
+        s._cifre, s._ceas = '', None
+        s.Bind(wx.EVT_CHAR, s._car)
+        s.Bind(wx.EVT_LISTBOX, lambda e: s._mutat())
+        s.Bind(wx.EVT_KEY_UP, lambda e: (e.Skip(), s._mutat()))         # Control cu săgeți mută locul fără să aleagă
+
+    _car, _gata_cifre, _sari = Lista._car, Lista._gata_cifre, Lista._sari
+
+    def _msg(s, m, w=0, l=0):
+        import ctypes
+        return ctypes.windll.user32.SendMessageW(ctypes.c_void_p(s.GetHandle()), m, ctypes.c_size_t(w), ctypes.c_ssize_t(l))
+
+    def GetItemCount(s):
+        return s.GetCount()
+
+    def GetItemText(s, i, c=0):
+        return s.GetString(i)
+
+    def GetFocusedItem(s):
+        if not s.GetCount():
+            return -1
+        if s.multi and sys.platform == 'win32':
+            return min(s._msg(0x19F), s.GetCount() - 1)         # LB_GETCARETINDEX
+        L = s.GetSelections()
+        return s._loc if s._loc in L else L[0] if L else -1
+
+    def _mutat(s):
+        i = s.GetFocusedItem()
+        if i != s._loc:
+            s._loc = i
+            if i >= 0:
+                e = wx.ListEvent(wx.wxEVT_LIST_ITEM_FOCUSED, s.GetId())
+                e.SetEventObject(s)
+                e.SetIndex(i)
+                s.GetEventHandler().ProcessEvent(e)
+
+    def DeleteAllItems(s):
+        s.Clear()
+        s._loc = -1
+
+    def alese(s):
+        L = sorted(s.GetSelections())
+        return L or ([s.GetFocusedItem()] if s.GetFocusedItem() >= 0 else [])
+
+    def alege(s, L, focus=None):
+        L = [i for i in L if 0 <= i < s.GetCount()]
+        if not L:
+            return
+        f = L[0] if focus is None else focus
+        if not s.multi:
+            if s.GetSelection() != f:
+                s.SetSelection(f)
+        else:
+            A = set(s.GetSelections())
+            for i in A - set(L):
+                s.Deselect(i)
+            for i in L:
+                if i not in A:
+                    s.SetSelection(i)
+            if sys.platform == 'win32':
+                if s._msg(0x19F) != f:
+                    s._msg(0x19E, f)            # LB_SETCARETINDEX
+                s._msg(0x19C, f)                # LB_SETANCHORINDEX: Shift cu săgeți pleacă de aici
+            else:
+                s._loc = f
+        s.EnsureVisible(f)
+        if sys.platform != 'win32':
+            s._loc = -1
+            s._mutat_la(f)
+        else:
+            s._mutat()
+
+    def _mutat_la(s, f):
+        s._loc = f
+        e = wx.ListEvent(wx.wxEVT_LIST_ITEM_FOCUSED, s.GetId())
+        e.SetIndex(f)
+        s.GetEventHandler().ProcessEvent(e)
+
+    def pune(s, randuri, focus=None, sel=None):
+        """Schimbă doar ce e diferit, ca să nu se piardă locul."""
+        f = s.GetFocusedItem() if focus is None else focus
+        R = [r[0] for r in randuri]
+        if not s.GetCount():
+            if R:
+                s.Set(R)
+        else:
+            for i, t in enumerate(R):
+                if i >= s.GetCount():
+                    s.Append(t)
+                elif s.GetString(i) != t:
+                    s.SetString(i, t)
+            while s.GetCount() > len(R):
+                s.Delete(s.GetCount() - 1)
+        if R:
+            f = max(0, min(f, len(R) - 1))
+            s.alege(sel if sel else [f], f)
+
+
 def eticheta(parinte, sizer, text, ctrl_nou, prop=0):
     """Eticheta se creează chiar înaintea controlului: așa îi știe NVDA numele."""
     sizer.Add(wx.StaticText(parinte, label=text), 0, wx.LEFT | wx.TOP, 6)

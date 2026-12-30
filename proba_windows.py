@@ -121,6 +121,23 @@ def set_pa4(d):
         F.scrie(os.path.join(d, *rel.split('/')))
 
 
+class ListaMica:
+    """ListBox-ul de la sloturi, cu numele de la celelalte liste."""
+
+    def __init__(s, x):
+        s.x, s.set_focus, s.item_count, s.rectangle = x, x.set_focus, x.item_count, x.rectangle
+
+    def item(s, i, c=0):
+        class R:
+            text = staticmethod(lambda: s.x.item_texts()[i])
+        return R
+    get_item = item
+
+    def alese(s):
+        n = s.x.item_count()
+        return [i for i in range(n) if s.x.send_message(0x187, i) > 0]       # LB_GETSEL
+
+
 def kronos_de_proba(cale, din):
     """Memoria unui Kronos întreg, cu sunetele din setul de probă."""
     import kronos_live as kv
@@ -151,8 +168,8 @@ def proba_live(exe, d):
         sb = lambda: ' | '.join(x.window_text() for x in w.descendants(class_name='msctls_statusbar32'))
         viz = lambda c='SysListView32': sorted([x for x in w.descendants(class_name=c) if x.is_visible()], key=lambda x: x.rectangle().top)
         T('^k', 20); print('live:', titlu(), sb()); assert titlu().startswith('Kronos Live - '), titlu()
-        s = viz()[1]; s.set_focus(); T('{HOME}'); T('%{DOWN}', 1.5); R = [s.item(i, 0).text() for i in range(3)]; print(R, titlu())
-        assert R[:2] == ['000, Acordeon', '001, Vioara'] and 'nesalvat' in titlu()
+        s = ListaMica(viz('ListBox')[1]); s.set_focus(); T('{HOME}'); T('%{DOWN}', 1.5); R = [s.item(i, 0).text() for i in range(3)]; print(R, titlu())
+        assert R[:2] == ['0, Acordeon', '1, Vioara'] and 'nesalvat' in titlu()
         T('^s', 3); print(sb(), titlu()); assert 'Salvat în Kronos' in sb() and 'nesalvat' not in titlu()
         T('{F1}', 1); l = [x for x in viz('ListBox')][0]; print('ajutor:', l.item_texts()); t = viz('Edit')[-1].window_text(); assert t.startswith('Control K intră în Kronos Live'), t[:80]
         T('{ENTER}'); T('{ESC}'); T('{END}'); t = viz('Edit')[-1].window_text(); print(t[:200]); assert 'Tabul Set List-uri, Alt 1' in t
@@ -171,6 +188,7 @@ def main(exe):
     os.makedirs(f)
     pcg = os.path.join(f, 'PROBA.PCG')
     set_de_proba(pcg)
+    LB = lambda x: ListaMica(x)
     kst = os.path.join(d, 'PROBA5.KST')
     set_pa5(kst)
     set_pa5(os.path.join(d, 'ALTUL.KST'), True)
@@ -193,11 +211,11 @@ def main(exe):
         print('titlu:', titlu())
         assert titlu().startswith('PROBA - '), titlu()
         w.set_focus()
-        L = [x for x in w.descendants(class_name='SysListView32') if x.is_visible()]
+        L = [LB(x) for x in w.descendants(class_name='ListBox') if x.is_visible()]
         assert len(L) == 2, L
         a, s = sorted(L, key=lambda x: x.rectangle().top)
         print('liste:', a.get_item(0).text(), a.item_count(), '|', [s.item(i, 0).text() for i in range(4)])
-        assert s.item(0, 0).text() == '000, Vioara', s.item(0, 0).text()
+        assert s.item(0, 0).text() == '0, Vioara', s.item(0, 0).text()
         nume = lambda n=4: [s.item(i, 0).text().split(', ', 1)[1] for i in range(n)]
         s.set_focus()
         time.sleep(.5)
@@ -211,7 +229,7 @@ def main(exe):
         T('^z'); assert nume() == ['Acordeon', 'Vioara', 'Sax', 'Tambal']
         T('{F2}'); T('^aLautar{ENTER}'); print('redenumit:', nume()); assert 'Lautar' in nume()
         T('12'); time.sleep(1)
-        f = [i for i in range(s.item_count()) if s.get_item(i).is_selected()]
+        f = s.alese()
         print('dupa 12:', f); assert f == [12], f
         T('{HOME}')
         T('%3')
