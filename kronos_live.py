@@ -97,19 +97,21 @@ class Live(ke.Editor):
             raise ValueError('Nu găsesc Kronos-ul. Verifică cablul USB și că e pornit.')
         os.makedirs(cache, exist_ok=True)
         s.exi = feluri(k)
+        progres(1)
         s.dig = amprente(k)
+        progres(2)
         s.ver, s.sha = {}, None
-        CH = [('lista', '')] + [('prog', b) for b in kl.PB] + [('combi', b) for b in kl.CB]
+        CH = [('prog', b) for b in kl.PB] + [('combi', b) for b in kl.CB] + [('lista', '')]      # set list-urile la urmă: un mesaj are 80 KB
         cat = {c: 128 * (ke.LISTA if c[0] == 'lista' else 7810 if c[0] == 'combi' else kt.EXI) for c in CH}
         tot, facut, date = sum(cat.values()), 0, {}
         for c in CH:
             d = s._din_cache(*c, cat[c])
             if d is None:
-                d = s._citeste_banca(*c, lambda i: progres(1 + 90 * (facut + cat[c] * i // 128) // tot))
+                d = s._citeste_banca(*c, lambda i: progres(2 + 90 * (facut + cat[c] * i // 128) // tot))
                 s._in_cache(*c, d)
             date[c] = d
             facut += cat[c]
-            progres(1 + 90 * facut // tot)
+            progres(2 + 90 * facut // tot)
         x = kl.Pcg.__new__(kl.Pcg)
         x.citeste(construieste(s.exi, date))
         s.k = kl.KronosSet.__new__(kl.KronosSet)

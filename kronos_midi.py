@@ -1,6 +1,6 @@
 """Legătura cu Kronos-ul prin cablul USB (MIDI): îl trece pe sunetul ales în aplicație
 și spune ce sunet ai ales de pe claviatură."""
-import threading
+import threading, time
 
 # banca -> (MSB, LSB), după tabelul de bănci al Kronos-ului
 _LIT = 'ABCDEFG'
@@ -62,6 +62,14 @@ class Kronos:
             s.i = r.MidiIn()
             s.i.ignore_types(sysex=False, timing=True, active_sense=True)
             s.i.open_port(intr.index(s.nume_in)); s.i.set_callback(s._primit)
+
+    _bucati = None      # începutul unui mesaj Korg care vine în bucăți
+    jurnal = None       # listă în care cere() notează fiecare întrebare și răspuns, cât se leagă Kronos Live
+    oprire = None       # dicționarul ferestrei cu progres: Escape oprește și o așteptare
+
+    def noteaza(s, *a):
+        if s.jurnal is not None and len(s.jurnal) < 20000:
+            s.jurnal.append('%.2f ' % (time.time() % 1000) + ' '.join(map(str, a)))
 
     def inchide(s):
         for p in (s.o, s.i):
@@ -133,7 +141,15 @@ class Kronos:
             try:
                 with s._lacat:
                     s.o.send_message([0xF0, 0x42, 0x30 | s.canal, 0x68] + list(corp) + [0xF7])
-                return s._rasp if gata.wait(timp) else None
+                t = time.time()
+                while not gata.wait(min(0.2, max(0.01, timp))):
+                    if s.oprire and s.oprire.get('da'):
+                        raise ValueError('Oprit.')
+                    if time.time() - t >= timp:
+                        s.noteaza('cer', [hex(x) for x in list(corp)[:5]], 'FARA RASPUNS dupa %d s' % timp)
+                        return None
+                s.noteaza('cer', [hex(x) for x in list(corp)[:5]], 'primit', hex(s._rasp[4]), len(s._rasp), 'octeti in %d ms' % (1000 * (time.time() - t)))
+                return s._rasp
             finally:
                 s._cerut = None
 
@@ -173,6 +189,17 @@ class Kronos:
         m = ev[0]
         if not m:
             return
+        # Windows dă mesajele Korg mari în bucăți, cât încape într-un tampon: doar prima începe cu F0, doar ultima se termină cu F7
+        if m[0] == 0xF0:
+            s._bucati = None
+            if m[-1] != 0xF7:
+                s._bucati = list(m)
+                return
+        elif s._bucati is not None and (m[0] < 0x80 or m[0] == 0xF7):
+            s._bucati += m
+            if m[-1] != 0xF7:
+                return
+            m, s._bucati = s._bucati, None
         st = m[0]
         if s.clape and st < 0xF0:
             s.clape(m)
@@ -182,6 +209,8 @@ class Kronos:
             s._cerut = None
             c[1].set()
             return
+        if st == 0xF0:
+            s.noteaza('altceva', [hex(x) for x in m[:9]], len(m), 'octeti, sfarsit', hex(m[-1]))
         if s.anunt and st == 0xF0 and len(m) >= 31 and m[1] == 0x42 and m[3] == 0x68 and m[4] == 0x38:
             s.anunt(m)
             return

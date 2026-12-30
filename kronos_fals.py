@@ -26,7 +26,11 @@ class Kronos(kronos_midi.Kronos):
         return hashlib.sha1(b''.join(s.scris[t, b, i] for i in range(128))).digest()
 
     def _da(s, *corp):
-        s._primit((tuple([0xF0, 0x42, 0x30, 0x68] + list(corp) + [0xF7]),))
+        m = [0xF0, 0x42, 0x30, 0x68] + list(corp) + [0xF7]
+        for i in range(0, len(m), 1024):        # în bucăți, ca pe Windows
+            s._primit((m[i:i + 1024],))
+            if len(m) > 1024:
+                s._primit(([0xB0, 1, 5],))      # printre bucăți poate veni și altceva
 
     def scrie_pe_panou(s, t, b, i, c):
         """Cineva apasă Write pe Kronos."""

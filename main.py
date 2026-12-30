@@ -123,7 +123,8 @@ class Sectiune(wx.Panel):
         C = [x['id'] for x in s.seturi()]
         if s.ed:
             C.insert(0, s.ed.id)
-        op = {}
+        op, K = {}, s.cadru.kronos
+        K.jurnal, K.oprire = [], op
         try:
             ed = lucreaza(s.cadru, 'Citesc Kronos-ul', lambda p: kronos_live.Live(s.cadru.leaga_live, CACHE_LIVE, COPII_KRONOS, C, p, op, wx.CallAfter, lambda *a: wx.CallAfter(s._anunt_live, *a)), op)
         except Exception as e:
@@ -132,6 +133,14 @@ class Sectiune(wx.Panel):
             else:
                 eroare(s, e)
             return
+        finally:
+            J, K.jurnal, K.oprire = K.jurnal, None, None
+            try:                # cum a mers legătura, ca să se poată repara de la distanță
+                f = os.path.join(os.path.expanduser('~'), 'Documents', 'Synth Set Manager')
+                os.makedirs(f, exist_ok=True)
+                open(os.path.join(f, 'jurnal Kronos Live.txt'), 'w', encoding='utf-8').write('\n'.join(['iesire %s, intrare %s, canal %d' % (getattr(K, 'nume_out', ''), K.nume_in, K.canal + 1)] + J))
+            except OSError:
+                pass
         s._pune_ed(ed)
         s.but.SetLabel('Kronos Live. Schimbă…')
         s.Layout()

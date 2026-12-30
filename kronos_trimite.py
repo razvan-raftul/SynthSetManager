@@ -121,7 +121,7 @@ def citeste(k, tip, banca, nr):
     def bun(m):
         return m[4] == 0x73 and list(m[5:9]) == [ob, bk] + _nr(nr) or m[4] == 0x24 and m[5] != 0
     for _ in range(3):
-        m = k.cere([0x72, ob, bk] + _nr(nr), bun, 12 if tip == 'lista' else 4)
+        m = k.cere([0x72, ob, bk] + _nr(nr), bun, 40 if tip == 'lista' else 6)
         if m and m[4] == 0x24:
             raise ValueError('Kronos-ul nu dă locul %s: %s.' % (_loc(tip, banca, nr), _cod(m[5])))
         if m:
@@ -132,7 +132,7 @@ def citeste(k, tip, banca, nr):
 
 
 def scrie(k, tip, banca, nr, ver, b):
-    m = k.cere([0x73, OBJ[tip], cod_banca(tip, banca)] + _nr(nr) + [ver] + list(in7(b)), lambda m: m[4] == 0x24, 20 if tip == 'lista' else 8)
+    m = k.cere([0x73, OBJ[tip], cod_banca(tip, banca)] + _nr(nr) + [ver] + list(in7(b)), lambda m: m[4] == 0x24, 40 if tip == 'lista' else 8)
     return -1 if m is None else m[5]
 
 
