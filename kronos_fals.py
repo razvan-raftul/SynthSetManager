@@ -42,6 +42,8 @@ class Kronos(kronos_midi.Kronos):
 
     def send_message(s, m):
         m = list(m)
+        if m[:2] == [0xF0, 0x7F] and m[4] == 4:
+            s.glob = m[6] - 0x40
         if m[0] != 0xF0 or m[1] != 0x42:
             s.log.append(tuple(m))
             if m[0] & 0xF0 == 0xB0 and m[1] in (0, 32):
@@ -57,6 +59,7 @@ class Kronos(kronos_midi.Kronos):
             threading.Thread(target=s._raspunde, args=(m,), daemon=True).start()
 
     # ce cântă: modul, banca, sunetul și tamponul lui
+    glob = 0        # transpunerea din Global
     pe, bk, tampon, canta, slot, stie_mod, tampon_in_lista = 0, 0, None, None, None, True, True
 
     def alege_loc(s, n):

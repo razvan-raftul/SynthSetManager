@@ -542,6 +542,8 @@ class Cadru(wx.Frame):
         s.pregatita = None      # actualizarea descărcată, care se instalează la închidere
         s.kronos = None         # legătura prin cablu cu Kronos-ul (Ctrl+K)
         s.k_transp, s._incercat_k = 0, 0
+        s.transpuse = {}        # {(sunetul, setul sau 0): (semitonuri, transpunerea timbrelor înainte)}
+        s.comele = {}           # sunetele pe care ai pornit coma: {(tip, banca, nr): tonul}
         wx.CallLater(2500, s.cauta_kronos)
         s.nb.SetSelection(SETARI['tab'] if SETARI['tab'] in range(len(FELURI)) else 0)
         s.nb.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, lambda e: (e.Skip(), e.GetEventObject() is s.nb and wx.CallAfter(s.arata)))
@@ -696,6 +698,24 @@ class Cadru(wx.Frame):
             import live
             s._fereastra_vie(live.Transpunere, v)
 
+    def transpune_global(s, n):
+        if n != s.k_transp:
+            s.k_transp = n
+            s.pe_kronos(lambda k: k.transpune(n))
+
+    def transpune_la(s, v):
+        """La schimbarea sunetului: transpunerea din Global se potrivește cu felul ales în F6."""
+        mod = SETARI.get('transp_mod', 'fiecare')
+        if mod == 'toate' or not v:
+            return
+        n = 0
+        if mod == 'fiecare':
+            ed = s.ed_kronos()
+            combi = v[0] == 'combi' and ed is not None
+            if not (combi and getattr(ed, 'live', False)):          # în Kronos Live combi-ul e transpus chiar în orgă
+                n = s.transpuse.get((v, id(ed) if combi else 0), (0, None))[0]
+        s.transpune_global(n)
+
     def _ce_canta(s):
         """Sunetul pentru F5 și F6: cel care cântă chiar acum pe Kronos, altfel cel ales în aplicație."""
         k = s.cauta_kronos()
@@ -816,6 +836,8 @@ class Cadru(wx.Frame):
         if s.cauta_kronos():
             try:
                 s.kronos.trimite_slot(banca, nr, tinta) if tip == 'lista' else s.kronos.trimite(tip, banca, nr)
+                if s.k_transp or s.transpuse:
+                    s.transpune_la(tinta if tip == 'lista' else (tip, banca, nr))
             except Exception:
                 noteaza_eroarea()
                 s.kronos = None
@@ -823,11 +845,15 @@ class Cadru(wx.Frame):
 
     def de_pe_kronos(s, tip, banca, nr):
         s._spune_de_pe_kronos(tip, banca, nr)
-        if s.vie:
+        if s.vie or s.k_transp or s.transpuse:
             try:
+                if tip == 'lista' and s.kronos and s.kronos._slot != (banca, nr):       # între timp ai trecut mai departe
+                    return
                 v = (s.kronos.performanta() if s.kronos else None) or (None if tip == 'lista' else (tip, banca, nr))
+                if v and s.vie:
+                    s.vie.alt_sunet(v)
                 if v:
-                    s.vie.incarca(v)
+                    s.transpune_la(v)
             except Exception:
                 noteaza_eroarea()
 

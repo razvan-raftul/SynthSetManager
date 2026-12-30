@@ -68,6 +68,14 @@ Control W scrie pe Kronos sunetul care cântă acum, cu ce ai schimbat la el.
 ('k_scala', 'Kronos: scala, terța și transpunerea', '''
 F5 deschide scala pentru sunetul ales. C pornește sau oprește coma. 1 până la 7 aleg tonul, Do până la Si, iar cu Alt e diez. T pornește sau oprește terța. A spune cum e acum.
 F6 deschide transpunerea. Plus sau minus, apoi cifra. Sus și jos schimbă cu câte un semiton. 0 e normal.
+Tot M schimbă și aici ce se întâmplă când treci pe alt sunet: fiecare cu transpunerea lui, rămâne la toate, sau se oprește. La transpunere ține și după ce închizi fereastra.
+La Fiecare cu transpunerea lui, combi-urile se transpun și în set. La celelalte două nu se scrie nimic în set.
+Aplicația ține minte ce ai ales cu M, și la coma, și la transpunere, și după ce o închizi.
+M schimbă ce face coma când treci pe alt sunet sau slot de pe Kronos, cu fereastra F5 deschisă. Sunt trei feluri:
+Fiecare sunet cu coma lui: pornești coma pe un sunet, treci pe altul și acolo nu e. Când te întorci, coma e iar pornită. Doar în felul acesta coma intră și în set, și rămâne dacă salvezi.
+Coma rămâne la toate sunetele: orice sunet alegi are coma pornită, pe același ton, până o oprești cu C.
+Coma se oprește când schimbi sunetul: și când te întorci e tot oprită.
+La ultimele două, coma e doar pentru cântat, nu se scrie nicăieri. Un sunet salvat deja cu comă o păstrează pe a lui.
 Fereastra lucrează pe sunetul care cântă acum pe Kronos. Dacă schimbi slotul pe orgă cât e deschisă, trece și ea pe sunetul nou.
 Escape închide fereastra.
 '''),

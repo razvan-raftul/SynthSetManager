@@ -5,6 +5,8 @@ from comun import *
 
 NOTE = [0, 2, 4, 5, 7, 9, 11]
 TONURI = ['do', 'do diez', 're', 're diez', 'mi', 'fa', 'fa diez', 'sol', 'sol diez', 'la', 'la diez', 'si']
+MODURI = [('fiecare', 'Fiecare sunet cu coma lui'), ('toate', 'Coma rămâne la toate sunetele'), ('oprita', 'Coma se oprește când schimbi sunetul')]
+MODURI_T = [('fiecare', 'Fiecare sunet cu transpunerea lui'), ('toate', 'Transpunerea rămâne la toate sunetele'), ('oprita', 'Transpunerea se oprește când schimbi sunetul')]
 COMA, EGAL = 12, 0          # User Octave 01, Equal Temperament
 
 
@@ -72,6 +74,7 @@ class Scala(Mica):
     def __init__(s, cadru, sunet):
         super().__init__(cadru, 'Scala', 'Scala')
         s.incarca(sunet)
+        s._coma_lui()
         s.spune()
 
     def incarca(s, sunet):
@@ -92,12 +95,43 @@ class Scala(Mica):
                 s.terta = any(s.ed.timbru_pornit(b, i, t) for t in s.terte)
         s.ton_t = s.ton_terta_din_set()
 
+    @property
+    def mod(s):
+        return SETARI.get('coma_mod', 'fiecare')
+
+    def _coma_lui(s):
+        """În modul „fiecare cu coma lui”: sunetul pe care ai pornit-o o are din nou când te întorci."""
+        ton = s.cadru.comele.get(s.sunet)
+        if s.mod == 'fiecare' and ton is not None:
+            pusa = s.live and s.coma and s.ton == ton      # în Kronos Live e deja în orgă
+            s.coma, s.ton = True, ton
+            if not pusa:
+                s.coma_pe_kronos()
+
+    def alt_sunet(s, sunet):
+        """Ai schimbat sunetul sau slotul pe Kronos, cu fereastra deschisă."""
+        coma, ton = s.coma, s.ton
+        s.incarca(sunet)
+        if s.mod == 'toate' and coma:
+            s.coma, s.ton = True, ton
+            s.coma_pe_kronos()
+        else:
+            s._coma_lui()
+
+    def alt_mod(s):
+        k = ([x for x, _ in MODURI].index(s.mod) + 1) % len(MODURI)
+        SETARI['coma_mod'] = MODURI[k][0]
+        scrie_setari()
+        if s.mod == 'fiecare' and s.coma:
+            s.cadru.comele[s.sunet] = s.ton
+        spune(MODURI[k][1])
+
     def schimba(s, param, octeti):
         """Pe Kronos: în modul Set List schimb chiar sunetul din slot, altfel parametrii."""
         k = s.cadru.cauta_kronos()
         if k and k._slot:
             try:
-                k.pe_slot(*s.sunet, octeti, doar_tampon=s.live)
+                k.pe_slot(*s.sunet, octeti, doar_tampon=s.live and s.mod == 'fiecare')
             except ValueError as e:
                 spune(str(e))
         else:
@@ -147,6 +181,9 @@ class Scala(Mica):
         if k == ord('A') and not e.ControlDown():
             s.arata_stare(s.stare())
             return True
+        if k == ord('M') and not e.ControlDown():
+            s.alt_mod()
+            return True
         if k == ord('C') and not e.ControlDown():
             s.coma = not s.coma
             s.pune_coma()
@@ -174,10 +211,19 @@ class Scala(Mica):
         return False
 
     def pune_coma(s):
+        """Doar în modul „fiecare cu coma lui” intră și în set; în celelalte două se schimbă numai ce cântă acum."""
+        if s.mod == 'fiecare':
+            if s.coma:
+                s.cadru.comele[s.sunet] = s.ton
+            else:
+                s.cadru.comele.pop(s.sunet, None)
+            if s.in_set:
+                s.ed.pune_scala(*s.sunet, *((COMA, s.ton) if s.coma else (EGAL, 0)))
+                s.cadru.set_schimbat()
+        s.coma_pe_kronos()
+
+    def coma_pe_kronos(s):
         tsc, ton = (COMA, s.ton) if s.coma else (EGAL, 0)
-        if s.in_set:
-            s.ed.pune_scala(*s.sunet, tsc, ton)
-            s.cadru.set_schimbat()
         o = 4793 if s.sunet[0] == 'combi' else 2569
         s.schimba(lambda k: k.scala(tsc, ton), lambda c: c.__setitem__(slice(o, o + 2), bytes((tsc, ton))))
 
@@ -200,25 +246,60 @@ class Transpunere(Mica):
         s.sunet, s.ed = sunet, cadru.ed_kronos()
         s.in_set = s.ed is not None and sunet and sunet[0] == 'combi'
         s.live = s.in_set and getattr(s.ed, 'live', False)      # combi-ul însuși pleacă pe Kronos, transpus
-        s.baza = s.ed.transpunere_timbre(*sunet[1:]) if s.in_set else None
-        s.semn, s.n, s.ultima = 1, 0 if s.live else cadru.k_transp, (0, 0)
+        s.semn, s.n, s.ultima, s.baza = 1, cadru.k_transp, (0, 0), None
+        if s.mod == 'fiecare':
+            cadru.transpune_la(sunet)
+            s.n, s.baza = cadru.transpuse.get((sunet, id(s.ed) if s.in_set else 0), (0, None))
+            if s.in_set:
+                acum = s.ed.transpunere_timbre(*sunet[1:])
+                if s.baza is None or acum != [max(-60, min(60, x + s.n)) for x in s.baza]:      # nou, sau schimbat între timp (Ctrl+Z, alt set)
+                    s.n, s.baza = 0, acum
+
+    @property
+    def mod(s):
+        return SETARI.get('transp_mod', 'fiecare')
+
+    def alt_sunet(s, sunet):
+        s.cadru.transpune_la(sunet)
+        s.incarca(sunet)
+
+    def alt_mod(s):
+        k = ([x for x, _ in MODURI_T].index(s.mod) + 1) % len(MODURI_T)
+        SETARI['transp_mod'] = MODURI_T[k][0]
+        scrie_setari()
+        if s.mod == 'fiecare' and s.cadru.k_transp:         # ce cântă acum rămâne transpunerea acestui sunet
+            s.cadru.transpuse[s.sunet, id(s.ed) if s.in_set else 0] = 0, None
+            n, s.n = s.cadru.k_transp, 0
+            s.baza = s.ed.transpunere_timbre(*s.sunet[1:]) if s.in_set else None
+            s.pune(n, tacut=True)
+        elif s.mod == 'toate' and s.n and not s.cadru.k_transp:     # transpunerea era în combi: o iau de acolo și o pun peste tot
+            n = s.n
+            s.ed.transpune_combi(s.sunet[1], s.sunet[2], s.baza, 0)
+            s.cadru.set_schimbat()
+            s.cadru.transpuse.pop((s.sunet, id(s.ed)), None)
+            s.pune(n, tacut=True)
+        spune(MODURI_T[k][1])
 
     def text(s):
         return 'Normal' if not s.n else '%s %d' % ('plus' if s.n > 0 else 'minus', abs(s.n))
 
-    def pune(s, n):
+    def pune(s, n, tacut=False):
+        """Doar în modul „fiecare cu a lui” intră și în combi-ul din set; altfel e transpunerea din Global."""
         s.n = max(-12, min(12, n))
-        if not s.live:
-            s.cadru.k_transp = s.n
-        if s.in_set:
-            s.ed.transpune_combi(s.sunet[1], s.sunet[2], s.baza, s.n)
-            s.cadru.set_schimbat()
-        if not s.live:
-            s.cadru.pe_kronos(lambda k: k.transpune(s.n))
-        s.arata_stare(s.text())
+        if s.mod == 'fiecare':
+            s.cadru.transpuse[s.sunet, id(s.ed) if s.in_set else 0] = s.n, s.baza
+            if s.in_set:
+                s.ed.transpune_combi(s.sunet[1], s.sunet[2], s.baza, s.n)
+                s.cadru.set_schimbat()
+        s.cadru.transpune_global(0 if s.mod == 'fiecare' and s.live else s.n)
+        if not tacut:
+            s.arata_stare(s.text())
 
     def tasta(s, e):
         k = e.GetKeyCode()
+        if k == ord('M'):
+            s.alt_mod()
+            return True
         if k in (ord('-'), wx.WXK_NUMPAD_SUBTRACT):
             s.semn = -1
             s.arata_stare('minus')

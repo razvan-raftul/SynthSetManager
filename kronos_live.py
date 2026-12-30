@@ -419,6 +419,7 @@ class Live(ke.Editor):
         with s.lacat:
             s.pompeaza(lambda p: progres(p // 2))
             k = s._k()
+            k.pune_la_loc()             # coma pusă doar pentru cântat nu se salvează
             s.pompeaza()                # dacă legătura e nouă, ce nu era salvat pleacă din nou
             L = s.murdare(s.trimis, s.salvat)
             if not L:
