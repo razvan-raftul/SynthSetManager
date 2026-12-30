@@ -10,7 +10,7 @@ for k, l in enumerate(_LIT):
     BANCI['U-' + l] = (0, 8 + k)        # U-A..U-G: 0/8..14
     BANCI['U-' + l + l] = (0, 15 + k)   # U-AA..U-GG: 0/15..21 (Korg, KRONOS MIDI Implementation)
 INAPOI = {v: k for k, v in BANCI.items()}
-MOD = {'combi': 0, 'prog': 2}
+MOD = {'combi': 0, 'prog': 2, 'lista': 9}
 
 
 def _rtmidi():
@@ -52,7 +52,7 @@ class Kronos:
         s.i = None
         s.mod, s.msb, s.lsb = 'combi', 0, 0
         s.mod_trimis = None     # primul sunet trimite mereu și schimbarea de mod
-        s._ultim = None
+        s._ultim = None         # sunetul care cântă: (tip, banca, nr)
         s._cerut = s._rasp = None
         s.anunt = None          # funcția care primește amprentele pe care le trimite singur, când se scrie ceva pe el (Kronos Live)
         s._coada = threading.Lock()     # o singură întrebare odată
@@ -63,6 +63,7 @@ class Kronos:
             s.i.ignore_types(sysex=False, timing=True, active_sense=True)
             s.i.open_port(intr.index(s.nume_in)); s.i.set_callback(s._primit)
 
+    _slot = None        # (set list, slot), cât e în modul Set List
     _bucati = None      # începutul unui mesaj Korg care vine în bucăți
     jurnal = None       # listă în care cere() notează fiecare întrebare și răspuns, cât se leagă Kronos Live
     oprire = None       # dicționarul ferestrei cu progres: Escape oprește și o așteptare
@@ -85,19 +86,33 @@ class Kronos:
 
     def trimite(s, tip, banca, nr):
         """Trece Kronos-ul pe combi-ul sau programul dat. Imediat, la fiecare apel."""
-        if tip not in MOD or banca not in BANCI or not s.o:
+        if tip not in ('combi', 'prog') or banca not in BANCI or not s.o:
             return False
-        msb, lsb = BANCI[banca]
+        s._trece(tip, *BANCI[banca], nr)
+        s._ultim, s._slot = (tip, banca, nr), None
+        return True
+
+    def trimite_slot(s, lista, slot, tinta=None):
+        """Modul Set List: banca e set list-ul, programul e slotul (Korg, Operation Guide). tinta: sunetul din slot."""
+        if not s.o:
+            return False
+        if s._slot != (lista, slot) or s.mod != 'lista':
+            s._trece('lista', 0, lista, slot)
+        s._ultim, s._slot = tinta, (lista, slot)
+        return True
+
+    def _trece(s, mod, msb, lsb, nr):
+        if s.mod_trimis != mod or s.mod != mod:
+            # aștept să confirme că a schimbat modul: altfel banca și numărul le ia în modul vechi
+            if s._coada.locked() or not s.cere([0x4E, MOD[mod]], lambda m: m[4] == 0x24, 1.5):
+                with s._lacat:
+                    s.o.send_message(s._sysex_mod(mod))
+            s.mod = s.mod_trimis = mod
+        c = s.canal
         with s._lacat:
-            if s.mod_trimis != tip or s.mod != tip:
-                s.o.send_message(s._sysex_mod(tip))
-                s.mod = s.mod_trimis = tip
-            c = s.canal
             s.o.send_message([0xB0 | c, 0, msb])
             s.o.send_message([0xB0 | c, 32, lsb])
             s.o.send_message([0xC0 | c, nr & 127])
-            s._ultim = (tip, banca, nr)
-        return True
 
     # ---------------------------------------------- scala și transpunerea (Korg: Parameter Change, func. 43)
     def param(s, typ, soc, sub, pid, idx, val):
@@ -173,6 +188,9 @@ class Kronos:
 
     def reaplica(s):
         """Reîncarcă sunetul curent așa cum e salvat (scoate scala pusă live)."""
+        if s._slot:
+            (L, i), s._slot = s._slot, None
+            return s.trimite_slot(L, i, s._ultim)
         if s._ultim:
             s.mod_trimis = None
             return s.trimite(*s._ultim)
@@ -215,7 +233,8 @@ class Kronos:
             s.anunt(m)
             return
         if st == 0xF0 and len(m) >= 7 and m[1] == 0x42 and m[3] == 0x68 and m[4] == 0x4E:
-            s.mod = {0: 'combi', 2: 'prog'}.get(m[5], s.mod)
+            s.mod = {v: k for k, v in MOD.items()}.get(m[5], 'altul')
+            s._slot = None
             return
         if st & 0x0F != s.canal:
             return
@@ -225,8 +244,15 @@ class Kronos:
             elif m[1] == 32:
                 s.lsb = m[2]
         elif st & 0xF0 == 0xC0 and len(m) >= 2:
+            if s.mod == 'lista':
+                s._slot, s._ultim = (s.msb << 7 | s.lsb, m[1]), None
+                if s.la_schimbare:
+                    s.la_schimbare('lista', *s._slot)
+                return
+            if s.mod not in ('combi', 'prog'):
+                return
             b = INAPOI.get((s.msb, s.lsb))
             if b:
-                s._ultim = (s.mod, b, m[1])
+                s._ultim, s._slot = (s.mod, b, m[1]), None
             if b and s.la_schimbare:
                 s.la_schimbare(s.mod, b, m[1])

@@ -45,10 +45,10 @@ class SetListuri(Pagina):
         s.l.Bind(wx.EVT_LIST_ITEM_FOCUSED, lambda e: (e.Skip(), s.spre_kronos(e.GetIndex())))
 
     def spre_kronos(s, i=None):
-        """Cu Kronos-ul legat, fiecare săgeată îl trece pe sunetul slotului."""
-        tt = s.sunet_ales(i)
-        if tt:
-            s.sec.cadru.la_kronos(*tt)
+        """Cu Kronos-ul legat, fiecare săgeată îl trece pe același set list și slot, în modul Set List."""
+        if s.ed and s.L >= 0:
+            i = s.foc() if i is None else i
+            s.sec.cadru.la_kronos('lista', s.L, i, s.sunet_ales(i))
 
     def sunet_ales(s, i=None):
         if not s.ed or s.L < 0:
@@ -60,6 +60,7 @@ class SetListuri(Pagina):
         if e.GetIndex() != s.L and s.ed and not s.veche:
             s.L = e.GetIndex()
             s.pune_sloturi(0)
+            s.spre_kronos(0)        # slotul 0 era deja ales: lista nu mai anunță singură
 
     def goleste(s):
         super().goleste()

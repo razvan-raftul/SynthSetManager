@@ -321,7 +321,7 @@ class Live(ke.Editor):
                     s.trimis[x:y] = c
                     trimise.append((tip, b, i))
                 progres(100 * (n + 1) // len(L))
-        if k and k._ultim in trimise:
+        if k and (('lista', '', k._slot[0]) in trimise if k._slot else k._ultim in trimise):
             k.reaplica()                # sunetul care cântă acum se reîncarcă, ca să se audă schimbarea
 
     def _trimite_unul(s, k, tip, b, i, c):

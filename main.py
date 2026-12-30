@@ -566,7 +566,7 @@ class Cadru(wx.Frame):
         c = lambda f: lambda: s.sec() and getattr(s.sec(), f)()
         m('&Fișier', [('&Deschide un set…\tCtrl+O', c('alege')), ('&Salvează\tCtrl+S', c('salveaza')), ('Salvează ca set &nou…\tCtrl+Shift+S', c('salveaza_ca')),
                       (None, None), ('&Ieșire\tAlt+F4', s.Close)])
-        m('&Kronos', [('Kronos Live, pornit sau oprit\tCtrl+K', s.kronos_live),
+        m('&Kronos', [('Kronos Live, pornit sau oprit\tCtrl+K', s.kronos_live), ('Spune ce schimb pe Kronos, pornit sau oprit\tCtrl+Shift+K', s.comuta_spus),
                       ('Scala: coma, terța, tonul…\tF5', s.fereastra_scala),
                       ('Transpunerea…\tF6', s.fereastra_transp),
                       ('Write: scrie pe Kronos sunetul ales\tCtrl+W', s.write_kronos),
@@ -608,6 +608,15 @@ class Cadru(wx.Frame):
             if not tacut:
                 spune(str(e))
         return s.kronos
+
+    def comuta_spus(s):
+        SETARI['kronos_spune'] = not SETARI.get('kronos_spune', True)
+        scrie_setari()
+        spune('Spun ce schimbi pe Kronos' if SETARI['kronos_spune'] else 'Nu mai spun ce schimbi pe Kronos')
+
+    def spus_kronos(s, t):
+        if SETARI.get('kronos_spune', True):
+            spune(t)
 
     def kronos_live(s):
         """Kronos Live: memoria Kronos-ului, deschisă ca un set. Ctrl+K intră și iese."""
@@ -678,13 +687,20 @@ class Cadru(wx.Frame):
         v = s._sunet_sau_spune()
         if v:
             import live
+            s._din_slot(v)
             live.Scala(s, v).cere()
 
     def fereastra_transp(s):
         v = s._sunet_sau_spune()
         if v:
             import live
+            s._din_slot(v)
             live.Transpunere(s, v).cere()
+
+    def _din_slot(s, v):
+        """Scala și transpunerea se pun pe combi sau program, deci Kronos-ul iese din modul Set List pe sunetul acela."""
+        if s.kronos and s.kronos._slot:
+            s.la_kronos(*v)
 
     def write_kronos(s):
         k = s.cauta_kronos(tacut=False)
@@ -779,10 +795,11 @@ class Cadru(wx.Frame):
         if p is not None and hasattr(p, 'spre_kronos'):
             p.spre_kronos()
 
-    def la_kronos(s, tip, banca, nr):
+    def la_kronos(s, tip, banca, nr, tinta=None):
+        """Pentru sloturi: ('lista', set list-ul, slotul, sunetul din slot)."""
         if s.cauta_kronos():
             try:
-                s.kronos.trimite(tip, banca, nr)
+                s.kronos.trimite_slot(banca, nr, tinta) if tip == 'lista' else s.kronos.trimite(tip, banca, nr)
             except Exception:
                 noteaza_eroarea()
                 s.kronos = None
@@ -790,12 +807,21 @@ class Cadru(wx.Frame):
 
     def de_pe_kronos(s, tip, banca, nr):
         ed = s.sectiuni[0].ed
+        if tip == 'lista':
+            try:
+                gol = ed.slot_gol(banca, nr)
+                if s.kronos and s.kronos._slot == (banca, nr) and not gol:
+                    s.kronos._ultim = ed.slot_tinta(banca, nr)
+                s.spus_kronos('Slotul %d, %s' % (nr, 'gol' if gol else ed.slot_nume(banca, nr)))
+            except Exception:
+                s.spus_kronos('Set list %d, slotul %d' % (banca, nr))
+            return
         nume = ''
         try:
             nume = ed.nume(tip, banca, nr) if ed else ''
         except Exception:
             pass
-        spune('%s %s %03d%s' % ('combi' if tip == 'combi' else 'program', banca.replace('-', ''), nr, ', ' + nume if nume else ''))
+        s.spus_kronos('%s %s %03d%s' % ('combi' if tip == 'combi' else 'program', banca.replace('-', ''), nr, ', ' + nume if nume else ''))
 
     def sec(s):
         p = s.nb.GetCurrentPage()

@@ -45,6 +45,8 @@ class Kronos(kronos_midi.Kronos):
         if m[0] != 0xF0 or m[1] != 0x42:
             s.log.append(tuple(m))
             return
+        if m[4] == 0x4E:
+            s.log.append(('mod', m[5]))
         if not s.mut:
             threading.Thread(target=s._raspunde, args=(m,), daemon=True).start()
 
@@ -68,6 +70,8 @@ class Kronos(kronos_midi.Kronos):
             if len(c) != len(s.mem[t, b, 0]):
                 return s._da(0x24, 64)
             s.mem[t, b, m[7] << 7 | m[8]] = c
+            s._da(0x24, 0)
+        elif f == 0x4E:
             s._da(0x24, 0)
         elif f == 0x76:
             for i in range(128):

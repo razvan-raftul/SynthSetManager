@@ -52,8 +52,8 @@ Adu din alt set merge dacă sample-urile sunetului sunt deja încărcate în Kro
 '''),
 ('k_cablu', 'Kronos: cum îl legi cu cablul', '''
 Folosești un cablu USB ca la imprimantă. Capătul pătrat intră în Kronos, celălalt în laptop. Kronos-ul trebuie să fie pornit.
-Aplicația îl găsește singură. Cât e legat, săgețile din liste trec Kronos-ul pe sunetul ales. Când schimbi sunetul pe Kronos, aplicația îi spune numele.
-Pe Kronos, în Global, pagina MIDI, trebuie bifat Enable Exclusive.
+Aplicația îl găsește singură. Cât e legat, săgețile din liste trec Kronos-ul pe sunetul ales. În Set list-uri, orga trece în modul Set List, pe același set list și slot. În Combi-uri și Programe trece în modul acela. Când schimbi sunetul sau slotul pe Kronos, aplicația îi spune numele. Control Shift K oprește sau pornește vorba asta.
+Pe Kronos, în Global, pagina MIDI, trebuie bifate Enable Program Change, Bank Change, Combination Change și Enable Exclusive. Le salvezi din meniul paginii, cu Write Global Setting.
 Canalul din Global trebuie să fie același cu cel din Setările aplicației. De obicei e 1.
 Dacă nu-l găsește: verifică să nu fie deschis alt program care folosește Kronos-ul, scoate și pune cablul, apoi apasă din nou.
 '''),
