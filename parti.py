@@ -110,7 +110,7 @@ class Parti(Pagina):
         for _, _, t, f in L:
             s.taste.setdefault(lista, {})[t] = f
 
-        def meniu(e):
+        def meniu(e=None):
             m = wx.Menu()
             for text, sc, _, f in L:
                 i = m.Append(wx.ID_ANY, text + '\t' + sc)
@@ -118,6 +118,7 @@ class Parti(Pagina):
             s.PopupMenu(m, s.ScreenToClient(lista.ClientToScreen((10, 10))))
             m.Destroy()
         lista.Bind(wx.EVT_CONTEXT_MENU, meniu)
+        s.cu_f1(lista, meniu)
 
     # ------------------------------------------------------------------ listele
     def goleste(s):

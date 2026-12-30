@@ -20,7 +20,7 @@ class Banci(Pagina):
                        lambda: Lista(s, [('Loc', 60), ('Nume', 300)] + ([('Sample-uri', 110)] if cu_mb else [])), 1)
         L = [('Redenumește', 'F2', (0, wx.WXK_F2), s.redenumeste)]
         if tip in ('combi', 'prog', 'sunet'):
-            L.append(('Sample-uri', 'Enter', (0, wx.WXK_RETURN), s.detalii))
+            L.append(('Timbre' if tip == 'combi' else 'Sample-uri', 'Enter', (0, wx.WXK_RETURN), s.detalii))
         elif tip in ('perf', 'style', 'pad'):
             L.append(('Sunete folosite', 'Enter', (0, wx.WXK_RETURN), s.sunete))
         if tip in ('combi', 'prog', 'sunet'):
@@ -41,7 +41,7 @@ class Banci(Pagina):
               ('Ordonează alfabetic', '', None, lambda: s.tot('ordoneaza'))]
         if tip in ('combi', 'prog'):
             L.append(('SW1 și SW2 pe octavă', '', None, s.sw))
-        s.comenzi(s.l, L, ('Redenumește', 'Sample-uri', 'Sunete folosite', 'Unde e folosit', 'Mută la…', 'Șterge'))
+        s.comenzi(s.l, L, ('Redenumește', 'Timbre', 'Sample-uri', 'Sunete folosite', 'Unde e folosit', 'Mută la…', 'Șterge'))
         s.taste[s.l][(C, ord('A'))] = lambda: s.l.alege(range(s.l.GetItemCount()), s.l.GetFocusedItem())
         # Enter pe bancă duce la sunete, Escape din sunete te întoarce la bancă
         s.taste.setdefault(s.ch, {})[(0, wx.WXK_RETURN)] = s.l.SetFocus
@@ -241,54 +241,12 @@ class Banci(Pagina):
 
     def detalii(s):
         i = s.alese()[0]
-        (Timbre if s.tip == 'combi' else Zone)(s, s.ed, s.banca, i).arata()
+        if s.tip == 'combi':
+            from timbre import Timbre
+            Timbre(s, s.sec.cadru, s.ed, s.banca, i).arata()
+        else:
+            Zone(s, s.ed, s.banca, i).arata()
         s.schimbat(i)
-
-
-class Timbre(Fereastra):
-    """Timbrele unui combi, cu programul și sample-urile fiecăruia."""
-
-    def __init__(s, parinte, ed, b, i):
-        super().__init__(parinte, 'Timbrele din ' + ed.nume('combi', b, i), (700, 480))
-        s.ed, s.loc = ed, (b, i)
-        s.l = eticheta(s, s.b, 'Timbre:', lambda: Lista(s, [('Timbru', 70), ('Program', 260), ('Sample-uri', 320)], multi=False), 1)
-        s.butoane(('Sample-urile programului', s.zone), ('Alt program…', s.alt), ('Închide', None))
-        s.Bind(wx.EVT_CHAR_HOOK, lambda e: s.zone() if e.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and wx.Window.FindFocus() is s.l else e.Skip())
-        s.umple()
-        s.l.SetFocus()
-
-    def umple(s):
-        s.T = s.ed.timbre(*s.loc)
-        R = []
-        for t, pb, pi in s.T:
-            if pb not in s.ed.p.pidx:
-                R.append(('%d' % (t + 1), 'program GM %d' % pi, ''))
-                continue
-            ms = []
-            for z in s.ed.zone(pb, pi):
-                if z['ms'] is not None and z['text'] not in ms:
-                    ms.append(z['text'])
-            R.append(('%d' % (t + 1), '%s %s' % (s.ed.poz(pb, pi), s.ed.nume('prog', pb, pi)), '; '.join(ms) or 'fără sample-uri user'))
-        s.l.pune(R)
-
-    def ales(s):
-        i = s.l.GetFocusedItem()
-        return s.T[i] if 0 <= i < len(s.T) else None
-
-    def zone(s):
-        t = s.ales()
-        if t and t[1] in s.ed.p.pidx:
-            Zone(s, s.ed, t[1], t[2]).arata()
-            s.umple()
-
-    def alt(s):
-        t = s.ales()
-        if not t:
-            return
-        v = alege_sunet(s, s.ed, ('prog',), 'Program pentru timbrul %d' % (t[0] + 1))
-        if v:
-            s.ed.pune_timbru(*s.loc, t[0], v[1], v[2])
-            s.umple()
 
 
 class Zone(Fereastra):

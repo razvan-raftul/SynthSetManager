@@ -13,7 +13,7 @@ Control+1 Kronos, Control+2 Pa4 (Pa3X și Pa4X, fosta Seria Pa), Control+3 Pa5, 
 Kronos: Set list-uri, Combi-uri, Programe, Sample-uri, Adu din alt set, Verificare.
 Pa4: Performance-uri, Style-uri, Sunete, Pad-uri, Sample-uri, Adu din alt set, Verificare, STS-uri.
 Pa5: Set List-uri, Matrix, Preferate, Adu din alt set, Verificare, STS-uri, Foldere, Ascultă, Schimbă ritmul (la Pa4: Alt+0, al zecelea tab).
-În liste: Alt+săgeți mută, F2 redenumește, Control+M mută la, Control+X/C/V taie, copiază, lipește, Delete șterge, Enter arată sample-urile, Spațiu ascultă un sample (Control+L în Adu din alt set), Control+U unde e folosit, tasta Aplicații = toate comenzile.
+În liste: Alt+săgeți mută, F2 redenumește, Control+M mută la, Control+X/C/V taie, copiază, lipește, Delete șterge, Enter arată sample-urile, Spațiu ascultă un sample (Control+L în Adu din alt set), Control+U unde e folosit, F1 = toate comenzile listei.
 Control+S salvează, Control+Shift+S set nou, Control+Z anulează, Control+Y reface, Control+F caută. Fără F12 (îl folosește un add-on NVDA).
 Textele: scurte, fără explicații.
 

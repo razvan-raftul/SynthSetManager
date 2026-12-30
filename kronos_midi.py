@@ -140,6 +140,12 @@ class Kronos:
             for t in L:
                 s.param(4, t, 0, 11, 0, 1 if pornit else 0)
 
+    def timbru_param(s, t, L):
+        """Parametrii unui timbru din combi-ul care cântă: [(PID, valoarea)]. Se aud pe loc, fără să taie notele ținute."""
+        with s._lacat:
+            for pid, v in L:
+                s.param(4, t, 0, pid, 0, v)
+
     def transpune_timbre(s, valori):
         with s._lacat:
             for t, v in enumerate(valori):
@@ -207,6 +213,14 @@ class Kronos:
             s._ultim = ('prog' if m[5] else 'combi', b, m[7] << 7 | m[8])
             return s._ultim
         return None
+
+    def afla_modul(s):
+        """Întreabă orga în ce mod e (func. 12, 42)."""
+        m = s.cere([0x12], lambda m: m[4] in (0x42, 0x24), 1.0) if s.i and not s._coada.locked() else None
+        if m and m[4] == 0x42:
+            mod = {v: k for k, v in MOD.items()}.get(m[5] & 15, 'altul')
+            if mod != s.mod:
+                s.mod, s._slot = mod, None
 
     def pe_slot(s, tip, banca, nr, f, doar_tampon=False):
         """Schimbă sunetul slotului care cântă: f(octeții lui). Întâi doar ce cântă acum (74, 75), care se uită la alt slot.

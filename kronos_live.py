@@ -323,8 +323,22 @@ class Live(ke.Editor):
                     s.trimis[x:y] = c
                     trimise.append((tip, b, i))
                 progres(100 * (n + 1) // len(L))
+        if k and trimise and all(x == s.sunat for x in trimise):
+            return                      # schimbarea din fereastra Timbre se aude deja
         if k and (k._ultim in trimise or k._slot and ('lista', '', k._slot[0]) in trimise):
             k.reaplica()                # sunetul care cântă acum se reîncarcă, ca să se audă schimbarea
+
+    sunat = None        # combi-ul la care schimbările se aud deja, trimise din fereastra Timbre
+
+    def reincarca_sunetul(s):
+        def f():
+            try:
+                with s.lacat:
+                    s.pompeaza()
+                    s._k().reaplica()
+            except Exception:
+                s.semn.set()            # muncitorul încearcă din nou și spune ce nu merge
+        threading.Thread(target=f, daemon=True).start()
 
     def _trimite_unul(s, k, tip, b, i, c):
         for proba in range(3):

@@ -99,6 +99,19 @@ class Kronos(kronos_midi.Kronos):
                 return s._da(0x24, 1)
             t, b, i = s.canta
             s._da(0x33, *((1, next(k for k, v in kl.ID_PB.items() if v == b)) if t == 'prog' else (0, kl.CB.index(b))), 0, i)
+        elif f == 0x12:
+            s._da(0x42, s.pe, 0, 0)
+        elif f == 0x43:
+            if m[5] == 4 and s.pe == 0 and s.canta and s.canta[0] == 'combi':        # parametrii timbrelor
+                import kronos_edit as ke
+                v = m[10] << 14 | m[11] << 7 | m[12]
+                o, sh, n, _, pid = next(x for x in ke.CAMPURI.values() if x[4] == m[8])
+                q = kl.TIMBRES + m[6] * kl.TIMBRE_SIZE + o
+                if n == 16:
+                    s.tampon[q:q + 2] = (v & 0xFFFF).to_bytes(2, 'big')
+                else:
+                    k = ((1 << n) - 1) << sh
+                    s.tampon[q] = s.tampon[q] & ~k & 255 | (v << sh) & k
         elif f in (0x74, 0x75):
             if not s.canta or kt.OBJ[s.canta[0]] != m[5] or s.pe == 9 and not s.tampon_in_lista:
                 return s._da(0x24, 1)

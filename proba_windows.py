@@ -171,7 +171,18 @@ def proba_live(exe, d):
         s = ListaMica(viz('ListBox')[1]); s.set_focus(); T('{HOME}'); T('%{DOWN}', 1.5); R = [s.item(i, 0).text() for i in range(3)]; print(R, titlu())
         assert R[:2] == ['0, Acordeon', '1, Vioara'] and 'nesalvat' in titlu()
         T('^s', 3); print(sb(), titlu()); assert 'Salvat în Kronos' in sb() and 'nesalvat' not in titlu()
-        T('{F1}', 1); l = [x for x in viz('ListBox')][0]; print('ajutor:', l.item_texts()); t = viz('Edit')[-1].window_text(); assert t.startswith('Control K intră în Kronos Live'), t[:80]
+        # timbrele unui combi, cu Enter din banca
+        T('%2', 1); c = viz('SysListView32')[0]; c.set_focus(); T('{HOME}'); T('{ENTER}', 1.5)
+        dl = Application(backend='win32').connect(process=p.pid).window(title_re='Timbrele din .*'); print('timbre:', dl.window_text(), dl.child_window(class_name='ListBox').item_texts()[:3])
+        T('{HOME}'); T('{RIGHT}', .5); print('dreapta:', sb()); assert sb().startswith('1'), sb()
+        T('m', .7); print('m:', sb()); assert 'Mut' in sb() or 'Cu sunet' in sb(), sb()
+        T('+{RIGHT}', .5); print('shift dreapta:', sb()); assert 'Plus 1' in sb(), sb()
+        from pywinauto import findwindows
+        T('{F1}', 1); M = findwindows.find_windows(class_name='#32768'); print('meniu F1:', len(M)); assert M; T('{ESC}', .5)
+        for _ in range(3): T('^z', .5)
+        print('anulat:', sb()); assert 'Anulat' in sb(); T('{ESC}', 1); print(titlu()); assert 'nesalvat' not in titlu(), titlu()
+        T('%1', 1)
+        T('+{F1}', 1); l = [x for x in viz('ListBox')][0]; print('ajutor:', l.item_texts()); t = viz('Edit')[-1].window_text(); assert t.startswith('Control K intră în Kronos Live'), t[:80]
         T('{ENTER}'); T('{ESC}'); T('{END}'); t = viz('Edit')[-1].window_text(); print(t[:200]); assert 'Tabul Set List-uri, Alt 1' in t
         T('^1', 1); T('^k', 4); print('iesit:', titlu()); assert titlu().startswith('PROBA')
         assert not os.path.exists(os.path.join(ap, 'erori.txt')), open(os.path.join(ap, 'erori.txt'), encoding='utf-8').read()

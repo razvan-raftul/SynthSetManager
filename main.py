@@ -572,13 +572,14 @@ class Cadru(wx.Frame):
         m('&Kronos', [('Kronos Live, pornit sau oprit\tCtrl+K', s.kronos_live), ('Spune ce schimb pe Kronos, pornit sau oprit\tCtrl+Shift+K', s.comuta_spus),
                       ('Scala: coma, terța, tonul…\tF5', s.fereastra_scala),
                       ('Transpunerea…\tF6', s.fereastra_transp),
+                      ('Timbrele combi-ului care cântă: volum, mut, solo…\tF7', s.fereastra_timbre),
                       ('Write: scrie pe Kronos sunetul ales\tCtrl+W', s.write_kronos),
                       ('&Trimite din set în Kronos, fără Disk…\tCtrl+Shift+W', s.trimite_in_kronos),
                       ('&Pune înapoi ce era pe Kronos înainte de ultima trimitere', s.inapoi_kronos)])
         m('&Editare', [('&Anulează\tCtrl+Z', lambda: s.sec() and s.sec().pas_istoric(False)), ('&Refă\tCtrl+Y', lambda: s.sec() and s.sec().pas_istoric(True)),
                        (None, None), ('&Caută în set sau în ajutor…\tCtrl+F', lambda: s.sec().cauta() if s.sec() else s.ajutor.cauta() if s.nb.GetCurrentPage() is s.ajutor else None)])
         m('&Taburi', [('%s\tCtrl+%d' % (n, k + 1), lambda k=k: s.tab(k)) for k, n in enumerate([n for _, n in FELURI] + ['Ajutor', 'Setări'])])
-        m('A&jutor', [('Ajutor pentru locul în care ești\tF1', s.arata_ajutor)])
+        m('A&jutor', [('Comenzile din lista în care ești\tF1', s.f1), ('Ajutor pentru locul în care ești\tShift+F1', s.arata_ajutor)])
         s.SetMenuBar(mb)
         # Alt+1, Alt+2… = taburile din secțiune; Alt+0 = al zecelea
         A_ = []
@@ -643,6 +644,13 @@ class Cadru(wx.Frame):
             s._incercat_k = 0
         return s.cauta_kronos()
 
+    def f1(s):
+        w = wx.Window.FindFocus()
+        if hasattr(w, 'meniu_comenzi'):
+            w.meniu_comenzi()
+        else:
+            s.arata_ajutor()
+
     def arata_ajutor(s):
         x = s.sec()
         cheie = (x.fel, x.nb.GetPageText(x.nb.GetSelection())) if x else None
@@ -698,6 +706,26 @@ class Cadru(wx.Frame):
             import live
             s._fereastra_vie(live.Transpunere, v)
 
+    timbru_tinut = None         # timbrul tăiat sau copiat
+
+    def canal_kronos(s):
+        return SETARI.get('kronos_canal', 0)
+
+    def fereastra_timbre(s):
+        x, ed = s.sectiuni[0], s.ed_kronos()
+        if not ed:
+            return spune('Deschide întâi un set Kronos, sau intră în Kronos Live cu Ctrl+K')
+        v = s._ce_canta()
+        if not v:
+            return
+        if v[0] != 'combi':
+            return spune('Acum e ales un program. Timbre au doar combi-urile.')
+        if ed.e_gol(*v):
+            return spune('Combi-ul acesta e gol în setul deschis')
+        from timbre import Timbre
+        Timbre(s, s, ed, v[1], v[2], urmareste=True).arata()
+        x.arata()
+
     def transpune_global(s, n):
         if n != s.k_transp:
             s.k_transp = n
@@ -725,7 +753,7 @@ class Cadru(wx.Frame):
             v = None
         return v or s._sunet_sau_spune()
 
-    vie = None          # fereastra F5 sau F6 deschisă: când schimbi slotul pe Kronos, trece și ea pe sunetul nou
+    vie = None          # fereastra F5, F6 sau Timbre deschisă: când schimbi slotul pe Kronos, trece și ea pe sunetul nou
 
     def _fereastra_vie(s, F, v):
         s.vie = F(s, v)

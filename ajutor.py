@@ -12,9 +12,9 @@ Synth Set Manager lucrează cu seturile de Kronos, Pa4, Pa3X și Pa5. Le deschiz
 Sus sunt filele mari: Control 1 Kronos, Control 2 Pa4 și Pa3X, Control 3 Pa5, Control 4 Ajutor, Control 5 Setări.
 Fiecare claviatură are taburile ei: Alt 1, Alt 2 și așa mai departe. Alt 0 e al zecelea.
 Control O deschide un set. Aplicația face singură o copie de lucru în Documente, Synth Set Manager. Setul de unde l-ai luat nu se atinge.
-În orice listă, tasta Aplicații arată toate comenzile de acolo, cu tastele lor.
+În orice listă, F1 arată toate comenzile de acolo, cu tastele lor. Mergi cu săgețile și Enter o face pe cea aleasă.
 Scrii un număr într-o listă și sari la locul acela.
-F1 deschide ajutorul pentru locul în care ești.
+Shift F1 deschide ajutorul pentru locul în care ești. În afara listelor merge și F1.
 '''),
 ('salvare', 'Salvarea, anularea și căutarea', '''
 Ce schimbi stă în memorie până apeși Control S.
@@ -32,7 +32,7 @@ F3 spune din ce bancă e slotul, iar de două ori repede spune dacă e combi sau
 Tot F3, în Combi-uri și Programe, spune în ce set list și pe ce slot e pus sunetul. Dacă e în mai multe, le spune pe toate.
 În Combi-uri și Programe alegi banca, apoi sunetul. Când muți un sunet, timbrele din combi-uri și sloturile din set list-uri merg singure după el.
 Băncile HD-1 și EXi nu se pot amesteca. Așa e făcut Kronos-ul.
-Enter pe un combi arată timbrele. De acolo poți pune alt program pe un timbru.
+Enter pe un combi deschide timbrele. Din Set list-uri, Control T face același lucru pentru combi-ul din slot. Vezi secțiunea Timbrele.
 Control U spune unde e folosit un sunet.
 '''),
 ('live', 'Kronos Live: lucrezi direct pe Kronos', '''
@@ -65,6 +65,21 @@ Te întreabă dacă trimite și sunetele pe care le folosesc. De obicei răspunz
 Dacă nu-ți place rezultatul, din meniul Kronos alegi Pune înapoi.
 Nu trimite sample-uri, truse de tobe și wave sequence-uri. Pe acelea le încarci din Disk.
 Control W scrie pe Kronos sunetul care cântă acum, cu ce ai schimbat la el.
+'''),
+('k_timbre', 'Kronos: timbrele unui combi', '''
+Enter pe un combi îi deschide timbrele, toate 16. Din Set list-uri, Control T. F7 le deschide de oriunde pe ale combi-ului care cântă acum pe Kronos.
+Sus și jos alegi timbrul.
+M îl pune pe mut sau îi dă drumul.
+Stânga și dreapta schimbă volumul cu 1, iar cu Control cu 10. V te lasă să scrii volumul.
+Shift cu stânga și dreapta îl transpune cu un semiton. Control Shift, cu o octavă.
+S e solo: se aude doar timbrul acela. Încă o dată S și se aud toate. Solo nu se salvează și se oprește când închizi fereastra.
+P pune alt program. O îl oprește de tot sau îl pornește.
+Enter deschide toate setările: volum, balans, acordaj fin, de la ce notă la ce notă cântă, cât de tare trebuie să apeși, canalul MIDI și altele.
+Alt cu săgeți mută timbrul. Control X și V fac schimb între două timbre. Control C și V îl copiază, și în alt combi. Când lipești, ce era pe timbrul acela se înlocuiește.
+Efectele combi-ului nu vin cu timbrul copiat, deci în alt combi poate suna puțin altfel.
+Control Z anulează. F3 spune banca programului, F4 spune tot despre timbru.
+Dacă în listă auzi canal 5, de exemplu, timbrul acela nu se aude de pe clape, pentru că ascultă pe alt canal.
+Cu cablul legat, dacă pe Kronos cântă chiar combi-ul acela, auzi schimbarea imediat. În Kronos Live rămâne salvată după Control S. Într-un set de pe laptop se salvează în set.
 '''),
 ('k_scala', 'Kronos: scala, terța și transpunerea', '''
 F5 deschide scala pentru sunetul ales. C pornește sau oprește coma. 1 până la 7 aleg tonul, Do până la Si, iar cu Alt e diez. T pornește sau oprește terța. A spune cum e acum.
@@ -170,7 +185,7 @@ Dacă s-a rupt legătura în mijlocul lucrului, oprește și pornește Kronos-ul
 ''' % '\n'.join('Codul %d: %s.' % x for x in __import__('kronos_trimite').CODURI.items())),
 ]
 
-# tabul -> secțiunea care îl explică (F1)
+# tabul -> secțiunea care îl explică (Shift+F1)
 TABURI = {'Set list-uri': 'k_set', 'Combi-uri': 'k_set', 'Programe': 'k_set', 'Sample-uri': 'sample', 'Adu din alt set': 'adu', 'Verificare': 'verificare', 'Ascultă': 'canta',
           'Performance-uri': 'pa4', 'Style-uri': 'pa4', 'Sunete': 'pa4', 'Pad-uri': 'pa4', 'STS-uri': 'sts', 'Schimbă ritmul': 'ritm',
           'Set List-uri': 'pa5', 'Matrix': 'pa5', 'Preferate': 'pa5', 'Foldere': 'pa5'}
@@ -195,7 +210,7 @@ def taste_generale(cadru):
 
 
 def taste_sectiune(sec):
-    out = ['Alt cu cifra tabului îl deschide. Tastele merg când ești în lista lor.', '']
+    out = ['Alt cu cifra tabului îl deschide. Tastele merg când ești în lista lor. F1 într-o listă îi arată comenzile.', '']
     for k, p in enumerate(sec.pagini):
         out.append('Tabul %s, Alt %d' % (sec.nb.GetPageText(k), (k + 1) % 10))
         for lista, L in getattr(p, 'toate_comenzile', []):
@@ -204,6 +219,10 @@ def taste_sectiune(sec):
                 out.append('În listă:' if lista == 'Listă' else 'În lista %s:' % lista)
                 out += ['%s: %s.' % (spus(sc), t.rstrip('…')) for t, sc in L]
         out.append('')
+    if sec.fel == 'kronos':
+        import timbre
+        out.append('Fereastra cu timbrele unui combi')
+        out += ['%s: %s.' % (spus(x[1]), x[0].rstrip('…')) for x in timbre.TASTE]
     return '\n'.join(out)
 
 
@@ -236,7 +255,7 @@ class Ajutor(wx.Panel):
         s.pune()
 
     def du_te(s, cheie):
-        """cheie: secțiunea, sau (felul, tabul) din care ai apăsat F1."""
+        """cheie: secțiunea, sau (felul, tabul) din care ai apăsat Shift+F1."""
         if isinstance(cheie, tuple):
             cheie = TABURI.get(cheie[1])
         s.l.SetSelection(next((i for i, x in enumerate(s.S) if x[0] == cheie), 0))

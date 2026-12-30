@@ -550,15 +550,20 @@ class Pagina(wx.Panel):
                 s.taste.setdefault(lista, {})[tasta] = f
         s.b.Add(h, 0, wx.LEFT, 4)
 
-        def meniu(e):
+        def meniu(e=None):
             m = wx.Menu()
             for text, sc, tasta, f in L:
                 it = m.Append(wx.ID_ANY, text + ('\t' + sc if sc else ''))
                 m.Bind(wx.EVT_MENU, lambda e, f=f: wx.CallAfter(s.sigur, f), it)
-            w = e.GetEventObject()
-            s.PopupMenu(m, s.ScreenToClient(w.ClientToScreen((10, 10))) if isinstance(w, wx.Window) else wx.DefaultPosition)
+            s.PopupMenu(m, s.ScreenToClient(lista.ClientToScreen((10, 10))))
             m.Destroy()
         lista.Bind(wx.EVT_CONTEXT_MENU, meniu)
+        s.cu_f1(lista, meniu)
+
+    def cu_f1(s, lista, meniu):
+        """F1 într-o listă deschide comenzile ei, ca tasta Aplicații (multe laptopuri nu o au)."""
+        lista.meniu_comenzi = meniu
+        s.taste.setdefault(lista, {})[(0, wx.WXK_F1)] = lambda: wx.CallAfter(meniu)
 
     def sigur(s, f, focus=None):
         if not s.ed:

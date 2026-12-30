@@ -3,7 +3,7 @@
 Mutările țin legăturile: timbrele combi-urilor, programul de tobe (Drum Track) al fiecărui program și sloturile
 din set list-uri arată mereu spre același sunet, oriunde ajunge el.
 """
-import collections, io, os, re, struct, unicodedata, wave
+import collections, io, os, re, struct, unicodedata, time, wave
 from contextlib import contextmanager
 import kronos_lib as kl
 
@@ -32,6 +32,34 @@ def bloc(n, sel, poz):
     rest = [i for i in range(n) if i not in set(sel)]
     poz = max(0, min(poz, len(rest)))
     return rest[:poz] + sel + rest[poz:]
+
+
+# câmpurile unui timbru (Korg, CombiAndSongTimbreSet.txt): octetul, bitul, câți biți, cu semn, numărul parametrului (PID, cu TYP 4)
+CAMPURI = {'banca': (1, 0, 8, False, 8), 'program': (0, 0, 8, False, 9), 'canal': (2, 0, 5, False, 10), 'stare': (2, 5, 3, False, 11),
+           'volum': (5, 0, 8, False, 2), 'transpunere': (7, 0, 8, True, 22), 'acordaj': (8, 0, 16, True, 23), 'pan': (14, 0, 8, False, 1),
+           'send1': (15, 0, 8, False, 3), 'send2': (16, 0, 8, False, 4), 'scala_prog': (34, 5, 1, False, 28), 'mut': (34, 7, 1, False, 14),
+           'sus': (37, 0, 8, False, 29), 'jos': (38, 0, 8, False, 31), 'vsus': (40, 0, 8, False, 33), 'vjos': (41, 0, 8, False, 35)}
+
+
+def _camp(r, k):
+    o, sh, n, semn, _ = CAMPURI[k]
+    x = r[o] << 8 | r[o + 1] if n == 16 else r[o] >> sh & (1 << n) - 1
+    return x - (1 << n) if semn and x >> n - 1 else x
+
+
+def timbru_diferente(a, b):
+    """[(parametrul, valoarea)] ca timbrul a să devină b, sau None dacă diferă și ceva din afara câmpurilor știute."""
+    x = bytearray(a)
+    L = []
+    for k, (o, sh, n, semn, pid) in CAMPURI.items():
+        if _camp(a, k) != _camp(b, k):
+            L.append((pid, _camp(b, k)))
+            if n == 16:
+                x[o:o + 2] = b[o:o + 2]
+            else:
+                m = ((1 << n) - 1) << sh
+                x[o] = x[o] & ~m & 255 | b[o] & m
+    return L if x == b else None
 
 
 class Editor:
@@ -420,6 +448,49 @@ class Editor:
                 noi.append(loc)
         s._ms = None
         return noi
+
+    def timbru_octeti(s, b, i, t):
+        q = s._tq(b, i, t)
+        return bytes(s.d[q:q + kl.TIMBRE_SIZE])
+
+    def timbru(s, b, i, t):
+        """Toate câmpurile unui timbru, pe nume (vezi CAMPURI)."""
+        r = s.timbru_octeti(b, i, t)
+        return {k: _camp(r, k) for k in CAMPURI}
+
+    def pune_camp(s, b, i, t, eticheta, **v):
+        q = s._tq(b, i, t)
+        r = bytearray(s.d[q:q + kl.TIMBRE_SIZE])
+        for k, x in v.items():
+            o, sh, n, semn, _ = CAMPURI[k]
+            if n == 16:
+                r[o:o + 2] = (x & 0xFFFF).to_bytes(2, 'big')
+            else:
+                m = ((1 << n) - 1) << sh
+                r[o] = r[o] & ~m & 255 | (x << sh) & m
+        acum, cheie = time.monotonic(), (eticheta, q)
+        I = s._istoric
+        n0 = len(I)
+        with s.actiune(eticheta):
+            s._w(q, r)
+        # săgeata ținută apăsată face o singură anulare
+        if s._ult_camp[0] == cheie and acum - s._ult_camp[1] < 1.5 and len(I) == n0 + 1 and n0 and I[-2][0] == eticheta and s._ult_camp[2] is I[-2] and s._salvat != n0:
+            vechi = I.pop(-2)
+            I[-1] = (eticheta, vechi[1] + I[-1][1])
+        s._ult_camp = cheie, acum, I[-1] if I else None
+
+    _ult_camp = None, 0, None
+
+    def schimba_timbre(s, b, i, t, u):
+        """Două timbre fac schimb de locuri, cu tot ce țin de ele."""
+        x, y = s.timbru_octeti(b, i, t), s.timbru_octeti(b, i, u)
+        with s.actiune('mutarea timbrului'):
+            s._w(s._tq(b, i, t), y)
+            s._w(s._tq(b, i, u), x)
+
+    def lipeste_timbru(s, b, i, t, octeti):
+        with s.actiune('lipirea timbrului'):
+            s._w(s._tq(b, i, t), octeti)
 
     def pune_timbru(s, b, i, t, pb, pi):
         q = s._off('combi', b, i)[0] + kl.TIMBRES + t * kl.TIMBRE_SIZE
