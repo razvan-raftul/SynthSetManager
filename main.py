@@ -749,7 +749,9 @@ class Cadru(wx.Frame):
         m('&Fișier', [('&Deschide un set…\tCtrl+O', c('alege')), ('&Salvează\tCtrl+S', c('salveaza')), ('Salvează ca set &nou…\tCtrl+Shift+S', c('salveaza_ca')),
                       ('&Copiile setului, ultimele zece salvări…', c('copii')),
                       (None, None), ('&Ieșire\tAlt+F4', s.Close)])
-        m('&Kronos', [('Kronos Live, pornit sau oprit\tCtrl+K', s.kronos_live), ('Spune ce schimb pe Kronos, pornit sau oprit\tCtrl+Shift+K', s.comuta_spus),
+        m('&Kronos', [('Kronos Live, pornit sau oprit\tCtrl+K', s.kronos_live),
+                      ('Kronos Accessible Screen, ecranul orgii prin cablul de rețea\tCtrl+R', s.ecranul),
+                      ('Spune ce schimb pe Kronos, pornit sau oprit\tCtrl+Shift+K', s.comuta_spus),
                       ('Cursorul merge după Kronos, pornit sau oprit\tCtrl+Shift+U', s.comuta_urmarire),
                       ('Bip când ajunge ceva pe Kronos sau din Kronos, pornit sau oprit\tCtrl+Shift+B', s.comuta_bip),
                       ('Scala: coma, terța, tonul…\tF5', s.fereastra_scala),
@@ -836,7 +838,7 @@ class Cadru(wx.Frame):
         """Ai schimbat sunetul pe orgă: cursorul se duce pe el. Întoarce True dacă NVDA îl citește singur din listă."""
         x = s.sectiuni[0]
         p = x.nb.GetCurrentPage()
-        if not SETARI.get('kronos_urmeaza', True) or not x.ed or s.sec() is not x or not s.IsEnabled() or any(isinstance(w, wx.Dialog) and w.IsShown() for w in wx.GetTopLevelWindows()):
+        if not s.IsShown() or not SETARI.get('kronos_urmeaza', True) or not x.ed or s.sec() is not x or not s.IsEnabled() or any(isinstance(w, wx.Dialog) and w.IsShown() for w in wx.GetTopLevelWindows()):
             return False
         if not isinstance(p, SetListuri) and getattr(p, 'tip', None) not in ('combi', 'prog'):
             return False                    # în Global, Compară, Sample-uri lucrezi la altceva
@@ -880,6 +882,30 @@ class Cadru(wx.Frame):
             s.arata()
         if wx.Window.FindFocus() is None or not x.IsDescendant(wx.Window.FindFocus()):
             x.nb.SetFocus()
+
+    ecran_k = None      # fereastra Kronos Accessible Screen, făcută la primul Ctrl+R
+
+    def ecranul(s):
+        """Ctrl+R: în locul aplicației apare ecranul Kronos-ului, cu tastele lui. Tot Ctrl+R te aduce înapoi, unde erai."""
+        if s.sec() in s.sectiuni[1:]:
+            return spune('Ecranul Kronos-ului se deschide din partea de Kronos, Control 1')
+        try:
+            if not s.ecran_k:
+                from kas.fereastra import Cadru as Ecranul
+                s.ecran_k = Ecranul(s.din_ecran)
+            s._focus_ecran = wx.Window.FindFocus()
+            s.ecran_k.intra()
+            s.Hide()
+        except Exception as e:
+            s.Show()
+            eroare(s, e)
+
+    def din_ecran(s):
+        s.Show()
+        s.Raise()
+        f = s._focus_ecran
+        (f if f and f.IsShownOnScreen() else s.nb).SetFocus()
+        wx.CallLater(350, spune, 'Kronos Accessible Screen disabled')
 
     def leaga_live(s, din_nou=False):
         """Legătura pentru Kronos Live; din_nou: cea veche nu mai răspunde."""
@@ -1318,7 +1344,7 @@ class Cadru(wx.Frame):
 
     def _spune_de_pe_kronos(s, tip, banca, nr, citit=False):
         """citit: cursorul s-a dus acolo și NVDA citește rândul, nu-l mai spun și eu."""
-        spus = (lambda t: None) if citit else s.spus_kronos
+        spus = (lambda t: None) if citit or not s.IsShown() else s.spus_kronos
         ed = s.sectiuni[0].ed
         if tip == 'lista':
             try:
@@ -1445,6 +1471,8 @@ class Cadru(wx.Frame):
                 e.Veto()
                 return
         taci()
+        if s.ecran_k:
+            s.ecran_k.opreste()
         for x in s.sectiuni:
             if x.live:
                 x.ed.inchide()

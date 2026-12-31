@@ -116,6 +116,15 @@ def vorbeste(text):
         pass
 
 
+def taci_nvda():
+    """Oprește ce spune NVDA acum."""
+    if sys.platform == 'win32' and _dll:
+        try:
+            _dll.nvdaController_cancelSpeech()
+        except Exception:
+            pass
+
+
 def spune(text):
     """Scrie în bara de stare și spune prin NVDA."""
     f = next((w for w in wx.GetTopLevelWindows() if hasattr(w, 'stare')), None) if wx.GetApp() else None    # și când e deschisă o fereastră mică

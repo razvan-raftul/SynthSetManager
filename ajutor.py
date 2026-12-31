@@ -166,6 +166,14 @@ Alt 0 te duce direct în listă, deci tastele merg imediat. Escape iese din Favo
 Dacă muți sunetul pe alt slot, favoritul îl găsește după nume.
 Semnul: prima dată, Backspace pune un semn pe sunetul care cântă. Apoi te plimbi prin alte sloturi, iar Backspace te întoarce mereu la semn. Shift Backspace mută semnul pe sunetul de acum. Backspace de două ori, repede, scoate semnul de tot, iar orga rămâne pe sunetul pe care erai. Semnul se uită când închizi aplicația.
 '''),
+('k_ecran', 'Kronos Accessible Screen: ecranul orgii', '''
+Control R, din partea de Kronos, îți arată ecranul orgii în locul aplicației, ca text, cu meniurile și tastele lui. Tot Control R te aduce înapoi, unde erai.
+Îți trebuie cablul de rețea și programul KronosScreenRemoteDaemon instalat în Kronos. Cablul USB nu ajunge pentru ecran.
+Atenție: programul din Kronos nu e făcut de Korg și intră adânc în sistem. Nu-l instala fără discurile de restaurare gata făcute și fără setul tău salvat pe stick.
+Acolo, F1 până la F7 sunt modurile orgii, de la Set List la Disk. Săgețile merg pe ecran, iar Enter atinge.
+Are ajutorul lui, pe Control 3, după ce ai intrat.
+A fost probat doar cu un Kronos simulat, încă nu pe unul adevărat.
+'''),
 ('k_global', 'Kronos: setările din Global ale setului', '''
 Tabul Global, Alt 8, arată setările generale salvate în set. Alegi grupa, apoi setarea.
 Grupele sunt MIDI, General, KARMA și Drum Track, Pedale, și scalele de utilizator.

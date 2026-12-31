@@ -392,6 +392,7 @@ def main(exe):
         w.close(); time.sleep(2)
         p.kill()
         proba_live(exe, d)
+        __import__('proba_ecran').main(exe)
         print('PROBA OK')
     except BaseException:
         ImageGrab.grab().save('proba.png')
