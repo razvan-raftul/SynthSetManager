@@ -201,7 +201,7 @@ def proba_live(exe, d):
         T('{BACKSPACE}', .7); print('semn:', sb()); assert 'Semn pus' in sb(), sb()
         T('{HOME}', 1); T('%2', 1); T('^q', 1.5); l = viz('ListBox')[1]; print('sarit la:', l.selected_indices()); assert list(l.selected_indices()) == [1]
         T('{HOME}', 1); T('{BACKSPACE}', 1); assert list(viz('ListBox')[1].selected_indices()) == [1]
-        T('%0', 1); print('tab favorite:', viz('ListBox')[0].item_texts()); assert viz('ListBox')[0].item_texts()[0].startswith('Ctrl+Q: '); T('{ESC}', 1); l = viz('ListBox')[1]; print('escape din favorite:', l.selected_indices(), l.has_focus()); assert l.has_focus()
+        T('%0', 1); print('tab favorite:', viz('ListBox')[0].item_texts()); assert viz('ListBox')[0].item_texts()[0].startswith('Ctrl+Q: '); T('{ESC}', 1); T('{F4}', 1); print('escape din favorite, F4:', sb()); assert 'volum' in sb(), sb()
         T('{BACKSPACE}{BACKSPACE}', 1.5); print('doi backspace:', sb()); assert 'Semn scos' in sb(), sb()
         T('{HOME}', 1); T('{F4}{F4}', 1.5); from pywinauto import findwindows as fw; D = fw.find_windows(class_name='#32770'); print('f4 de doua ori:', len(D)); assert D; T('{ESC}', 1)
         T('^+e', 2.5); from pywinauto import findwindows as fw; M = fw.find_windows(title='Încearcă pe orgă'); print('incearca:', len(M)); assert M; T('{ESC}', 1.5)
