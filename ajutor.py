@@ -139,7 +139,7 @@ Tastele sunt ca la timbre. M pune pe mut, S e solo. Stânga și dreapta schimbă
 Shift cu stânga și dreapta transpune cu un semiton. Control Shift, cu o octavă.
 O pornește sau oprește oscilatorul 2. Pornit, folosește mai multe voci din orgă.
 Enter deschide toate setările: volum, transpunere, acordaj fin, balans, trimiteri, de la ce notă la ce notă cântă și cât de tare trebuie să apeși.
-Control Enter arată sample-urile. E deschide efectele programului. F4 spune tot.
+Control Enter arată sample-urile. Acolo Spațiu ascultă, Enter pune alt sample, iar Control L deschide lista cu notele din care e făcut. E deschide efectele programului. F4 spune tot.
 Programele EXi au două motoare în loc de oscilatoare, de exemplu AL-1 sau STR-1. Au volum, mut, transpunere, balans, dar fără acordaj fin.
 La celelalte programe mut înseamnă volum 0. Dacă apeși iar M cât fereastra e deschisă, volumul revine.
 Atenție: dacă programul e folosit și în combi-uri, schimbarea se aude și acolo.

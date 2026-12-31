@@ -321,7 +321,7 @@ class Zone(Fereastra):
         super().__init__(parinte, 'Sample-urile din ' + ed.nume('prog' if s.kronos else 'sunet', b, i), (620, 440))
         s.ed, s.loc = ed, (b, i)
         s.l = eticheta(s, s.b, 'Sample-uri:', lambda: Lista(s, [('Unde', 170), ('Sample', 400)] if s.kronos else [('Sample', 560)], multi=False), 1)
-        s.butoane(('Leagă alt sample…', s.leaga), ('Ascultă', s.asculta), ('Închide', None))
+        s.butoane(('Leagă alt sample…', s.leaga), ('Ascultă', s.asculta), ('Notele, Control L' if s.kronos else 'Sample-urile din el, Control L', s.note), ('Închide', None))
         s.Bind(wx.EVT_CHAR_HOOK, s.tasta)
         s.umple()
         s.l.SetFocus()
@@ -331,8 +331,23 @@ class Zone(Fereastra):
             s.leaga()
         elif wx.Window.FindFocus() is s.l and e.GetKeyCode() == wx.WXK_SPACE:
             s.asculta()
+        elif e.GetModifiers() == C and e.GetKeyCode() == ord('L'):
+            s.note()
         else:
             e.Skip()
+
+    def note(s):
+        """Ctrl+L: notele din care e făcut multisample-ul ales, ca în Sample-uri."""
+        z = s.ales()
+        try:
+            if not z:
+                raise ValueError('Programul nu are niciun sample.')
+            if z['ms'] is None or s.kronos and not s.ed.ss.has(z['ms']):
+                raise ValueError('Acesta nu e un sample din setul tău, deci nu îi pot arăta notele.')
+            lista_note(s, s.ed, z['ms'] if s.kronos else (z['fel'], z['ms']), s.kronos, titlu='Notele din ' + z['text'].split(', ')[0].strip())
+        except Exception as e:
+            eroare(s, e)
+        s.l.SetFocus()
 
     def umple(s):
         s.Z = s.ed.zone(*s.loc)
@@ -564,53 +579,62 @@ class Sampleuri(Pagina):
         k = s.ales()
         if k is None:
             return
-        L = s.ed.bucati(k)
-        d = Fereastra(s, 'Notele' if s.sec.fel == 'kronos' else 'Sample-urile', (460, 400))
-        d.l = l = eticheta(d, d.b, 'Note:' if s.sec.fel == 'kronos' else 'Sample-uri:', lambda: wx.ListBox(d, choices=[x[0] for x in L] or ['Nimic']), 1)
-        l.SetSelection(0)
 
-        def tasta(e):
-            k = e.GetKeyCode()
-            if wx.Window.FindFocus() is l and k in (wx.WXK_LEFT, wx.WXK_RIGHT):
+        def sterge(d, j, nota):
+            if s.sec.fel != 'kronos':
+                raise ValueError('La seria Pa nu se pot șterge încă note una câte una.')
+            if not s._intreaba_stergere(d, 'nota %s din %s' % (nota, s._nume_ales()), k):
+                return False
+            taci()
+            s.ed.sterge_nota(k, j, la_cos)
+            s.sec.schimbat(s)
+            s.veche = True
+            return True
+        lista_note(s, s.ed, k, s.sec.fel == 'kronos', sterge)
+
+
+def lista_note(parinte, ed, k, kronos, sterge=None, titlu=None):
+    """Notele unui multisample; Spațiu o ascultă pe cea aleasă. sterge(fereastra, numărul, nota) → True dacă a șters-o."""
+    L = ed.bucati(k)
+    d = Fereastra(parinte, titlu or ('Notele' if kronos else 'Sample-urile'), (460, 400))
+    d.l = l = eticheta(d, d.b, 'Note:' if kronos else 'Sample-uri:', lambda: wx.ListBox(d, choices=[x[0] for x in L] or ['Nimic']), 1)
+    l.SetSelection(0)
+
+    def tasta(e):
+        c = e.GetKeyCode()
+        if wx.Window.FindFocus() is l:
+            if c in (wx.WXK_LEFT, wx.WXK_RIGHT):
                 return                      # doar sus și jos, în ordine
-            if k == wx.WXK_SPACE and wx.Window.FindFocus() is l:
-                canta1()
-                return
-            if k in (wx.WXK_DELETE, wx.WXK_NUMPAD_DELETE) and wx.Window.FindFocus() is l and L:
+            if c == wx.WXK_SPACE:
+                return canta1()
+            if c in (wx.WXK_DELETE, wx.WXK_NUMPAD_DELETE) and L and sterge:
                 try:
                     sterge1()
                 except Exception as x:
                     eroare(d, x)
                 return
-            e.Skip()
+        e.Skip()
 
-        def sterge1():
-            if s.sec.fel != 'kronos':
-                raise ValueError('La seria Pa nu se pot șterge încă note una câte una.')
-            j = l.GetSelection()
-            if not s._intreaba_stergere(d, 'nota %s din %s' % (L[j][0].split(',')[0], s._nume_ales()), k):
-                return
-            taci()
-            s.ed.sterge_nota(k, j, la_cos)
-            L[:] = s.ed.bucati(k)
+    def sterge1():
+        j = l.GetSelection()
+        if sterge(d, j, L[j][0].split(',')[0]):
+            L[:] = ed.bucati(k)
             l.Set([x[0] for x in L] or ['Nimic'])
             l.SetSelection(min(j, len(L) - 1) if L else 0)
-            s.sec.schimbat(s)
-            s.veche = True
             spune('Șters')
 
-        def canta1():
-            c = L[l.GetSelection()][1] if L else None
-            if c:
-                try:
-                    asculta(s.ed.wav(c))
-                except Exception as e:
-                    eroare(d, e)
-        d.butoane(('Închide', None))
-        d.Bind(wx.EVT_CHAR_HOOK, tasta)
-        l.SetFocus()
-        d.arata()
-        taci()
+    def canta1():
+        c = L[l.GetSelection()][1] if L else None
+        if c:
+            try:
+                asculta(ed.wav(c))
+            except Exception as e:
+                eroare(d, e)
+    d.butoane(('Închide', None))
+    d.Bind(wx.EVT_CHAR_HOOK, tasta)
+    l.SetFocus()
+    d.arata()
+    taci()
 
 
 class Adu(Pagina):
