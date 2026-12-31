@@ -161,7 +161,7 @@ De atunci, tasta aceea duce orga direct pe sunet, din orice tab de la Kronos. Fe
 Dacă îi dai o tastă pe care aplicația o folosea, favoritul câștigă.
 Merge orice tastă, în afară de Escape și de F-uri. F-urile rămân pentru comă, transpunere, timbre și efecte, și merg și de aici.
 Tab, Enter și săgețile, puse la un favorit, merg doar în lista Favorite, fiindcă în rest umbli cu ele prin aplicație. Dacă ai pus un sunet pe o săgeată, în lista Favorite ea nu mai mută cursorul.
-Escape iese din Favorite și te duce în Set list-uri, la sloturi.
+Alt 0 te duce direct în listă, deci tastele merg imediat. Escape iese din Favorite și te duce în Set list-uri, la sloturi.
 În tabul Favorite, Alt 0, Enter trece pe sunet, F2 schimbă tasta, Delete îl scoate, Control N adaugă ce cântă acum pe orgă.
 Dacă muți sunetul pe alt slot, favoritul îl găsește după nume.
 Semnul: prima dată, Backspace pune un semn pe sunetul care cântă. Apoi te plimbi prin alte sloturi, iar Backspace te întoarce mereu la semn. Shift Backspace mută semnul pe sunetul de acum. Backspace de două ori, repede, scoate semnul de tot, iar orga rămâne pe sunetul pe care erai. Semnul se uită când închizi aplicația.

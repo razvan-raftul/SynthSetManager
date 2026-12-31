@@ -1346,7 +1346,8 @@ class Cadru(wx.Frame):
         x = s.sec()
         if x and k < x.nb.GetPageCount():
             x.nb.SetSelection(k)
-            x.nb.SetFocus()
+            p = x.nb.GetCurrentPage()
+            (p.l if isinstance(p, Favorite) else x.nb).SetFocus()       # la Favorite tastele merg imediat, din listă
 
     def titlu(s):
         x = s.sec()
