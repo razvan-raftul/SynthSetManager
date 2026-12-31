@@ -31,6 +31,7 @@ class SetListuri(Pagina):
                         ('Golește', 'Delete', (0, wx.WXK_DELETE), s.goleste_sel),
                         ('Scoate și strânge', 'Shift+Delete', (S, wx.WXK_DELETE), s.scoate),
                         ('Timbrele combi-ului sau oscilatoarele programului din slot', 'Ctrl+T', (C, ord('T')), s.timbre),
+                        ('Ascultă și cântă', 'Ctrl+L', (C, ord('L')), s.canta),
                         ('Pune la Favorite…', 'Ctrl+D', (C, ord('D')), s.favorit),
                         ('Du-te la sunet', 'Ctrl+G', (C, ord('G')), s.du_te),
                         ('Spune din ce bancă e (de două ori: combi sau program)', 'F3', (0, wx.WXK_F3), s.f3),
@@ -337,6 +338,17 @@ class SetListuri(Pagina):
         L = s.l.alese()
         s.ed.scoate(s.L, L)
         s.schimbat(L[0])
+
+    def canta(s):
+        """Ctrl+L: cânți cu sunetul din slot; N și P trec pe sloturile vecine."""
+        import asculta as asc
+        i = s.foc()
+        T = {k: s.ed.slot_tinta(s.L, k) for k in range(ke.SLOTURI) if not s.ed.slot_gol(s.L, k)}
+        K = [k for k, t in T.items() if t and not s.ed.e_gol(*t)]
+        if i not in K:
+            raise ValueError('Slotul e gol.' if i not in T else 'Sunetul din slot nu mai e în bancă, deci nu am ce să cânt.')
+        asc.asculta_din_set(s, s.ed, [T[k][1:] for k in K], K.index(i), [T[k][0] for k in K])
+        s.l.SetFocus()
 
     def du_te(s):
         t = s.ed.slot_tinta(s.L, s.pline()[0])

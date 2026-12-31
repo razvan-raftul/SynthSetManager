@@ -80,7 +80,7 @@ class Cantat(Fereastra):
 
     def __init__(s, parinte, ed, L, i, tip):
         super().__init__(parinte, 'Ascultă', (560, 640))
-        s.ed, s.L, s.i, s.tip = ed, L, i, tip
+        s.ed, s.L, s.i, s.tipuri = ed, L, i, tip if isinstance(tip, list) else [tip] * len(L)     # într-un set list tipurile sunt amestecate
         s.q = surse.sursa(ed)
         s.e_kronos = isinstance(s.q, surse.Kronos)
         s.x, s.c, s.v = motor(parinte)
@@ -98,6 +98,10 @@ class Cantat(Fereastra):
         s.incarca()
         s.butoane(('Închide', None))
         s.l.SetFocus()
+
+    @property
+    def tip(s):
+        return s.tipuri[s.i]
 
     # --- claviaturile
     def _leaga(s):
