@@ -369,6 +369,8 @@ class Sectiune(wx.Panel):
         if not s.ed:
             return False
         if not s.ed.modificat:
+            if s.live and s.ed.de_dus_acum():
+                return s.du_in_set()
             spune('Nu e nimic de salvat')
             return True
         if s.fel == 'kronos' and s.ed.schimbat_pe_disc() and not intreaba(s, 'Setul s-a schimbat pe disc de când l-ai deschis. Scriu peste?', 'Scrie peste', 'Renunță'):
@@ -380,6 +382,43 @@ class Sectiune(wx.Panel):
             return False
         s.cadru.titlu()
         spune('Salvat în Kronos' if s.live else 'Salvat')
+        if s.live:
+            s.du_in_set()               # în Kronos e deja salvat, orice s-ar alege aici
+        return True
+
+    def du_in_set(s):
+        """Ce s-a salvat în Kronos Live, pus la cerere și în setul de pe laptop, cel deschis înainte de Ctrl+K."""
+        import kronos_trimite as kt
+        ed, sid = s.ed, SETARI[s.fel + '_set']
+        L = ed.de_dus_acum()
+        if not L or not sid or not os.path.exists(sid):
+            return True
+        folder = os.path.basename(os.path.dirname(sid))
+        loc = lambda c: 'set list-ul %d, %s' % (c[2], ed.lista_nume(c[2]) or 'fără nume') if c[0] == 'lista' else ed.nume(*c)
+        cate = loc(L[0]) if len(L) == 1 else kt.spus(L)
+        if not intreaba(s, 'Salvat în Kronos. Pun ce ai schimbat și în setul %s de pe laptop? %s.' % (folder, cate[:1].upper() + cate[1:]), 'Pune și în set', 'Doar în Kronos'):
+            ed.de_dus.clear()
+            return True
+        try:
+            sid = s.copie_de_lucru(sid)
+            e, bune, altfel, nu = lucreaza(s.cadru, 'Deschid setul', lambda p: ed.pregateste_ducerea(sid, p))
+            if altfel:
+                N = ', '.join(loc(c) for c in altfel[:3]) + (' și încă %d' % (len(altfel) - 3) if len(altfel) > 3 else '')
+                r = intreaba(s, 'În set era altceva decât în Kronos la: %s. Înlocuiesc și acolo cu ce e în Kronos?' % N, 'Înlocuiește', 'Lasă cum e în set', True)
+                if r is None:
+                    spune('Setul a rămas cum era')
+                    return True
+                if r:
+                    bune += altfel
+            if bune:
+                lucreaza(s.cadru, 'Salvez setul', lambda p: ed.du_in_set(e, bune))
+            ed.de_dus.clear()
+        except Exception as x:
+            eroare(s, x)                # rămân de dus: Ctrl+S întreabă din nou
+            return True
+        if nu:
+            anunt(s, 'Nu au loc în setul %s, că banca lipsește sau e de alt fel: %s. În Kronos sunt salvate.' % (folder, kt.spus(nu)))
+        spune('Salvat în Kronos și în setul %s' % folder if bune else 'Setul a rămas cum era' if altfel or nu else 'Setul avea deja schimbările')
         return True
 
     def cere_nume_nou(s):
@@ -420,7 +459,7 @@ class Sectiune(wx.Panel):
 
     def gata_de_inchis(s):
         if not s.ed or not s.ed.modificat:
-            return True
+            return s.du_in_set() if s.live else True      # scrise cu Ctrl+W, dar neduse în set
         if not s.live:
             return s.intreaba_salvare('Salvez modificările din %s?' % s.ed.nume_set)
         if not s.intreaba_salvare('Salvez în Kronos ce ai schimbat?'):
@@ -431,7 +470,9 @@ class Sectiune(wx.Panel):
             except Exception as e:
                 eroare(s, ValueError('%s Oprește și pornește Kronos-ul, și are iar ce avea.' % e))
                 s.ed.salvat[:] = s.ed.d
+                s.ed.de_dus.clear()         # nu mai știm sigur ce e în Kronos
             s.schimbat()
+            s.du_in_set()
         return True
 
     # --- comenzi generale

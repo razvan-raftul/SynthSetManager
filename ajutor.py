@@ -49,6 +49,9 @@ Cât citește, Kronos-ul poate să nu cânte note noi. Nu intra în Kronos Live 
 Control Shift B pornește sau oprește un bip scurt când ajunge ceva pe Kronos. E bipul aplicației, din laptop. Bipul Kronos-ului se face doar la atingerea ecranului.
 După aceea lucrezi ca într-un set: set list-uri, bănci, combi-uri, programe, nume, timbre, mutări, anulare. Tastele sunt aceleași.
 Ce schimbi pleacă imediat pe Kronos și se aude. Rămâne și după oprire doar dacă apeși Control S.
+După Control S te întreabă dacă pune schimbările și în setul de pe laptop, cel pe care îl aveai deschis înainte de Control K. Merge pentru orice: programe, combi-uri și set list-uri. Pune și în set le scrie în amândouă. Doar în Kronos lasă setul neatins.
+Dacă în set era altceva în locul acela, te întreabă înainte să înlocuiască.
+Ce scrii cu Control W se adună și el. Te întreabă la următorul Control S sau la ieșire.
 Dacă ieși și alegi Nu salva, Kronos-ul primește înapoi ce era.
 Dacă scrii ceva din panoul Kronos-ului, aplicația citește din nou banca aceea.
 Înainte de fiecare salvare se face o copie pe laptop. După ce ieși din Kronos Live, din meniul Kronos, Pune înapoi aduce ce era înainte de ultima salvare.

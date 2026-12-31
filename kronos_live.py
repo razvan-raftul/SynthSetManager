@@ -126,6 +126,7 @@ class Live(ke.Editor):
         s._gaseste_liste()
         s.trimis, s.salvat = bytearray(s.d), bytearray(s.d)      # ce are Kronos-ul în memorie, ce rămâne după oprire
         s.verificate, s.de_recitit, s.rupt, s.er = set(), set(), False, None
+        s.de_dus = {}           # ce s-a salvat în Kronos și încă nu e în setul de pe laptop: {(tip, banca, nr): ce era înainte}
         progres(93)
         s._sampleuri_kronos(seturi)
         progres(100)
@@ -408,6 +409,8 @@ class Live(ke.Editor):
             k = s._k()
             c = kt.citeste(k, tip, b, i)[1]
             x, y = s._loc(tip, b, i)
+            if c != s.salvat[x:y]:
+                s.de_dus.setdefault((tip, b, i), bytes(s.salvat[x:y]))
             s.d[x:y] = s.trimis[x:y] = c
             s._dupa_salvare([(tip, b)])
             s._istoric, s._refacut = [], []
@@ -461,6 +464,8 @@ class Live(ke.Editor):
                             raise ValueError('Locul %s nu s-a scris bine în Kronos. Încearcă din nou să salvezi.' % kt._loc(t, b2, i))
                         s.d[x:y] = s.trimis[x:y] = a        # Kronos-ul poate îndrepta singur câțiva octeți
                 progres(75 + 24 * (n + 1) // len(B))
+            for x in L:
+                s.de_dus.setdefault(x, bytes(s.salvat[slice(*s._loc(*x))]))
             s._dupa_salvare(B)
             s._istoric_salvat()
             progres(100)
@@ -481,6 +486,47 @@ class Live(ke.Editor):
         s.semn.set()
         if s._leg:
             s._leg.anunt = None
+
+    # ------------------------------------------------------------------ schimbările salvate, duse și în setul de pe laptop
+    def de_dus_acum(s):
+        """Locurile salvate în Kronos care chiar sunt altfel decât înainte."""
+        with s.lacat:
+            s.de_dus = {c: v for c, v in s.de_dus.items() if s.salvat[slice(*s._loc(*c))] != v}
+            return sorted(s.de_dus, key=lambda x: (kt.ORDINE.index(x[0]), kt.cod_banca(*x[:2]), x[2]))
+
+    def pregateste_ducerea(s, sid, progres=None):
+        """Deschide setul și compară: (setul, locurile de scris, cele unde setul avea altceva decât Kronos-ul, cele care nu încap)."""
+        e = ke.Editor(sid, progres)
+        if s.k.U and e.k.U and s.k.U[:15] != e.k.U[:15]:
+            raise ValueError('Setul %s are alte sample-uri decât cele încărcate în Kronos, așa că nu am pus schimbările în el. În Kronos sunt salvate.' % e.nume_set)
+        bune, altfel, nu = [], [], []
+        for c in s.de_dus_acum():
+            tip, b, i = c
+            if not (i < min(128, e.nr_liste) if tip == 'lista' else b in (e.p.pidx if tip == 'prog' else e.p.cidx) and i < e.p.count(tip, b)
+                    and (tip == 'combi' or e.p.is_exi_bank(b) == s.exi[b])):
+                nu.append(c)
+                continue
+            o, n = e._lista(i) if tip == 'lista' else e._off(tip, b, i)[0], len(s.de_dus[c])
+            acum = e.d[o:o + n]
+            if acum != s.salvat[slice(*s._loc(*c))]:
+                (bune if acum == s.de_dus[c] else altfel).append(c)
+        return e, bune, altfel, nu
+
+    def du_in_set(s, e, L):
+        """Scrie locurile L în setul deschis e și îl salvează."""
+        if e.schimbat_pe_disc():
+            raise ValueError('Setul s-a schimbat pe disc între timp. Încearcă din nou, cu Ctrl+S.')
+        with e.actiune('din Kronos Live'):
+            for tip, b, i in L:
+                e._w(e._lista(i) if tip == 'lista' else e._off(tip, b, i)[0], s.salvat[slice(*s._loc(tip, b, i))])
+                if tip == 'lista' and e.sdb:
+                    s._nume_in_sdb(e, i)
+        e.salveaza()
+
+    @staticmethod
+    def _nume_in_sdb(e, L):
+        for i in [None] + list(range(ke.SLOTURI)):
+            e._w(e._sdb_nume(L, i), (e.lista_nume(L) if i is None else e.slot_nume(L, i)).encode('latin1').ljust(24, b'\0'))
 
     # ------------------------------------------------------------------ memoria Kronos-ului ca set pe laptop
     cu_global = False
@@ -504,8 +550,7 @@ class Live(ke.Editor):
                 for L in range(min(128, e.nr_liste)):
                     e._w(e._lista(L), s.d[slice(*s._loc('lista', '', L))])
                     if e.sdb:
-                        for i in [None] + list(range(ke.SLOTURI)):
-                            e._w(e._sdb_nume(L, i), (e.lista_nume(L) if i is None else e.slot_nume(L, i)).encode('latin1').ljust(24, b'\0'))
+                        s._nume_in_sdb(e, L)
                 s.cu_global = False
                 if e.glob is not None:
                     try:
