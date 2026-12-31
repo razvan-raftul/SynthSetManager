@@ -35,7 +35,7 @@ Când se schimbă ceva după ce apeși, aplicația îți spune ce s-a schimbat.
 ('Cum atingi și cum schimbi valori', '''
 Enter sau Spațiu atinge pe Kronos lucrul pe care ești.
 Ca să schimbi o valoare: mergi pe ea, apeși Enter, apoi plus sau minus. Sau scrii numărul cu cifrele și apeși Control Enter.
-Escape e butonul Exit de pe Kronos.
+Escape e butonul Exit de pe Kronos, iar Control Enter e butonul Enter. Merg și în fila Ecran, și în fila Butoane, la fel ca plus, minus, cifrele și punctul.
 Control P îți dă lista filelor din pagină. Control M deschide meniul paginii, cel din colțul de sus.
 '''),
 ('Ferestrele mici', '''
@@ -51,8 +51,18 @@ F4 Sequencer: înregistrezi și cânți melodii.
 F5 Sampling: înregistrezi și tai sample-uri.
 F6 Global: setările orgii, MIDI, rețeaua, protecția memoriei.
 F7 Disk: încarci și salvezi seturi.
-În fila Butoane ai și butoanele de pe panou: Exit, Enter, Compare, Start, Rec, Tap Tempo și băncile de sunete.
+Restul butoanelor de pe panou sunt în fila Butoane.
 Pentru mutat și redenumit sunete e mai ușor cu Kronos Live, pe cablul USB. Control R te întoarce în Synth Set Manager, iar acolo apeși Control K.
+'''),
+('Fila Butoane', '''
+Control 2 te duce aici. Ai trei locuri, treci între ele cu Tab.
+Primul e Bănci. Cu sus și jos alegi banca, cu Enter o apeși. Sunt toate: I-A până la I-G, U-A până la U-G și cele duble, U-AA până la U-GG. La cele duble aplicația apasă singură amândouă butoanele, de exemplu I-A cu U-A.
+Banca se schimbă doar când pe orgă e pagina de cântat a unui program sau combi, ca atunci când apeși butonul cu mâna. Băncile duble sunt doar pentru programe.
+I-G apăsat încă o dată trece la băncile General MIDI.
+Al doilea e lista Butoane: Help, Compare, Start, Rec, Pause, Rewind, Fast Forward, Locate, Tap Tempo, KARMA, Drum Track, SW1, SW2, Sampling, Reset Controls. Enter apasă.
+Al treilea sunt butoanele de la potențiometre: Timbre Track, Audio, External, RT Knobs, Tone Adjust, Mixer Knobs, Solo, cele opt Play Mute și cele opt Select.
+Potențiometrele, slider-ele și joystick-ul nu sunt aici, doar butoanele.
+Plus și minus schimbă valoarea, direct din tastatură. Cifrele scriu numere, iar Control Enter le confirmă.
 '''),
 ('Un exemplu: încarci un set', '''
 Apeși F7, Disk. Cu Control P alegi fila Load.
@@ -69,14 +79,16 @@ Nu s-a schimbat nimic pe ecran: atingerea a ajuns, dar locul acela nu face nimic
 Kronos-ul încă pornește: mai așteaptă puțin și încearcă din nou.
 '''),
 ]
-TASTE_ECRAN = '''În fila Ecran
-Sus și jos: rândurile.
-Stânga și dreapta: lucrurile din rând.
-Enter sau Spațiu: atinge.
+TASTE_ECRAN = '''În filele Ecran și Butoane
 Plus și minus: schimbă valoarea.
 Cifrele: tastele cu numere de pe Kronos.
 Control Enter: butonul Enter.
+Punct sau virgulă: punctul.
 Escape: butonul Exit.
+Doar în fila Ecran
+Sus și jos: rândurile.
+Stânga și dreapta: lucrurile din rând.
+Enter sau Spațiu: atinge.
 '''
 
 

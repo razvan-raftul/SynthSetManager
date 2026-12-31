@@ -14,11 +14,18 @@ WIN = sys.platform == 'win32'
 
 MODURI = [('SETLIST', 'Set List', 'F1'), ('COMBI', 'Combi', 'F2'), ('PROGRAM', 'Program', 'F3'), ('SEQUENCER', 'Sequencer', 'F4'),
           ('SAMPLING', 'Sampling', 'F5'), ('GLOBAL', 'Global', 'F6'), ('DISK', 'Disk', 'F7')]
-PANOU = [('EXIT', 'Exit'), ('ENTER', 'Enter'), ('INC', 'Valoare plus'), ('DEC', 'Valoare minus'), ('COMPARE', 'Compare'), ('START', 'Start, Stop'),
-         ('REC', 'Rec'), ('LOCATE', 'Locate'), ('TAP', 'Tap Tempo'), ('RESET', 'Reset Controls'), ('HELP', 'Help')]
-for _k in range(7):
-    legatura.BUTOANE['I%d' % _k], legatura.BUTOANE['U%d' % _k] = 24 + _k, 31 + _k
-PANOU += [('I%d' % k, 'Banca INT ' + 'ABCDEFG'[k]) for k in range(7)] + [('U%d' % k, 'Banca USER ' + 'ABCDEFG'[k]) for k in range(7)]
+# toate butoanele de pe panou, după manualul Korg; cele fără loc aici sunt pe taste: modurile F1–F7, cifrele, plus, minus, punct
+BANCI = [(x + y, x + '-' + y) for x in 'IU' for y in 'ABCDEFG'] + [('U' + y + y, 'U-' + y + y) for y in 'ABCDEFG']
+PANOU = [('EXIT', 'Exit, tasta Escape'), ('ENTER', 'Enter, tasta Control Enter'), ('HELP', 'Help'), ('COMPARE', 'Compare'),
+         ('START', 'Start, Stop'), ('REC', 'Rec, Write'), ('PAUSE', 'Pause'), ('REW', 'Rewind, înapoi'), ('FF', 'Fast Forward, înainte'), ('LOCATE', 'Locate'),
+         ('TAP', 'Tap Tempo'), ('KARMA', 'KARMA On, Off'), ('LATCH', 'KARMA Latch'), ('KMODUL', 'KARMA Module Control'), ('DRUM', 'Drum Track On, Off'),
+         ('SW1', 'SW1'), ('SW2', 'SW2'), ('SREC', 'Sampling Rec'), ('SSTART', 'Sampling Start, Stop'), ('RESET', 'Reset Controls'),
+         ('MINUS', 'Linia dintre cifre')]
+CONTROL = [('TIMBRE', 'Timbre, Track'), ('AUDIO', 'Audio'), ('EXT', 'External'), ('RTKNOBS', 'RT Knobs, KARMA'), ('TONE', 'Tone Adjust, EQ'),
+           ('MIXKNOBS', 'Mixer Knobs'), ('SOLO', 'Solo')] + [('PLAY%d' % n, 'Play, Mute %d' % n) for n in range(1, 9)] + [('SELECT%d' % n, 'Select %d' % n) for n in range(1, 9)]
+NUME = {k: n.split(', tasta')[0] for k, n in PANOU + CONTROL}
+# pot să nu schimbe nimic pe ecran, deci spun că s-au apăsat
+FARA_ECRAN = {k for k, _ in PANOU[4:-1] + CONTROL}
 
 
 def _dpapi(d, inapoi):
@@ -125,7 +132,7 @@ class PaginaEcran(wx.Panel):
         s.SetSizer(b)
         s.R, s.col, s.e = [], 0, None
         s.l.Bind(wx.EVT_CHAR_HOOK, s.tasta)
-        s.l.Bind(wx.EVT_CHAR, s.car)
+        s.l.Bind(wx.EVT_CHAR, cadru.car_orga)
         s.l.Bind(wx.EVT_LISTBOX, lambda e: setattr(s, 'col', 0))
         s.l.Append('Nelegat. Apasă Control L ca să te legi de Kronos.')
 
@@ -167,9 +174,9 @@ class PaginaEcran(wx.Panel):
 
     def tasta(s, e):
         k, c = e.GetKeyCode(), s.cadru
-        if e.GetModifiers() == wx.MOD_CONTROL and k in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
-            c.apasa('ENTER')
-        elif e.GetModifiers() not in (0, wx.MOD_SHIFT):
+        if c.tasta_orga(e):
+            return
+        if e.GetModifiers() not in (0, wx.MOD_SHIFT):
             e.Skip()
         elif k in (wx.WXK_LEFT, wx.WXK_RIGHT):
             n = s.l.GetSelection()
@@ -181,22 +188,6 @@ class PaginaEcran(wx.Panel):
             t = s.lucru()
             if t:
                 c.atinge(t.ax, t.ay)
-        elif k == wx.WXK_ESCAPE:
-            c.apasa('EXIT')
-        elif k in (wx.WXK_NUMPAD_ADD, wx.WXK_NUMPAD_SUBTRACT):
-            c.apasa('INC' if k == wx.WXK_NUMPAD_ADD else 'DEC')
-        elif wx.WXK_NUMPAD0 <= k <= wx.WXK_NUMPAD9:
-            c.apasa(str(k - wx.WXK_NUMPAD0))
-        else:
-            e.Skip()
-
-    def car(s, e):
-        k = e.GetUnicodeKey()
-        t = chr(k) if k else ''
-        if t and t in '0123456789':
-            s.cadru.apasa(t)
-        elif t in ('+', '=', '-'):
-            s.cadru.apasa('DEC' if t == '-' else 'INC')
         else:
             e.Skip()
 
@@ -270,15 +261,70 @@ class Cadru(wx.Frame):
     def _butoane(s):
         p = wx.Panel(s.nb)
         b = wx.BoxSizer(wx.VERTICAL)
-        b.Add(wx.StaticText(p, label='Butoanele de pe Kronos, Enter apasă:'), 0, wx.ALL, 4)
-        l = wx.ListBox(p, choices=[n for _, n in PANOU])
-        l.SetName('Butoanele de pe Kronos')
-        l.SetSelection(0)
-        l.Bind(wx.EVT_CHAR_HOOK, lambda e: s.apasa(PANOU[l.GetSelection()][0]) if e.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_SPACE, wx.WXK_NUMPAD_ENTER) and l.GetSelection() >= 0 else e.Skip())
-        b.Add(l, 1, wx.EXPAND | wx.ALL, 4)
+
+        def pune(c, L, et, cat):
+            """Enter apasă butonul ales; cifrele, plus, minus, Escape și Control Enter merg ca în fila Ecran."""
+            deschis = [False]
+
+            def tasta(e):
+                if deschis[0]:
+                    e.Skip()
+                elif s.tasta_orga(e):
+                    pass
+                elif e.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_SPACE, wx.WXK_NUMPAD_ENTER) and not e.HasAnyModifiers() and c.GetSelection() >= 0:
+                    s.apasa(L[c.GetSelection()][0])
+                else:
+                    e.Skip()
+            c.SetName(et)
+            c.SetSelection(0)
+            c.Bind(wx.EVT_CHAR_HOOK, tasta)
+            c.Bind(wx.EVT_CHAR, s.car_orga)
+            if isinstance(c, wx.ComboBox):
+                c.Bind(wx.EVT_COMBOBOX_DROPDOWN, lambda e: (deschis.__setitem__(0, True), e.Skip()))
+                c.Bind(wx.EVT_COMBOBOX_CLOSEUP, lambda e: (deschis.__setitem__(0, False), e.Skip()))
+            b.Add(c, cat, wx.EXPAND | wx.ALL, 4)
+            return c
+
+        def combo(et, L):
+            b.Add(wx.StaticText(p, label=et + ':'), 0, wx.LEFT | wx.TOP, 4)
+            return pune(wx.ComboBox(p, choices=[n for _, n in L], style=wx.CB_READONLY), L, et, 0)
+        s.c_banci = combo('Bănci', BANCI)
+        b.Add(wx.StaticText(p, label='Butoane:'), 0, wx.LEFT | wx.TOP, 4)
+        s.l_but = pune(wx.ListBox(p, choices=[n for _, n in PANOU]), PANOU, 'Butoane', 1)
+        s.c_control = combo('Butoanele de la potențiometre', CONTROL)
         p.SetSizer(b)
-        s.l_but = l
         return p
+
+    def tasta_orga(s, e):
+        """Tastele care apasă direct un buton de pe orgă, în Ecran și în Butoane. True dacă a fost una."""
+        k, m = e.GetKeyCode(), e.GetModifiers()
+        if k in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and m == wx.MOD_CONTROL:
+            s.apasa('ENTER')
+        elif m:
+            return False
+        elif k == wx.WXK_ESCAPE:
+            s.apasa('EXIT')
+        elif k in (wx.WXK_NUMPAD_ADD, wx.WXK_NUMPAD_SUBTRACT):
+            s.apasa('INC' if k == wx.WXK_NUMPAD_ADD else 'DEC')
+        elif k == wx.WXK_NUMPAD_DECIMAL:
+            s.apasa('PUNCT')
+        elif wx.WXK_NUMPAD0 <= k <= wx.WXK_NUMPAD9:
+            s.apasa(str(k - wx.WXK_NUMPAD0))
+        else:
+            return False
+        return True
+
+    def car_orga(s, e):
+        k = e.GetUnicodeKey()
+        t = chr(k) if k else ''
+        if t and t in '0123456789':
+            s.apasa(t)
+        elif t in ('+', '=', '-'):
+            s.apasa('DEC' if t == '-' else 'INC')
+        elif t in ('.', ','):
+            s.apasa('PUNCT')
+        else:
+            e.Skip()
 
     def _setari(s):
         p = wx.Panel(s.nb)
@@ -328,7 +374,7 @@ class Cadru(wx.Frame):
 
     def fila(s, i):
         s.nb.SetSelection(i)
-        (s.p.l, s.l_but, s.ajutor.l, s.c_nume)[i].SetFocus()
+        (s.p.l, s.c_banci, s.ajutor.l, s.c_nume)[i].SetFocus()
 
     def scrie(s, t):
         s.SetStatusText(t)
@@ -422,18 +468,22 @@ class Cadru(wx.Frame):
         s.asteapta = False
         s.spune(t)
 
-    def comanda(s, f):
+    fara_ecran = False      # butonul apăsat poate să nu schimbe nimic pe ecran
+
+    def comanda(s, f, fara_ecran=False):
         if not s.k:
             s.spune('Nu sunt legat de Kronos')
             return
-        s.actiune, s.asteapta = time.time(), True
+        s.actiune, s.asteapta, s.fara_ecran = time.time(), True, fara_ecran
         s.coada.put((s.k, f))
 
     def atinge(s, x, y):
         s.comanda(lambda k: k.atinge(x, y))
 
     def apasa(s, nume):
-        s.comanda(lambda k: k.buton(nume))
+        if s.k and nume in FARA_ECRAN and nume != 'TAP':        # la Tap Tempo vorba ar încurca ritmul
+            s.spune(NUME[nume] + ', apăsat')
+        s.comanda(lambda k: k.buton(nume), nume in FARA_ECRAN)
 
     # ------------------------------------------------------------------ ecranul
 
@@ -454,7 +504,8 @@ class Cadru(wx.Frame):
             threading.Thread(target=s._citeste, args=(s.k, img, s.img, s.fer, s.fundal, t - s.actiune < 4 and s.asteapta), daemon=True).start()
         elif s.asteapta and s.k.nr == s.nr and not s.lucreaza and t - s.actiune > 2.5 and s.coada.empty():
             s.asteapta = False
-            s.spune('Nu s-a schimbat nimic pe ecran')
+            if not s.fara_ecran:
+                s.spune('Nu s-a schimbat nimic pe ecran')
 
     def _citeste(s, k, img, vechi, fer, fundal, dupa):
         try:

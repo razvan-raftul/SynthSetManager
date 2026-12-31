@@ -130,6 +130,15 @@ def main(exe):
         T('{+}', 2.5); print('plus:', sb()); assert 'Tempo 121' in sb(), sb()
         T('^p', 1.5); T('{DOWN}{DOWN}{ENTER}', 3); print('ctrl p:', sb()); assert sb().startswith('PROGRAM P7:KARMA'), sb()
         T('{F3}', 3); print('f3:', sb()); assert sb().startswith('PROGRAM P0:Play'), sb()
+        T('^2', 1); c = viz('ComboBox'); print('butoane:', len(c), viz('ListBox')[0].item_texts())
+        N = [(x.element_info.control_type, x.element_info.name) for x in __import__('pywinauto').Desktop(backend='uia').window(handle=w.wrapper_object().handle).descendants() if x.element_info.control_type in ('ComboBox', 'List')]
+        print(N); assert any('Bănci' in n for _, n in N), N
+        K.log.clear(); T('{DOWN}'); T('{ENTER}', 1); assert K.log == ['BTN 25'], K.log
+        T('{END}'); T('{ENTER}', 1); assert K.log[1:] == ['BTN_DOWN 30', 'BTN_DOWN 37', 'BTN_UP 37', 'BTN_UP 30'], K.log
+        K.log.clear(); T('5', .5); T('{+}', .5); T('-', .5); T('.', .5); T('^{ENTER}', .5); T('{ESC}', .5); print(K.log); assert K.log == ['BTN 16', 'BTN 51', 'BTN 52', 'BTN 22', 'BTN 23', 'BTN 8'], K.log
+        T('{TAB}'); T('{HOME}{DOWN}{DOWN}{DOWN}{DOWN}'); K.log.clear(); T('{ENTER}', 1); print(sb(), K.log); assert K.log == ['BTN 43'] and 'apăsat' in sb(), (sb(), K.log)
+        K.log.clear(); T('7', .5); T('{TAB}'); T('{END}'); T('{ENTER}', 1); assert K.log == ['BTN 18', 'BTN 73'], K.log
+        T('{F3}', 3); T('^1', 1)
         T('^r', 2); r = [x.window_text() for x in app.windows() if x.is_visible()]; print('inapoi:', r); assert any('Synth Set Manager' in x for x in r) and 'Kronos Accessible Screen' not in r, r
         T('^r', 2.5); print('iar:', sb()); assert 'enabled. PROGRAM P0:Play' in sb(), sb()
         T('%{F4}', 2); assert p.poll() is None; r = [x.window_text() for x in app.windows() if x.is_visible()]; assert any('Synth Set Manager' in x for x in r), r

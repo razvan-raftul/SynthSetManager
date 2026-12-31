@@ -7,6 +7,13 @@ MODURI = {1: 'Set List', 2: 'Combination', 3: 'Program', 4: 'Sequencer', 5: 'Sam
 BUTOANE = dict(COMBI=1, PROGRAM=2, SEQUENCER=3, SAMPLING=4, GLOBAL=5, DISK=6, SETLIST=7, EXIT=8, HELP=9, COMPARE=10, MINUS=21, PUNCT=22,
                ENTER=23, INC=51, DEC=52, START=43, REC=42, LOCATE=41, TAP=44, RESET=75)
 BUTOANE.update({str(n): 11 + n for n in range(10)})
+BUTOANE.update(PAUSE=38, REW=39, FF=40, SREC=45, SSTART=46, KMODUL=47, KARMA=48, LATCH=49, DRUM=50, TIMBRE=53, AUDIO=54, EXT=55, RTKNOBS=56,
+               TONE=57, MIXKNOBS=74, SOLO=76, SW1=77, SW2=78)
+BUTOANE.update({'PLAY%d' % (n + 1): 58 + n for n in range(8)})
+BUTOANE.update({'SELECT%d' % (n + 1): 66 + n for n in range(8)})
+BUTOANE.update({'I' + x: 24 + n for n, x in enumerate('ABCDEFG')})
+BUTOANE.update({'U' + x: 31 + n for n, x in enumerate('ABCDEFG')})
+DUBLE = {'U' + x + x: ('I' + x, 'U' + x) for x in 'ABCDEFG'}           # U-AA…U-GG: ții I și apeși U
 
 
 def adrese():
@@ -185,7 +192,17 @@ class Kronos:
         s.cere('TOUCH %d %d' % (x, y))
 
     def buton(s, nume):
-        s.cere('BTN %d' % BUTOANE[nume])
+        if nume not in DUBLE:
+            s.cere('BTN %d' % BUTOANE[nume])
+            return
+        jos = []
+        try:
+            for x in DUBLE[nume]:
+                jos.insert(0, x)
+                s.cere('BTN_DOWN %d' % BUTOANE[x])
+        finally:
+            for x in jos:
+                s.cere('BTN_UP %d' % BUTOANE[x])
 
     def mod(s):
         m = re.search(r'MODE=(\d+)', s.cere('STATE'))
