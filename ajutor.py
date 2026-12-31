@@ -12,9 +12,10 @@ Synth Set Manager lucrează cu seturile de Kronos, Pa4, Pa3X și Pa5. Le deschiz
 Sus sunt filele mari: Control 1 Kronos, Control 2 Pa4 și Pa3X, Control 3 Pa5, Control 4 Ajutor, Control 5 Setări.
 Fiecare claviatură are taburile ei: Alt 1, Alt 2 și așa mai departe. Alt 0 e al zecelea.
 Control O deschide un set. Aplicația face singură o copie de lucru în Documente, Synth Set Manager. Setul de unde l-ai luat nu se atinge.
-În orice listă, F1 arată toate comenzile de acolo, cu tastele lor. Mergi cu săgețile și Enter o face pe cea aleasă.
+În orice listă, F1 deschide ajutorul ei: ce poți face acolo și cu ce taste. Escape te aduce înapoi în listă.
+Shift F10, sau tasta Aplicații, deschide comenzile listei, de exemplu șterge sau redenumește. Mergi cu săgețile și Enter o face pe cea aleasă.
 Scrii un număr într-o listă și sari la locul acela.
-Shift F1 deschide ajutorul pentru locul în care ești. În afara listelor merge și F1.
+Shift F1 deschide tot ajutorul, în tabul lui, la secțiunea locului în care ești.
 '''),
 ('salvare', 'Salvarea, anularea și căutarea', '''
 Ce schimbi stă în memorie până apeși Control S.
@@ -74,7 +75,7 @@ Dacă nu-l găsește: verifică să nu fie deschis alt program care folosește K
 ('k_trimite', 'Kronos: trimiți din set, fără Disk', '''
 Control Shift W trimite din setul deschis în Kronos: un sunet, o bancă, un set list sau toate programele și combi-urile.
 În Kronos Live aceeași tastă merge invers: aduce ce e în Kronos într-un set nou pe calculator.
-Te întreabă dacă trimite și sunetele pe care le folosesc. De obicei răspunzi da.
+Dacă trimiți un combi sau un set list, aplicația verifică singură dacă pe orgă sunt aceleași programe. Dacă sunt altfel, îți spune care și te întreabă dacă le trimite și pe ele. Dacă sunt la fel, nu întreabă nimic.
 Întâi face o copie cu ce era pe Kronos, apoi scrie, citește din nou și salvează.
 La sfârșit apare o fereastră care spune Trimis și salvat în Kronos. Atunci rămâne și după ce oprești orga, nu mai apeși Write.
 Dacă nu-ți place rezultatul, din meniul Kronos alegi Pune înapoi.
@@ -138,6 +139,16 @@ Programele EXi au două motoare în loc de oscilatoare, de exemplu AL-1 sau STR-
 La celelalte programe mut înseamnă volum 0. Dacă apeși iar M cât fereastra e deschisă, volumul revine.
 Atenție: dacă programul e folosit și în combi-uri, schimbarea se aude și acolo.
 Control Z anulează. Control S salvează.
+'''),
+('k_favorite', 'Kronos: Favorite și semnul de pe Backspace', '''
+La Favorite pui sloturile la care vrei să sari dintr-o tastă, oriunde ar fi în set.
+Pe un slot, un combi sau un program, Control D îl pune la Favorite. E și în comenzile listei, Shift F10. Apoi apeși tasta pe care o vrei, singură sau cu Control, Alt ori Shift.
+Dacă tasta e deja luată, îți spune la ce și te întreabă dacă o suprascrii sau renunți.
+De atunci, tasta aceea duce orga direct pe sunet, din orice tab de la Kronos. Fereastra aplicației trebuie să fie în față.
+Dacă îi dai o tastă pe care aplicația o folosea, favoritul câștigă.
+În tabul Favorite, Alt 0, Enter trece pe sunet, F2 schimbă tasta, Delete îl scoate, Control N adaugă ce cântă acum pe orgă.
+Dacă muți sunetul pe alt slot, favoritul îl găsește după nume.
+Semnul: prima dată, Backspace pune un semn pe sunetul care cântă. Apoi te plimbi prin alte sloturi, iar Backspace te întoarce mereu la semn. Shift Backspace mută semnul pe sunetul de acum. Semnul se uită când închizi aplicația.
 '''),
 ('k_global', 'Kronos: setările din Global ale setului', '''
 Tabul Global, Alt 8, arată setările generale salvate în set. Alegi grupa, apoi setarea.
@@ -253,9 +264,29 @@ Dacă s-a rupt legătura în mijlocul lucrului, oprește și pornește Kronos-ul
 ]
 
 # tabul -> secțiunea care îl explică (Shift+F1)
-TABURI = {'Set list-uri': 'k_set', 'Combi-uri': 'k_set', 'Programe': 'k_set', 'Sample-uri': 'sample', 'Adu din alt set': 'adu', 'Verificare': 'verificare', 'Ascultă': 'canta', 'Global': 'k_global', 'Compară': 'k_compara',
+TABURI = {'Set list-uri': 'k_set', 'Combi-uri': 'k_set', 'Programe': 'k_set', 'Sample-uri': 'sample', 'Adu din alt set': 'adu', 'Verificare': 'verificare', 'Ascultă': 'canta', 'Global': 'k_global', 'Compară': 'k_compara', 'Favorite': 'k_favorite',
           'Performance-uri': 'pa4', 'Style-uri': 'pa4', 'Sunete': 'pa4', 'Pad-uri': 'pa4', 'STS-uri': 'sts', 'Schimbă ritmul': 'ritm',
           'Set List-uri': 'pa5', 'Matrix': 'pa5', 'Preferate': 'pa5', 'Foldere': 'pa5'}
+
+
+def ajutorul_listei(s, lista, taste):
+    """F1: ajutorul listei în care ești, într-o fereastră. Întâi tastele listei, apoi explicațiile locului."""
+    sec = getattr(s, 'sec', None)
+    cheie = getattr(s, 'sectiune_ajutor', None)
+    if not cheie and sec:
+        k = next((k for k, p in enumerate(sec.pagini) if p is s), None)
+        cheie = TABURI.get(sec.nb.GetPageText(k)) if k is not None else None
+    T = ['%s: %s.' % (spus(sc), t.rstrip('…')) for t, sc in taste if sc]
+    x = next((x for x in SECTIUNI if x[0] == cheie), None)
+    t = (['Tastele din lista %s:' % lista] + T + [''] if T else []) + ([x[1], x[2].strip()] if x else [])
+    d = Fereastra(s, 'Ajutor, ' + lista, (640, 520))
+    c = wx.TextCtrl(d, value='\n'.join(t) or 'Nu am încă ajutor pentru lista aceasta.', style=wx.TE_MULTILINE | wx.TE_READONLY)
+    c.SetName('Ajutor')
+    d.b.Add(c, 1, wx.EXPAND | wx.ALL, 6)
+    d.butoane(('Închide', None))
+    c.SetInsertionPoint(0)
+    c.SetFocus()
+    d.arata()
 
 
 def spus(t):
@@ -277,7 +308,7 @@ def taste_generale(cadru):
 
 
 def taste_sectiune(sec):
-    out = ['Alt cu cifra tabului îl deschide. Tastele merg când ești în lista lor. F1 într-o listă îi arată comenzile.', '']
+    out = ['Alt cu cifra tabului îl deschide. Tastele merg când ești în lista lor. F1 într-o listă îi deschide ajutorul, Shift F10 comenzile.', '']
     for k, p in enumerate(sec.pagini):
         out.append('Tabul %s, Alt %d' % (sec.nb.GetPageText(k), (k + 1) % 10))
         for lista, L in getattr(p, 'toate_comenzile', []):

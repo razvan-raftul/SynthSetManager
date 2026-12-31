@@ -63,6 +63,7 @@ class Timbre(Fereastra):
         s.randuri(0)
         s.l.SetFocus()
 
+    sectiune_ajutor = 'k_timbre'
     comenzi, cu_f1, sigur, _tasta = Pagina.comenzi, Pagina.cu_f1, Pagina.sigur, Pagina._tasta
 
     def _litera(s, e):

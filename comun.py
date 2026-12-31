@@ -580,12 +580,15 @@ class Pagina(wx.Panel):
             s.PopupMenu(m, s.ScreenToClient(lista.ClientToScreen((10, 10))))
             m.Destroy()
         lista.Bind(wx.EVT_CONTEXT_MENU, meniu)
-        s.cu_f1(lista, meniu)
+        s.cu_f1(lista, meniu, [x[:2] for x in L])
 
-    def cu_f1(s, lista, meniu):
-        """F1 într-o listă deschide comenzile ei, ca tasta Aplicații (multe laptopuri nu o au)."""
-        lista.meniu_comenzi = meniu
-        s.taste.setdefault(lista, {})[(0, wx.WXK_F1)] = lambda: wx.CallAfter(meniu)
+    def cu_f1(s, lista, meniu, taste=()):
+        """F1 într-o listă deschide ajutorul ei; comenzile sunt pe tasta Aplicații sau Shift+F10."""
+        def f1():
+            import ajutor
+            ajutor.ajutorul_listei(s, lista.GetName(), taste)
+        lista.meniu_comenzi, lista.ajutor_lista = meniu, f1
+        s.taste.setdefault(lista, {})[(0, wx.WXK_F1)] = lambda: wx.CallAfter(f1)
 
     def sigur(s, f, focus=None):
         if not s.ed:
@@ -600,6 +603,9 @@ class Pagina(wx.Panel):
         s.GetTopLevelParent().titlu()
 
     def _tasta(s, e):
+        fav = getattr(s.GetTopLevelParent(), 'favorit_pe', None)      # tasta unui favorit câștigă în fața comenzilor din listă
+        if fav and fav(e):
+            return
         t = s.taste.get(wx.Window.FindFocus(), {})
         c = e.GetKeyCode()
         c = {wx.WXK_NUMPAD_ENTER: wx.WXK_RETURN, wx.WXK_NUMPAD_DELETE: wx.WXK_DELETE}.get(c, c)

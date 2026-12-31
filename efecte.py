@@ -175,6 +175,7 @@ class Efecte(Fereastra):
         else:
             s.le.SetFocus()
 
+    sectiune_ajutor = 'k_efecte'
     comenzi, cu_f1, sigur, _tasta = Pagina.comenzi, Pagina.cu_f1, Pagina.sigur, Pagina._tasta
 
     def _litera(s, e):

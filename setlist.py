@@ -31,6 +31,7 @@ class SetListuri(Pagina):
                         ('Golește', 'Delete', (0, wx.WXK_DELETE), s.goleste_sel),
                         ('Scoate și strânge', 'Shift+Delete', (S, wx.WXK_DELETE), s.scoate),
                         ('Timbrele combi-ului sau oscilatoarele programului din slot', 'Ctrl+T', (C, ord('T')), s.timbre),
+                        ('Pune la Favorite…', 'Ctrl+D', (C, ord('D')), s.favorit),
                         ('Du-te la sunet', 'Ctrl+G', (C, ord('G')), s.du_te),
                         ('Spune din ce bancă e (de două ori: combi sau program)', 'F3', (0, wx.WXK_F3), s.f3),
                         ('Spune volumul', 'F4', (0, wx.WXK_F4), s.f4),
@@ -207,6 +208,9 @@ class SetListuri(Pagina):
         if nv != vol:
             s.ed.volum(s.L, [i], nv)
         s.schimbat(i)
+
+    def favorit(s):
+        s.sec.cadru.favorit_nou(s, ('lista', s.L, s.pline()[0]))
 
     def timbre(s):
         v = s.sunet_ales()

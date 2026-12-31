@@ -188,13 +188,20 @@ def proba_live(exe, d):
         T('m', .7); print('m:', sb()); assert 'Mut' in sb() or 'Cu sunet' in sb(), sb()
         T('+{RIGHT}', .5); print('shift dreapta:', sb()); assert 'Plus 1' in sb(), sb()
         from pywinauto import findwindows
-        T('{F1}', 1); M = findwindows.find_windows(class_name='#32768'); print('meniu F1:', len(M)); assert M; T('{ESC}', .5)
+        T('{F1}', 1.5); M = findwindows.find_windows(title='Ajutor, Timbre'); print('F1 ajutor:', len(M)); assert M; T('{ESC}', .7)
+        T('+{F10}', 1); M = findwindows.find_windows(class_name='#32768'); print('meniu Shift F10:', len(M)); assert M; T('{ESC}', .5)
         for _ in range(3): T('^z', .5)
         print('anulat:', sb()); assert 'Anulat' in sb(); T('{ESC}', 1); print(titlu()); assert 'nesalvat' not in titlu(), titlu()
         c.set_focus(); T('{HOME}', 1); T('{F8}', 1.5); dl = Application(backend='win32').connect(process=p.pid).window(title_re='Efectele din .*'); print('efecte:', dl.window_text(), [x.window_text() for x in dl.descendants(class_name='Static')])
         x = dl.descendants(class_name='ListBox')[1]; x.set_focus(); T('{HOME}', .5); T('{RIGHT}', .7); print('efecte dreapta:', x.item_texts()[0], '|', sb()); assert 'Master 1, 5' in sb(), sb()
         T('^z', .7); T('{ESC}', 1); assert 'nesalvat' not in titlu(), titlu()
         T('%1', 1)
+        # Favorite: Control+D si tasta F9, apoi F9 din alt tab; Backspace pune semnul
+        l = viz('ListBox')[1]; l.set_focus(); T('{HOME}', .5); T('{DOWN}', .7); T('^d', 1.5); T('{F9}', 1.5); print('favorit:', sb()); assert 'e la Favorite, pe F9' in sb(), sb()
+        T('{BACKSPACE}', .7); print('semn:', sb()); assert 'Semn pus' in sb(), sb()
+        T('{HOME}', 1); T('%2', 1); T('{F9}', 1.5); l = viz('ListBox')[1]; print('sarit la:', l.selected_indices()); assert list(l.selected_indices()) == [1]
+        T('{HOME}', 1); T('{BACKSPACE}', 1); assert list(viz('ListBox')[1].selected_indices()) == [1]
+        T('%0', 1); print('tab favorite:', viz('ListBox')[0].item_texts()); assert viz('ListBox')[0].item_texts()[0].startswith('F9: '); T('%1', 1)
         # Control+Shift+W in Kronos Live merge invers: cere numele setului nou de pe calculator
         T('^+w', 1.5); dl = Application(backend='win32').connect(process=p.pid).window(class_name='#32770'); R = [x.window_text() for x in dl.descendants(class_name='Static')]; print('live, ctrl shift w:', R)
         assert any('Din Kronos în calculator' in x for x in R), R; T('{ESC}', 1)

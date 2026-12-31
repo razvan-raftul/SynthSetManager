@@ -85,6 +85,7 @@ class Oscilatoare(Fereastra):
         s.leaga()
         s.l.SetFocus()
 
+    sectiune_ajutor = 'k_osc'
     comenzi, cu_f1, sigur, _tasta, _litera, titlu = Pagina.comenzi, Pagina.cu_f1, Pagina.sigur, Pagina._tasta, Timbre._litera, Timbre.titlu
     arata_timbre = Timbre.arata
     t, istoric = Timbre.t, Timbre.istoric

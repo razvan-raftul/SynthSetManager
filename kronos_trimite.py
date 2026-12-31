@@ -235,6 +235,18 @@ def trimite(k, CE, folder_copii, progres=lambda p: None, oprire=None):
     return n, len(CE) - n
 
 
+def altfel(k, ed, L, progres=lambda p: None, oprire=None):
+    """Care din locurile L sunt pe Kronos altfel decât în set. Doar citește."""
+    out = []
+    for i, x in enumerate(L):
+        if oprire and oprire.get('da'):
+            raise ValueError('Oprit. Pe Kronos nu s-a schimbat nimic.')
+        if citeste(k, *x)[1] != corp(ed, *x):
+            out.append(x)
+        progres(100 * (i + 1) // len(L))
+    return out
+
+
 def ultima_copie(folder):
     L = sorted(glob.glob(os.path.join(glob.escape(folder), '*.syx')))
     return L[-1] if L else None

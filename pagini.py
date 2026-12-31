@@ -29,6 +29,7 @@ class Banci(Pagina):
         if tip in ('combi', 'prog', 'sunet', 'pad'):
             L.append(('Unde e folosit', 'Ctrl+U', (C, ord('U')), s.unde))
         if tip in ('combi', 'prog') and sec.fel == 'kronos':
+            L.append(('Pune la Favorite…', 'Ctrl+D', (C, ord('D')), lambda: s.sec.cadru.favorit_nou(s, (s.tip, s.banca, s.alese()[0]))))
             L.append(('Spune în ce set list și pe ce slot e pus', 'F3', (0, wx.WXK_F3), s.f3))
         if tip == 'combi' and sec.fel == 'kronos':
             L.append(('Combi nou din programe…', 'Ctrl+N', (C, ord('N')), s.combi_nou))

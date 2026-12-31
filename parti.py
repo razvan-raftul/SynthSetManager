@@ -118,7 +118,7 @@ class Parti(Pagina):
             s.PopupMenu(m, s.ScreenToClient(lista.ClientToScreen((10, 10))))
             m.Destroy()
         lista.Bind(wx.EVT_CONTEXT_MENU, meniu)
-        s.cu_f1(lista, meniu)
+        s.cu_f1(lista, meniu, [x[:2] for x in L])
 
     # ------------------------------------------------------------------ listele
     def goleste(s):

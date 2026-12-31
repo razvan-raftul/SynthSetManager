@@ -8,6 +8,8 @@ from pagini5 import Adu5, Butoane, SetListuri5, Verificare5
 from setlist import SetListuri
 from kronos_global import Global
 from compara import Compara
+from favorite import Favorite
+import favorite
 from sts import Sts
 from foldere import Foldere5
 from asculta import Asculta
@@ -87,6 +89,7 @@ class Sectiune(wx.Panel):
         if fel == 'kronos':
             P.append(('Global', lambda: Global(s.nb, s)))
             P.append(('Compară', lambda: Compara(s.nb, s)))
+            P.append(('Favorite', lambda: Favorite(s.nb, s)))
         if fel != 'kronos':
             P.append(('Schimbă ritmul', lambda: (Parti if fel == 'pa5' else Parti4)(s.nb, s)))
         for n, f in P:
@@ -624,6 +627,7 @@ class Cadru(wx.Frame):
         s.nb.SetSelection(SETARI['tab'] if SETARI['tab'] in range(len(FELURI)) else 0)
         s.nb.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, lambda e: (e.Skip(), e.GetEventObject() is s.nb and wx.CallAfter(s.arata)))
         s.Bind(wx.EVT_CLOSE, s.inchide)
+        s.Bind(wx.EVT_CHAR_HOOK, s._tasta_rapida)
 
         s.ceas = wx.Timer(s)
         s.Bind(wx.EVT_TIMER, lambda e: s.actualizari(False), s.ceas)
@@ -659,7 +663,7 @@ class Cadru(wx.Frame):
                        (None, None), ('&Caută în set sau în ajutor…\tCtrl+F', lambda: s.sec().cauta() if s.sec() else s.ajutor.cauta() if s.nb.GetCurrentPage() is s.ajutor else None),
                        ('Caută &peste tot, și în sample-uri…\tCtrl+Shift+F', lambda: s.sec() and s.sec().cauta(True))])
         m('&Taburi', [('%s\tCtrl+%d' % (n, k + 1), lambda k=k: s.tab(k)) for k, n in enumerate([n for _, n in FELURI] + ['Ajutor', 'Setări'])])
-        m('A&jutor', [('Comenzile din lista în care ești\tF1', s.f1), ('Ajutor pentru locul în care ești\tShift+F1', s.arata_ajutor)])
+        m('A&jutor', [('Ajutor pentru lista în care ești\tF1', s.f1), ('Tot ajutorul\tShift+F1', s.arata_ajutor)])
         s.SetMenuBar(mb)
         # Alt+1, Alt+2… = taburile din secțiune; Alt+0 = al zecelea
         A_ = []
@@ -779,8 +783,8 @@ class Cadru(wx.Frame):
 
     def f1(s):
         w = wx.Window.FindFocus()
-        if hasattr(w, 'meniu_comenzi'):
-            w.meniu_comenzi()
+        if hasattr(w, 'ajutor_lista'):
+            w.ajutor_lista()
         else:
             s.arata_ajutor()
 
@@ -791,6 +795,105 @@ class Cadru(wx.Frame):
             cheie = 'live'
         s.nb.SetSelection(len(FELURI))
         s.ajutor.du_te(cheie)
+
+    # --- favorite și semnul de pe Backspace
+    acum = None         # (tip, banca, nr) al sunetului pe care e Kronos-ul, din orgă sau din aplicație
+    semn = None         # dict(nume, loc)
+
+    def _pot_taste(s):
+        x, w = s.sectiuni[0], wx.Window.FindFocus()
+        return s.sec() is x and x.ed and not (isinstance(w, wx.SpinCtrl) or isinstance(w, wx.TextCtrl) and w.IsEditable())
+
+    def favorit_pe(s, e):
+        """Tasta unui favorit: trece pe el și întoarce True."""
+        k = e.GetModifiers() & (wx.MOD_ALT | wx.MOD_CONTROL | wx.MOD_SHIFT), e.GetKeyCode()
+        f = next((f for f in SETARI.get('favorite', []) if f['tasta'] and tuple(f['tasta']) == k), None)
+        if not f or not s._pot_taste():
+            return False
+        try:
+            s.la_favorit(f)
+        except Exception as x:
+            eroare(s, x)
+        return True
+
+    def _tasta_rapida(s, e):
+        k = e.GetModifiers() & (wx.MOD_ALT | wx.MOD_CONTROL | wx.MOD_SHIFT), e.GetKeyCode()
+        if s.favorit_pe(e):
+            return
+        if not s._pot_taste():
+            return e.Skip()
+        try:
+            if k == (0, wx.WXK_BACK):
+                s.la_semn()
+            elif k == (wx.MOD_SHIFT, wx.WXK_BACK):
+                s.pune_semn()
+            else:
+                e.Skip()
+        except Exception as x:
+            eroare(s, x)
+
+    def ce_face_tasta(s, k):
+        """Ce comandă din aplicație are tasta asta, sau None."""
+        n = favorite.nume_tasta(k).lower()
+        if k[1] == wx.WXK_BACK and k[0] in (0, wx.MOD_SHIFT):
+            return 'semnul la care te întorci'
+        mb = s.GetMenuBar()
+        for m in range(mb.GetMenuCount()):
+            for it in mb.GetMenu(m).GetMenuItems():
+                t = it.GetItemLabel().replace('&', '').split('\t')
+                if len(t) > 1 and t[1].lower() == n:
+                    return t[0].rstrip('…')
+        x = s.sectiuni[0]
+        for i, p in enumerate(x.pagini):
+            if k == (wx.MOD_ALT, ord('0') + (i + 1) % 10) and i < 10:
+                return 'tabul ' + x.nb.GetPageText(i)
+            for lista, T in p.taste.items():
+                if k in T:
+                    L = next((L for nl, L in getattr(p, 'toate_comenzile', []) if nl == lista.GetName()), [])
+                    return next((t.rstrip('…') for t, sc in L if sc.lower() == n), 'o comandă') + ', în ' + x.nb.GetPageText(i)
+        return None
+
+    def sari_la(s, v, nume):
+        """Orga trece pe loc, iar cursorul după ea."""
+        ed = s.ed_kronos()
+        if not s.cauta_kronos():
+            raise ValueError('Nu găsesc Kronos-ul. Verifică cablul USB și că e pornit.')
+        s._urmez = None
+        s.la_kronos(*v, ed.slot_tinta(*v[1:])) if v[0] == 'lista' else s.la_kronos(*v)
+        if not s.urmeaza(*v):
+            spune(nume)
+
+    def la_favorit(s, f):
+        v = favorite.gaseste(s.ed_kronos(), f)
+        if not v:
+            raise ValueError('%s nu e în setul deschis.' % f['nume'])
+        s.sari_la(v, f['nume'])
+
+    def pune_semn(s):
+        ed = s.ed_kronos()
+        v = s.acum
+        if not v:
+            p = s.sectiuni[0].nb.GetCurrentPage()
+            v = ('lista', p.L, p.foc()) if isinstance(p, SetListuri) else p.sunet_ales() if hasattr(p, 'sunet_ales') else None
+        nume = v and favorite.eticheta_sunet(ed, v)
+        if not nume:
+            raise ValueError('Nu știu ce cântă acum. Alege o dată sunetul pe orgă sau în aplicație.')
+        s.semn = dict(nume=nume, loc=list(v))
+        spune('Semn pus pe ' + nume)
+
+    def la_semn(s):
+        """Prima apăsare pune semnul, următoarele te întorc la el."""
+        if not s.semn:
+            return s.pune_semn()
+        v = favorite.gaseste(s.ed_kronos(), s.semn)
+        if not v:
+            raise ValueError('%s, unde era semnul, nu e în setul deschis. Shift+Backspace pune semnul în altă parte.' % s.semn['nume'])
+        if v == s.acum:
+            return spune('Ești pe semn, ' + s.semn['nume'])
+        s.sari_la(v, s.semn['nume'])
+
+    def favorit_nou(s, parinte, v):
+        favorite.pune(parinte, s, s.ed_kronos(), v)
 
     def ed_kronos(s):
         return s.sectiuni[0].ed
@@ -970,6 +1073,9 @@ class Cadru(wx.Frame):
                 O.append(('Doar %s' % ed.nume(p.tip, p.banca, L[0]) if len(L) == 1 else 'Cele %d sunete alese' % len(L), [(p.tip, p.banca, i) for i in L]))
             O.append(('Toată banca %s de %s' % (p.banca.replace('-', ''), 'combi-uri' if p.tip == 'combi' else 'programe'), tot(p.tip, p.banca)))
         elif isinstance(p, SetListuri) and p.L >= 0:
+            t = p.sunet_ales()
+            if t and not ed.e_gol(*t):
+                O.append(('Doar %s' % ed.nume(*t), [t]))
             O.append(('Set list-ul %03d, %s' % (p.L, ed.lista_nume(p.L) or 'fără nume'), [('lista', '', p.L)]))
         O.append(('Toate programele și combi-urile din set', [x for t, B in (('prog', ed.p.prog_banks()), ('combi', ed.p.combi_banks())) for b in B for x in tot(t, b)]))
         O.append(('Tot setul: programe, combi-uri și set list-uri', O[-1][1] + [('lista', '', L) for L in range(min(128, ed.nr_liste))]))
@@ -983,14 +1089,27 @@ class Cadru(wx.Frame):
         if not k:
             return
         L = O[i][1]
-        T = kt.cu_ce_foloseste(ed, L)
-        if len(T) > len(L):
-            r = intreaba(s, 'Trimit și sunetele pe care le folosesc? Sunt încă %s.' % kt.spus([x for x in T if x not in set(L)]), 'Da, cu tot', 'Doar ce am ales', True)
-            if r is None:
-                return
-            L = T if r else L
+        are = set(L)
+        P = [x for x in kt.cu_ce_foloseste(ed, L) if x not in are]
+        la_fel = ''
+        if P:               # aplicația se uită singură dacă pe orgă sunt aceleași
+            try:
+                op = {}
+                dif = lucreaza(s, 'Verific sunetele de care are nevoie', lambda pr: kt.altfel(k, ed, P, pr, op), op)
+            except ValueError as e:
+                return eroare(s, e)
+            if not dif:
+                la_fel = ' Sunetele pe care le folosesc sunt deja la fel pe orgă.'
+            else:
+                N = [ed.nume(*x) for x in dif]
+                r = intreaba(s, 'Am verificat: pe orgă, din cele %d sunete folosite, %d sunt altfel: %s. Le trimit și pe ele?'
+                             % (len(P), len(N), ', '.join(N[:5]) + (' și încă %d' % (len(N) - 5) if len(N) > 5 else '')) if len(P) > 1 else
+                             'Am verificat: sunetul folosit, %s, e altfel pe orgă. Îl trimit și pe el?' % N[0], 'Trimite și pe ele' if len(N) > 1 else 'Trimite și pe el', 'Doar ce am ales', True)
+                if r is None:
+                    return
+                L = L + dif if r else L
         midi = ' Legăturile MIDI și protecția memoriei rămân cum sunt pe orgă.' if L[-1][0] == 'global' else ''
-        if not intreaba(s, 'Scriu în Kronos %s? Ce e acum în locurile acelea se înlocuiește.%s Fac întâi o copie.' % (kt.spus(L), midi), 'Trimite', 'Renunță'):
+        if not intreaba(s, 'Scriu în Kronos %s?%s Ce e acum în locurile acelea se înlocuiește.%s Fac întâi o copie.' % (kt.spus(L), la_fel, midi), 'Trimite', 'Renunță'):
             return
         s._trimit(k, [x + (kt.corp(ed, *x),) for x in L], 'Trimis și salvat în Kronos')
 
@@ -1019,6 +1138,7 @@ class Cadru(wx.Frame):
         if s._urmez:
             return
         if s.cauta_kronos():
+            s.acum = tip, banca, nr
             try:
                 if s.kronos.trimite_slot(banca, nr, tinta) if tip == 'lista' else s.kronos.trimite(tip, banca, nr):
                     s.bip()
@@ -1030,6 +1150,7 @@ class Cadru(wx.Frame):
                 spune('Kronos-ul nu mai răspunde, l-am dezlegat')
 
     def de_pe_kronos(s, tip, banca, nr):
+        s.acum = tip, banca, nr
         try:
             citit = s.urmeaza(tip, banca, nr)
         except Exception:
