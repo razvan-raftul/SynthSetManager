@@ -19,6 +19,7 @@ TASTE = [('Editează timbrul…', 'Enter', (0, wx.WXK_RETURN), 'editeaza'),
          ('O octavă mai sus', 'Ctrl+Shift+Dreapta', (C | S, wx.WXK_RIGHT), lambda s: s.transpune(12)),
          ('O octavă mai jos', 'Ctrl+Shift+Stânga', (C | S, wx.WXK_LEFT), lambda s: s.transpune(-12)),
          ('Efectele timbrului…', 'E', (0, ord('E')), 'efecte'),
+         ('Oscilatoarele programului', 'Ctrl+T', (C, ord('T')), 'oscilatoare'),
          ('Alt program…', 'P', (0, ord('P')), 'alt'),
          ('Oprit sau pornit', 'O', (0, ord('O')), 'oprit'),
          ('Mută în sus', 'Alt+Sus', (A, wx.WXK_UP), lambda s: s.pas(-1)),
@@ -243,6 +244,18 @@ class Timbre(Fereastra):
         s.solo = None
         s.suna()
         Efecte(s, s.cadru, s.ed, ('combi',) + s.loc, timbru=s.t).arata()
+        s.trimis = s.octeti()
+        s.cadru.set_schimbat()
+
+    def oscilatoare(s):
+        from oscilatoare import Oscilatoare
+        v = s.val()
+        b = kl.ID_PB.get(v['banca'])
+        if b not in s.ed.p.pidx or s.ed.e_gol('prog', b, v['program']):
+            raise ValueError('Programul nu e în set.')
+        s.solo = None
+        s.suna()
+        Oscilatoare(s, s.cadru, s.ed, b, v['program']).arata()
         s.trimis = s.octeti()
         s.cadru.set_schimbat()
 

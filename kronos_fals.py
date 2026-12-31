@@ -115,6 +115,18 @@ class Kronos(kronos_midi.Kronos):
                     efecte.pune_pornit(B, m[6], v) if m[8] == 0 else efecte.pune_intensitate(B, m[6], v - (1 << 21) if v >> 20 else v)
                 else:
                     B[h + m[8] - 1 if m[8] < 9 else efecte.INTOARCERE[m[6]]] = v
+            elif s.canta and s.canta[0] == 'prog' and s.pe == 2 and m[5] in (0, 9, 10, 11, 12):       # oscilatoarele
+                import oscilatoare as osc
+                exi = s.e.p.is_exi_bank(s.canta[1])
+                K = osc.EXI if exi else osc.HD1
+                v = m[10] << 14 | m[11] << 7 | m[12]
+                if m[5] == 0 and m[8] == 0:
+                    s.tampon[kl.OSCMODE] = s.tampon[kl.OSCMODE] & ~7 & 255 | v
+                else:
+                    soc, n = (None, m[9]) if m[5] == 0 else (m[6], m[5] - (11 if exi else 9))
+                    k = next((k for k, x in K.items() if x[4] == (soc, m[8])), None)
+                    if k and n in (0, 1):
+                        osc.pune(s.tampon, K, k, n, v - (1 << 21) if v >> 20 else v)
             elif m[5] == 4 and s.pe == 0 and s.canta and s.canta[0] == 'combi':        # parametrii timbrelor
                 import kronos_edit as ke
                 v = m[10] << 14 | m[11] << 7 | m[12]

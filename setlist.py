@@ -30,7 +30,7 @@ class SetListuri(Pagina):
                         ('Volum…', '', None, s.volum),
                         ('Golește', 'Delete', (0, wx.WXK_DELETE), s.goleste_sel),
                         ('Scoate și strânge', 'Shift+Delete', (S, wx.WXK_DELETE), s.scoate),
-                        ('Timbrele combi-ului din slot', 'Ctrl+T', (C, ord('T')), s.timbre),
+                        ('Timbrele combi-ului sau oscilatoarele programului din slot', 'Ctrl+T', (C, ord('T')), s.timbre),
                         ('Du-te la sunet', 'Ctrl+G', (C, ord('G')), s.du_te),
                         ('Spune din ce bancă e (de două ori: combi sau program)', 'F3', (0, wx.WXK_F3), s.f3),
                         ('Spune volumul', 'F4', (0, wx.WXK_F4), s.f4),
@@ -88,6 +88,18 @@ class SetListuri(Pagina):
         s.pune_sloturi(i)
         s.l.SetFocus()
         s.spre_kronos(i)
+
+    def urmeaza(s, L, i):
+        """Cursorul merge pe slotul ales pe orgă. True dacă s-a mișcat."""
+        s.arata()
+        mutat = L != s.L or s.foc() != i
+        if L != s.L:
+            s.L = L
+            s.a.alege([L], L)
+            s.pune_sloturi(i)
+        elif mutat:
+            s.l.alege([i], i)
+        return mutat
 
     def pune_sloturi(s, focus=None, sel=None):
         s.R = s.ed.sloturi(s.L)
@@ -198,10 +210,11 @@ class SetListuri(Pagina):
 
     def timbre(s):
         v = s.sunet_ales()
-        if not v or v[0] != 'combi':
-            raise ValueError('Slotul e gol.' if s.ed.slot_gol(s.L, s.foc()) else 'În slot e un program, nu un combi.')
+        if not v or s.ed.e_gol(*v):
+            raise ValueError('Slotul e gol.')
+        from oscilatoare import Oscilatoare
         from timbre import Timbre
-        Timbre(s, s.sec.cadru, s.ed, *v[1:]).arata()
+        (Timbre if v[0] == 'combi' else Oscilatoare)(s, s.sec.cadru, s.ed, *v[1:]).arata()
         s.sec.arata()
 
     def f3(s):

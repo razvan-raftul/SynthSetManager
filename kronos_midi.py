@@ -146,6 +146,12 @@ class Kronos:
             for typ, soc, pid, v in L:
                 s.param(typ, soc, 0, pid, 0, v)
 
+    def parametri_idx(s, L):
+        """[(TYP, SOC, PID, index, valoarea)] pentru ce cântă acum."""
+        with s._lacat:
+            for typ, soc, pid, idx, v in L:
+                s.param(typ, soc, 0, pid, idx, v)
+
     def timbru_param(s, t, L):
         """Parametrii unui timbru din combi-ul care cântă: [(PID, valoarea)]. Se aud pe loc, fără să taie notele ținute."""
         with s._lacat:

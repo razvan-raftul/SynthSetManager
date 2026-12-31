@@ -30,6 +30,8 @@ class Banci(Pagina):
             L.append(('Unde e folosit', 'Ctrl+U', (C, ord('U')), s.unde))
         if tip in ('combi', 'prog') and sec.fel == 'kronos':
             L.append(('Spune în ce set list și pe ce slot e pus', 'F3', (0, wx.WXK_F3), s.f3))
+        if tip == 'prog' and sec.fel == 'kronos':
+            L.append(('Oscilatoarele programului', 'Ctrl+T', (C, ord('T')), s.oscilatoare))
         L += [('Mută în sus', 'Alt+Sus', (A, wx.WXK_UP), lambda: s.pas(-1)),
               ('Mută în jos', 'Alt+Jos', (A, wx.WXK_DOWN), lambda: s.pas(1)),
               ('Mută la…', 'Ctrl+M', (C, ord('M')), s.muta_la),
@@ -105,6 +107,18 @@ class Banci(Pagina):
                 s.ch.SetString(i, t)
         s.ch.SetSelection(k)
         s.incarca(focus, sel)
+
+    def urmeaza(s, b, i):
+        """Cursorul merge pe sunetul ales pe orgă. True dacă s-a mișcat."""
+        s.arata()
+        k = s.B.index(b)
+        mutat = k != s.ch.GetSelection() or s.l.GetFocusedItem() != i
+        if k != s.ch.GetSelection():
+            s.ch.SetSelection(k)
+            s.incarca(i)
+        elif mutat:
+            s.l.alege([i], i)
+        return mutat
 
     def du_te(s, b, i):
         s.arata()
@@ -238,6 +252,14 @@ class Banci(Pagina):
         L = s.ed.sunete_de(s.tip, s.banca, i)
         arata_lista(s, 'Sunetele user din ' + s.ed.nume(s.tip, s.banca, i),
                     ['%s %s' % (s.ed.poz(*k), s.ed.nume('sunet', *k) or 'gol') for k in L], 'Niciun sunet user.')
+
+    def oscilatoare(s):
+        i = s.alese()[0]
+        if s.ed.e_gol('prog', s.banca, i):
+            raise ValueError('Locul e gol.')
+        from oscilatoare import Oscilatoare
+        Oscilatoare(s, s.sec.cadru, s.ed, s.banca, i).arata()
+        s.schimbat(i)
 
     def detalii(s):
         i = s.alese()[0]

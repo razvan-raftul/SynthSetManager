@@ -56,6 +56,8 @@ Adu din alt set merge dacă sample-urile sunetului sunt deja încărcate în Kro
 ('k_cablu', 'Kronos: cum îl legi cu cablul', '''
 Folosești un cablu USB ca la imprimantă. Capătul pătrat intră în Kronos, celălalt în laptop. Kronos-ul trebuie să fie pornit.
 Aplicația îl găsește singură. Cât e legat, săgețile din liste trec Kronos-ul pe sunetul ales. În Set list-uri, orga trece în modul Set List, pe același set list și slot. În Combi-uri și Programe trece în modul acela. Când schimbi sunetul sau slotul pe Kronos, aplicația îi spune numele. Control Shift K oprește sau pornește vorba asta.
+Cursorul merge și el după orgă: când schimbi acolo combi-ul, programul sau slotul, aplicația trece pe același loc, cu tot cu tabul potrivit. Merge când ești în Set list-uri, Combi-uri sau Programe. Control Shift U oprește sau pornește urmărirea.
+Locul e cel din setul deschis, deci deschide același set ca pe orgă, sau Kronos Live.
 Pe Kronos, în Global, pagina MIDI, trebuie bifate Enable Program Change, Bank Change, Combination Change și Enable Exclusive. Le salvezi din meniul paginii, cu Write Global Setting.
 Canalul din Global trebuie să fie același cu cel din Setările aplicației. De obicei e 1.
 Dacă nu-l găsește: verifică să nu fie deschis alt program care folosește Kronos-ul, scoate și pune cablul, apoi apasă din nou.
@@ -113,6 +115,19 @@ Coma se oprește când schimbi sunetul: și când te întorci e tot oprită.
 La ultimele două, coma e doar pentru cântat, nu se scrie nicăieri. Un sunet salvat deja cu comă o păstrează pe a lui.
 Fereastra lucrează pe sunetul care cântă acum pe Kronos. Dacă schimbi slotul pe orgă cât e deschisă, trece și ea pe sunetul nou.
 Escape închide fereastra.
+'''),
+('k_osc', 'Kronos: oscilatoarele unui program', '''
+Un program poate avea două oscilatoare, adică două sunete care cântă împreună.
+Control T pe un program le deschide, din Set list-uri, din Programe sau dintr-un timbru al unui combi. F7 deschide ce cântă acum pe Kronos: timbrele la un combi, oscilatoarele la un program.
+Tastele sunt ca la timbre. M pune pe mut, S e solo. Stânga și dreapta schimbă volumul cu 1, cu Control cu 10. V te lasă să scrii volumul.
+Shift cu stânga și dreapta transpune cu un semiton. Control Shift, cu o octavă.
+O pornește sau oprește oscilatorul 2. Pornit, folosește mai multe voci din orgă.
+Enter deschide toate setările: volum, transpunere, acordaj fin, balans, trimiteri, de la ce notă la ce notă cântă și cât de tare trebuie să apeși.
+Control Enter arată sample-urile. E deschide efectele programului. F4 spune tot.
+Programele EXi au două motoare în loc de oscilatoare, de exemplu AL-1 sau STR-1. Au volum, mut, transpunere, balans, dar fără acordaj fin.
+La celelalte programe mut înseamnă volum 0. Dacă apeși iar M cât fereastra e deschisă, volumul revine.
+Atenție: dacă programul e folosit și în combi-uri, schimbarea se aude și acolo.
+Control Z anulează. Control S salvează.
 '''),
 ('k_global', 'Kronos: setările din Global ale setului', '''
 Tabul Global, Alt 8, arată setările generale salvate în set. Alegi grupa, apoi setarea.
