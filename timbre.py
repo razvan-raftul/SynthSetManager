@@ -18,6 +18,7 @@ TASTE = [('Editează timbrul…', 'Enter', (0, wx.WXK_RETURN), 'editeaza'),
          ('Un semiton mai jos', 'Shift+Stânga', (S, wx.WXK_LEFT), lambda s: s.transpune(-1)),
          ('O octavă mai sus', 'Ctrl+Shift+Dreapta', (C | S, wx.WXK_RIGHT), lambda s: s.transpune(12)),
          ('O octavă mai jos', 'Ctrl+Shift+Stânga', (C | S, wx.WXK_LEFT), lambda s: s.transpune(-12)),
+         ('Efectele timbrului…', 'E', (0, ord('E')), 'efecte'),
          ('Alt program…', 'P', (0, ord('P')), 'alt'),
          ('Oprit sau pornit', 'O', (0, ord('O')), 'oprit'),
          ('Mută în sus', 'Alt+Sus', (A, wx.WXK_UP), lambda s: s.pas(-1)),
@@ -136,6 +137,7 @@ class Timbre(Fereastra):
                 noteaza_eroarea()
         if ok:
             s.trimis = nou
+            s.cadru.bip()
         else:                       # orga nu primește schimbări la ce cântă: în Kronos Live se aude după ce sunetul se încarcă din nou
             s.fara_sunet, s.solo, s.ed.sunat = True, None, None
             if getattr(s.ed, 'live', False):
@@ -235,6 +237,14 @@ class Timbre(Fereastra):
         if v:
             s.ed.pune_timbru(*s.loc, s.t, v[1], v[2])
             s.schimbat(focus=s.t)
+
+    def efecte(s):
+        from efecte import Efecte
+        s.solo = None
+        s.suna()
+        Efecte(s, s.cadru, s.ed, ('combi',) + s.loc, timbru=s.t).arata()
+        s.trimis = s.octeti()
+        s.cadru.set_schimbat()
 
     def zone(s):
         from pagini import Zone

@@ -145,6 +145,7 @@ class Sectiune(wx.Panel):
                 open(os.path.join(f, 'jurnal Kronos Live.txt'), 'w', encoding='utf-8').write('\n'.join(['iesire %s, intrare %s, canal %d' % (getattr(K, 'nume_out', ''), K.nume_in, K.canal + 1)] + J))
             except OSError:
                 pass
+        ed.bip = s.cadru.bip
         s._pune_ed(ed)
         s.but.SetLabel('Kronos Live. Schimbă…')
         s.Layout()
@@ -573,9 +574,11 @@ class Cadru(wx.Frame):
         m('&Fișier', [('&Deschide un set…\tCtrl+O', c('alege')), ('&Salvează\tCtrl+S', c('salveaza')), ('Salvează ca set &nou…\tCtrl+Shift+S', c('salveaza_ca')),
                       (None, None), ('&Ieșire\tAlt+F4', s.Close)])
         m('&Kronos', [('Kronos Live, pornit sau oprit\tCtrl+K', s.kronos_live), ('Spune ce schimb pe Kronos, pornit sau oprit\tCtrl+Shift+K', s.comuta_spus),
+                      ('Bip când ajunge ceva pe Kronos, pornit sau oprit\tCtrl+Shift+B', s.comuta_bip),
                       ('Scala: coma, terța, tonul…\tF5', s.fereastra_scala),
                       ('Transpunerea…\tF6', s.fereastra_transp),
                       ('Timbrele combi-ului care cântă: volum, mut, solo…\tF7', s.fereastra_timbre),
+                      ('Efectele: reverb, delay, pornite, oprite, intensitate…\tF8', s.fereastra_efecte),
                       ('Write: scrie pe Kronos sunetul ales\tCtrl+W', s.write_kronos),
                       ('&Trimite din set în Kronos, fără Disk…\tCtrl+Shift+W', s.trimite_in_kronos),
                       ('&Pune înapoi ce era pe Kronos înainte de ultima trimitere', s.inapoi_kronos)])
@@ -615,6 +618,20 @@ class Cadru(wx.Frame):
             if not tacut:
                 spune(str(e))
         return s.kronos
+
+    def comuta_bip(s):
+        SETARI['kronos_bip'] = not SETARI.get('kronos_bip', False)
+        scrie_setari()
+        spune('Bip pornit' if SETARI['kronos_bip'] else 'Bip oprit')
+        s.bip()
+
+    _bip_t = 0
+
+    def bip(s):
+        """Bipul adevărat al Kronos-ului se face doar la atingerea ecranului, nu are comandă MIDI: acesta e al aplicației."""
+        if SETARI.get('kronos_bip', False) and time.time() - s._bip_t > .12:
+            s._bip_t = time.time()
+            bip()
 
     def comuta_spus(s):
         SETARI['kronos_spune'] = not SETARI.get('kronos_spune', True)
@@ -673,6 +690,7 @@ class Cadru(wx.Frame):
         if k:
             try:
                 f(k)
+                s.bip()
             except Exception:
                 noteaza_eroarea()
                 s.kronos = None
@@ -729,6 +747,19 @@ class Cadru(wx.Frame):
         Timbre(s, s, ed, v[1], v[2], urmareste=True).arata()
         x.arata()
 
+    def fereastra_efecte(s):
+        ed = s.ed_kronos()
+        if not ed:
+            return spune('Deschide întâi un set Kronos, sau intră în Kronos Live cu Ctrl+K')
+        v = s._ce_canta()
+        if not v:
+            return
+        if v[1] not in (ed.p.pidx if v[0] == 'prog' else ed.p.cidx) or ed.e_gol(*v):
+            return spune('Sunetul acesta nu e în setul deschis')
+        from efecte import Efecte
+        Efecte(s, s, ed, v, urmareste=True).arata()
+        s.sectiuni[0].arata()
+
     def transpune_global(s, n):
         if n != s.k_transp:
             s.k_transp = n
@@ -756,7 +787,7 @@ class Cadru(wx.Frame):
             v = None
         return v or s._sunet_sau_spune()
 
-    vie = None          # fereastra F5, F6 sau Timbre deschisă: când schimbi slotul pe Kronos, trece și ea pe sunetul nou
+    vie = None          # fereastra F5, F6, Timbre sau Efecte deschisă: când schimbi slotul pe Kronos, trece și ea pe sunetul nou
 
     def _fereastra_vie(s, F, v):
         s.vie = F(s, v)
@@ -825,6 +856,7 @@ class Cadru(wx.Frame):
         elif isinstance(p, SetListuri) and p.L >= 0:
             O.append(('Set list-ul %03d, %s' % (p.L, ed.lista_nume(p.L) or 'fără nume'), [('lista', '', p.L)]))
         O.append(('Toate programele și combi-urile din set', [x for t, B in (('prog', ed.p.prog_banks()), ('combi', ed.p.combi_banks())) for b in B for x in tot(t, b)]))
+        O.append(('Tot setul: programe, combi-uri și set list-uri', O[-1][1] + [('lista', '', L) for L in range(min(128, ed.nr_liste))]))
         i = alege_din(s, 'Ce trimit în Kronos', [x[0] for x in O])
         if i is None:
             return
@@ -866,7 +898,8 @@ class Cadru(wx.Frame):
         """Pentru sloturi: ('lista', set list-ul, slotul, sunetul din slot)."""
         if s.cauta_kronos():
             try:
-                s.kronos.trimite_slot(banca, nr, tinta) if tip == 'lista' else s.kronos.trimite(tip, banca, nr)
+                if s.kronos.trimite_slot(banca, nr, tinta) if tip == 'lista' else s.kronos.trimite(tip, banca, nr):
+                    s.bip()
                 if s.k_transp or s.transpuse:
                     s.transpune_la(tinta if tip == 'lista' else (tip, banca, nr))
             except Exception:

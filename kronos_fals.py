@@ -102,7 +102,18 @@ class Kronos(kronos_midi.Kronos):
         elif f == 0x12:
             s._da(0x42, s.pe, 0, 0)
         elif f == 0x43:
-            if m[5] == 4 and s.pe == 0 and s.canta and s.canta[0] == 'combi':        # parametrii timbrelor
+            e = (23, 24) if s.canta and s.canta[0] == 'combi' else (6, 7)
+            if s.canta and s.pe == (0 if s.canta[0] == 'combi' else 2) and (m[5] in e or m[5] == 4 and e[0] == 23 and m[8] in (0, 5)):     # efectele
+                import efecte
+                v, h, B = m[10] << 14 | m[11] << 7 | m[12], efecte.ANTET[m[6]], s.tampon
+                if m[5] == 4:
+                    q = kl.TIMBRES + m[6] * kl.TIMBRE_SIZE + efecte.BUS
+                    B[q] = B[q] & ~31 & 255 | v if m[8] == 0 else B[q] & 127 | v << 7
+                elif m[5] == e[0]:
+                    efecte.pune_pornit(B, m[6], v) if m[8] == 0 else efecte.pune_intensitate(B, m[6], v - (1 << 21) if v >> 20 else v)
+                else:
+                    B[h + m[8] - 1 if m[8] < 9 else efecte.INTOARCERE[m[6]]] = v
+            elif m[5] == 4 and s.pe == 0 and s.canta and s.canta[0] == 'combi':        # parametrii timbrelor
                 import kronos_edit as ke
                 v = m[10] << 14 | m[11] << 7 | m[12]
                 o, sh, n, _, pid = next(x for x in ke.CAMPURI.values() if x[4] == m[8])

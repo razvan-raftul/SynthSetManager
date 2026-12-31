@@ -39,6 +39,7 @@ Control U spune unde e folosit un sunet.
 Control K intră în Kronos Live și tot Control K iese. Îți trebuie doar cablul USB.
 La intrare aplicația citește memoria Kronos-ului. Prima dată poate ține câteva minute. După aceea citește doar ce s-a schimbat. Escape oprește citirea.
 Cât citește, Kronos-ul poate să nu cânte note noi. Nu intra în Kronos Live în timpul unei cântări.
+Control Shift B pornește sau oprește un bip scurt când ajunge ceva pe Kronos. E bipul aplicației, din laptop. Bipul Kronos-ului se face doar la atingerea ecranului.
 După aceea lucrezi ca într-un set: set list-uri, bănci, combi-uri, programe, nume, timbre, mutări, anulare. Tastele sunt aceleași.
 Ce schimbi pleacă imediat pe Kronos și se aude. Rămâne și după oprire doar dacă apeși Control S.
 Dacă ieși și alegi Nu salva, Kronos-ul primește înapoi ce era.
@@ -63,6 +64,7 @@ Control Shift W trimite din setul deschis în Kronos: un sunet, o bancă, un set
 Te întreabă dacă trimite și sunetele pe care le folosesc. De obicei răspunzi da.
 Întâi face o copie cu ce era pe Kronos, apoi scrie, citește din nou și salvează.
 Dacă nu-ți place rezultatul, din meniul Kronos alegi Pune înapoi.
+Tot setul trimite programele, combi-urile și set list-urile dintr-o dată. E bun când pe Kronos sunt deja aceleași sample-uri. Locurile care sunt deja la fel le sare.
 Nu trimite sample-uri, truse de tobe și wave sequence-uri. Pe acelea le încarci din Disk.
 Control W scrie pe Kronos sunetul care cântă acum, cu ce ai schimbat la el.
 '''),
@@ -73,13 +75,26 @@ M îl pune pe mut sau îi dă drumul.
 Stânga și dreapta schimbă volumul cu 1, iar cu Control cu 10. V te lasă să scrii volumul.
 Shift cu stânga și dreapta îl transpune cu un semiton. Control Shift, cu o octavă.
 S e solo: se aude doar timbrul acela. Încă o dată S și se aud toate. Solo nu se salvează și se oprește când închizi fereastra.
-P pune alt program. O îl oprește de tot sau îl pornește.
+E deschide efectele, direct pe timbrul acela. P pune alt program. O îl oprește de tot sau îl pornește.
 Enter deschide toate setările: volum, balans, acordaj fin, de la ce notă la ce notă cântă, cât de tare trebuie să apeși, canalul MIDI și altele.
 Alt cu săgeți mută timbrul. Control X și V fac schimb între două timbre. Control C și V îl copiază, și în alt combi. Când lipești, ce era pe timbrul acela se înlocuiește.
 Efectele combi-ului nu vin cu timbrul copiat, deci în alt combi poate suna puțin altfel.
 Control Z anulează. F3 spune banca programului, F4 spune tot despre timbru.
 Dacă în listă auzi canal 5, de exemplu, timbrul acela nu se aude de pe clape, pentru că ascultă pe alt canal.
 Cu cablul legat, dacă pe Kronos cântă chiar combi-ul acela, auzi schimbarea imediat. În Kronos Live rămâne salvată după Control S. Într-un set de pe laptop se salvează în set.
+'''),
+('k_efecte', 'Kronos: efectele', '''
+F8 deschide efectele sunetului care cântă acum, program sau combi. Prima listă are efectele. La combi, Tab te duce la a doua listă, cu timbrele.
+La fiecare efect auzi numele, locul, dacă e pornit și intensitatea.
+Spațiu pornește sau oprește efectul pe care stai. A le oprește pe toate, iar încă o dată A le pornește la loc doar pe cele care erau pornite. R face la fel doar cu reverb, D doar cu delay.
+Stânga și dreapta schimbă intensitatea cu 1, iar cu Control cu 10. Enter te lasă să o scrii.
+Shift cu stânga și dreapta schimbă volumul efectelor Master 1 și Master 2. De obicei acolo sunt delay-ul și reverb-ul.
+Efectele Insert sunt pentru timbrele care trec prin ele. Total 1 și Total 2 lucrează pe tot sunetul, de obicei sunt limiter sau egalizator. Dacă le oprești și pe ele, sunetul poate ieși mai tare sau mai încet.
+În lista cu timbre, Spațiu scoate toate efectele de pe un singur timbru, iar încă o dată le pune la loc. Total 1 și Total 2 rămân, pentru că sunt ale întregului combi.
+Stânga și dreapta schimbă cât merge din timbru spre Master 1, iar cu Shift spre Master 2.
+Dacă mai multe timbre trec prin același Insert, trimiterea e comună și aplicația îți spune ce timbre se mai schimbă.
+F4 spune tot. Control Z anulează. Control S salvează.
+La combi se schimbă efectele combi-ului, nu ale programelor din el.
 '''),
 ('k_scala', 'Kronos: scala, terța și transpunerea', '''
 F5 deschide scala pentru sunetul ales. C pornește sau oprește coma. 1 până la 7 aleg tonul, Do până la Si, iar cu Alt e diez. T pornește sau oprește terța. A spune cum e acum.
@@ -234,6 +249,9 @@ def taste_sectiune(sec):
         import timbre
         out.append('Fereastra cu timbrele unui combi')
         out += ['%s: %s.' % (spus(x[1]), x[0].rstrip('…')) for x in timbre.TASTE]
+        import efecte
+        for n, T in (('Fereastra Efecte, lista cu efecte', efecte.TASTE_E), ('Fereastra Efecte, lista cu timbre', efecte.TASTE_T)):
+            out += ['', n] + ['%s: %s.' % (spus(x[1]), x[0].rstrip('…')) for x in T]
     return '\n'.join(out)
 
 

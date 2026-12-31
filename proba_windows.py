@@ -186,6 +186,9 @@ def proba_live(exe, d):
         T('{F1}', 1); M = findwindows.find_windows(class_name='#32768'); print('meniu F1:', len(M)); assert M; T('{ESC}', .5)
         for _ in range(3): T('^z', .5)
         print('anulat:', sb()); assert 'Anulat' in sb(); T('{ESC}', 1); print(titlu()); assert 'nesalvat' not in titlu(), titlu()
+        c.set_focus(); T('{HOME}', 1); T('{F8}', 1.5); dl = Application(backend='win32').connect(process=p.pid).window(title_re='Efectele din .*'); print('efecte:', dl.window_text(), [x.window_text() for x in dl.descendants(class_name='Static')])
+        x = dl.descendants(class_name='ListBox')[1]; x.set_focus(); T('{HOME}', .5); T('{RIGHT}', .7); print('efecte dreapta:', x.item_texts()[0], '|', sb()); assert 'Master 1, 5' in sb(), sb()
+        T('^z', .7); T('{ESC}', 1); assert 'nesalvat' not in titlu(), titlu()
         T('%1', 1)
         T('+{F1}', 1); l = [x for x in viz('ListBox')][0]; print('ajutor:', l.item_texts()); t = viz('Edit')[-1].window_text(); assert t.startswith('Control K intră în Kronos Live'), t[:80]
         T('{ENTER}'); T('{ESC}'); T('{END}'); t = viz('Edit')[-1].window_text(); print(t[:200]); assert 'Tabul Set List-uri, Alt 1' in t
@@ -272,7 +275,7 @@ def main(exe):
         print('F5/F6 ok')
         # Trimiterea în Kronos: aici nu e niciun Kronos, deci alege ce trimite și spune că nu-l găsește
         T('^+w'); time.sleep(1); dl = app.window(title='Ce trimit în Kronos'); R = dl.child_window(class_name='ListBox').item_texts(); print('de trimis:', R)
-        assert R[0] == 'Doar Vioara' and R[1] == 'Toată banca UA de programe' and R[-1].startswith('Toate programele'), R
+        assert R[0] == 'Doar Vioara' and R[1] == 'Toată banca UA de programe' and R[-2].startswith('Toate programele') and R[-1].startswith('Tot setul'), R
         T('{ENTER}'); time.sleep(1.5); print('fara Kronos:', sb()); assert 'Nu găsesc Kronos-ul' in sb()
         assert p.poll() is None and not os.path.exists(os.path.join(ap, 'erori.txt')), 'Ctrl+K a stricat ceva'
         T('^s'); time.sleep(1.5); print('titlu:', titlu()); assert 'nesalvat' not in titlu()

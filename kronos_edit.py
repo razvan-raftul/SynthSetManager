@@ -483,13 +483,16 @@ class Editor:
             else:
                 m = ((1 << n) - 1) << sh
                 r[o] = r[o] & ~m & 255 | (x << sh) & m
+        s.pune_octeti(eticheta, q, r, True)
+
+    def pune_octeti(s, eticheta, q, r, contopeste=False):
+        """Scrie r la q. contopeste: săgeata ținută apăsată face o singură anulare."""
         acum, cheie = time.monotonic(), (eticheta, q)
         I = s._istoric
         n0 = len(I)
         with s.actiune(eticheta):
             s._w(q, r)
-        # săgeata ținută apăsată face o singură anulare
-        if s._ult_camp[0] == cheie and acum - s._ult_camp[1] < 1.5 and len(I) == n0 + 1 and n0 and I[-2][0] == eticheta and s._ult_camp[2] is I[-2] and s._salvat != n0:
+        if contopeste and s._ult_camp[0] == cheie and acum - s._ult_camp[1] < 1.5 and len(I) == n0 + 1 and n0 and I[-2][0] == eticheta and s._ult_camp[2] is I[-2] and s._salvat != n0:
             vechi = I.pop(-2)
             I[-1] = (eticheta, vechi[1] + I[-1][1])
         s._ult_camp = cheie, acum, I[-1] if I else None

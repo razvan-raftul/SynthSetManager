@@ -132,6 +132,7 @@ class Scala(Mica):
         if k and k._slot:
             try:
                 k.pe_slot(*s.sunet, octeti, doar_tampon=s.live and s.mod == 'fiecare')
+                s.cadru.bip()
             except ValueError as e:
                 spune(str(e))
         else:

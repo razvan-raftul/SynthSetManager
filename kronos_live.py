@@ -134,6 +134,7 @@ class Live(ke.Editor):
         threading.Thread(target=s._muncitor, daemon=True).start()
 
     nume_set = 'Kronos Live'
+    bip = None          # se cheamă când schimbările au ajuns pe Kronos
 
     # ------------------------------------------------------------------ citirea băncilor
     def _fisier(s, tip, b):
@@ -323,6 +324,8 @@ class Live(ke.Editor):
                     s.trimis[x:y] = c
                     trimise.append((tip, b, i))
                 progres(100 * (n + 1) // len(L))
+        if trimise and s.bip:
+            s.la_ui(s.bip)
         if k and trimise and all(x == s.sunat for x in trimise):
             return                      # schimbarea din fereastra Timbre se aude deja
         if k and (k._ultim in trimise or k._slot and ('lista', '', k._slot[0]) in trimise):
