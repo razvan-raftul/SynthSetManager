@@ -169,7 +169,7 @@ def proba_live(exe, d):
         viz = lambda c='SysListView32': sorted([x for x in w.descendants(class_name=c) if x.is_visible()], key=lambda x: x.rectangle().top)
         # tabul Global: Spațiu pornește, Control+P pornește tot, Control+Z anulează
         T('%8', 1); g = viz('ListBox')[0]; g.set_focus(); T('{HOME}', .5); print('global:', g.item_texts()[:3]); assert g.item_texts()[0].endswith(': oprit')
-        T(' ', .5); print('spatiu:', sb()); assert sb().startswith('pornit'), sb()
+        T('{SPACE}', .5); print('spatiu:', sb()); assert sb().startswith('pornit'), sb()
         T('^p', .5); print('ctrl p:', sb()); assert 'Program Change' in sb(), sb()
         T('^z', .5); T('^z', .5); print(titlu()); assert 'nesalvat' not in titlu(), titlu(); T('%1', 1)
         T('^k', 20); print('live:', titlu(), sb()); assert titlu().startswith('Kronos Live - '), titlu()
