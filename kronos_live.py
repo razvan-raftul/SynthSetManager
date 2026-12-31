@@ -483,6 +483,8 @@ class Live(ke.Editor):
             s._leg.anunt = None
 
     # ------------------------------------------------------------------ memoria Kronos-ului ca set pe laptop
+    cu_global = False
+
     def _ca_set(s, folder_nou, progres):
         if isinstance(s.ss, SampleKronos):
             raise ValueError('Ca să fac un set îmi trebuie pe laptop setul din care ai încărcat Kronos-ul, pentru sample-uri. Deschide-l o dată în aplicație.')
@@ -504,6 +506,15 @@ class Live(ke.Editor):
                     if e.sdb:
                         for i in [None] + list(range(ke.SLOTURI)):
                             e._w(e._sdb_nume(L, i), (e.lista_nume(L) if i is None else e.slot_nume(L, i)).encode('latin1').ljust(24, b'\0'))
+                s.cu_global = False
+                if e.glob is not None:
+                    try:
+                        g = bytearray(kt.citeste(s._k(), 'global', '', 0)[1])
+                        g[24580] = e.d[e.glob + 24580]          # protecția memoriei nu ține de set
+                        e._w(e.glob, bytes(g))
+                        s.cu_global = True
+                    except ValueError:
+                        pass                                    # rămâne Global-ul setului de pe laptop
             e.salveaza()
         except Exception:
             shutil.rmtree(folder_nou, ignore_errors=True)

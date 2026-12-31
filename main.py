@@ -383,7 +383,8 @@ class Sectiune(wx.Panel):
         return True
 
     def cere_nume_nou(s):
-        t = cere_text(s, 'Numele setului nou:', s.ed.nume_set + ' nou')
+        t = (cere_text(s, 'Din Kronos în calculator. Numele setului nou:', time.strftime('Din Kronos %Y-%m-%d')) if s.live else
+             cere_text(s, 'Numele setului nou:', s.ed.nume_set + ' nou'))
         t = nume_folder(t) if t else None
         if not t:
             return None
@@ -402,8 +403,11 @@ class Sectiune(wx.Panel):
             if not c:
                 return
             n = lucreaza(s.cadru, 'Salvez', lambda p: s.ed.salveaza(c, p))
-            if not s.live:
-                s.deschide(n)
+            if s.live:
+                anunt(s, 'Gata, ce e în Kronos e acum și în calculator, în setul %s, cu tot cu sample-uri%s. Ești tot în Kronos Live.'
+                      % (os.path.basename(c), '' if s.ed.cu_global else '. Setările din Global sunt cele din setul de pe laptop, Kronos-ul nu le-a dat'))
+                return
+            s.deschide(n)
             spune('Salvat')
         except Exception as e:
             eroare(s, e)
@@ -608,7 +612,7 @@ class Cadru(wx.Frame):
                       ('Timbrele sau oscilatoarele a ce cântă: volum, mut, solo…\tF7', s.fereastra_timbre),
                       ('Efectele: reverb, delay, pornite, oprite, intensitate…\tF8', s.fereastra_efecte),
                       ('Write: scrie pe Kronos sunetul ales\tCtrl+W', s.write_kronos),
-                      ('&Trimite din set în Kronos, fără Disk…\tCtrl+Shift+W', s.trimite_in_kronos),
+                      ('&Trimite din set în Kronos, iar în Kronos Live din Kronos în calculator…\tCtrl+Shift+W', s.trimite_in_kronos),
                       ('&Pune înapoi ce era pe Kronos înainte de ultima trimitere', s.inapoi_kronos)])
         m('&Editare', [('&Anulează\tCtrl+Z', lambda: s.sec() and s.sec().pas_istoric(False)), ('&Refă\tCtrl+Y', lambda: s.sec() and s.sec().pas_istoric(True)),
                        (None, None), ('&Caută în set sau în ajutor…\tCtrl+F', lambda: s.sec().cauta() if s.sec() else s.ajutor.cauta() if s.nb.GetCurrentPage() is s.ajutor else None),
@@ -915,7 +919,7 @@ class Cadru(wx.Frame):
         if not ed:
             return spune('Deschide întâi un set Kronos')
         if sec.live:
-            return spune('Ești în Kronos Live, tot ce schimbi e deja pe Kronos. Ctrl+S salvează.')
+            return sec.salveaza_ca()        # invers: din Kronos în calculator
         p = sec.nb.GetCurrentPage()
         tot = lambda t, b: [(t, b, i) for i in range(ed.p.count(t, b))]
         O = []

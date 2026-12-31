@@ -52,7 +52,7 @@ Ce schimbi pleacă imediat pe Kronos și se aude. Rămâne și după oprire doar
 Dacă ieși și alegi Nu salva, Kronos-ul primește înapoi ce era.
 Dacă scrii ceva din panoul Kronos-ului, aplicația citește din nou banca aceea.
 Înainte de fiecare salvare se face o copie pe laptop. După ce ieși din Kronos Live, din meniul Kronos, Pune înapoi aduce ce era înainte de ultima salvare.
-Control Shift S face un set nou pe laptop din ce e pe Kronos. Merge dacă setul din care ai încărcat Kronos-ul e în aplicație.
+Control Shift W face un set nou pe laptop din ce e pe Kronos, cu programe, combi-uri, set list-uri și Global. Control Shift S face același lucru. Sample-urile se copiază din setul de pe laptop, nu vin prin cablu. Merge dacă setul din care ai încărcat Kronos-ul e în aplicație.
 
 Sample-urile în Kronos Live
 Vezi sample-urile încărcate în Kronos și ce programe le folosesc. Poți lega un program la alt sample încărcat.
@@ -70,6 +70,7 @@ Dacă nu-l găsește: verifică să nu fie deschis alt program care folosește K
 '''),
 ('k_trimite', 'Kronos: trimiți din set, fără Disk', '''
 Control Shift W trimite din setul deschis în Kronos: un sunet, o bancă, un set list sau toate programele și combi-urile.
+În Kronos Live aceeași tastă merge invers: aduce ce e în Kronos într-un set nou pe calculator.
 Te întreabă dacă trimite și sunetele pe care le folosesc. De obicei răspunzi da.
 Întâi face o copie cu ce era pe Kronos, apoi scrie, citește din nou și salvează.
 La sfârșit apare o fereastră care spune Trimis și salvat în Kronos. Atunci rămâne și după ce oprești orga, nu mai apeși Write.
