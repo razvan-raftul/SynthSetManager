@@ -14,7 +14,11 @@ NUME = {wx.WXK_SPACE: 'Spațiu', wx.WXK_BACK: 'Backspace', wx.WXK_DELETE: 'Delet
         ord('-'): 'Minus', ord('='): 'Egal', ord('['): 'Paranteză pătrată deschisă', ord(']'): 'Paranteză pătrată închisă', **FARA}
 NUME.update({wx.WXK_F1 + k: 'F%d' % (k + 1) for k in range(24)})
 NUME.update({wx.WXK_NUMPAD0 + k: '%d din dreapta' % k for k in range(10)})
+FURI = {wx.WXK_F1 + k for k in range(24)}
 MODIF = {wx.WXK_SHIFT, wx.WXK_CONTROL, wx.WXK_ALT, wx.WXK_WINDOWS_LEFT, wx.WXK_WINDOWS_RIGHT, wx.WXK_CAPITAL, wx.WXK_NUMLOCK, wx.WXK_SCROLL, wx.WXK_RAW_CONTROL, 0}
+
+
+DOAR_AICI = ', care merge doar în tabul Favorite'
 
 
 def nume_tasta(t):
@@ -69,13 +73,12 @@ def cere_tasta(parinte, nume, cadru, propriu=None):
             return None
         k = r[0]
         n = nume_tasta(k)
-        if k[1] in FARA and not k[0] or k in ((A, wx.WXK_F4), (S, wx.WXK_TAB), (C, wx.WXK_TAB), (C, ord('S'))):
-            spune('%s îți trebuie în aplicație. Alege altă tastă.' % n)
-            wx.MessageBox('%s îți trebuie în aplicație. Alege altă tastă.' % n, TITLU, wx.OK, parinte)
+        if k[1] in FURI:
+            wx.MessageBox('Tastele F rămân pentru comă, transpunere, timbre și efecte. Alege altă tastă.', TITLU, wx.OK, parinte)
             continue
         alt = next((f for f in SETARI.get('favorite', []) if tuple(f['tasta'] or ()) == k and f is not propriu), None)
         ce = 'Tasta %s e deja la favoritul %s.' % (n, alt['nume']) if alt else ''
-        if not ce:
+        if not ce and k[1] not in FARA:         # Tab, Enter și săgețile merg doar în tabul Favorite, în rest umbli cu ele
             x = cadru.ce_face_tasta(k)
             ce = 'Tasta %s face deja altceva în aplicație: %s.' % (n, x) if x else ''
         if ce and not intreaba(parinte, ce + ' O iau pentru %s?' % nume, 'Suprascrie', 'Renunță'):
@@ -101,7 +104,7 @@ def pune(parinte, cadru, ed, v):
     else:
         F.append(dict(nume=nume, loc=list(v), tasta=list(k)))
     scrie_setari()
-    spune('%s e la Favorite, pe %s' % (nume, nume_tasta(k)))
+    spune('%s e la Favorite, pe %s%s' % (nume, nume_tasta(k), DOAR_AICI if k[1] in FARA else ''))
 
 
 class Favorite(Pagina):
@@ -115,6 +118,15 @@ class Favorite(Pagina):
                         ('Mută în jos', 'Alt+Jos', (A, wx.WXK_DOWN), lambda: s.pas(1)),
                         ('Scoate de la Favorite', 'Delete', (0, wx.WXK_DELETE), s.scoate)],
                   ('Treci pe el', 'Schimbă tasta…', 'Adaugă sunetul care cântă acum pe orgă…', 'Scoate de la Favorite'))
+
+        s.taste[s.l][(0, wx.WXK_ESCAPE)] = s.iesi
+
+    def iesi(s):
+        """Escape: în Set list-uri, la sloturi."""
+        s.sec.nb.SetSelection(0)
+        p = s.sec.pagini[0]
+        p.arata()
+        (p.l if p.l.GetItemCount() else p.a).SetFocus()
 
     @property
     def F(s):
@@ -151,7 +163,7 @@ class Favorite(Pagina):
             s.F[i]['tasta'] = list(k)
             scrie_setari()
             s.reincarca(i)
-            spune(nume_tasta(k))
+            spune(nume_tasta(k) + (DOAR_AICI if k[1] in FARA else ''))
 
     def adauga(s):
         v = s.sec.cadru.acum

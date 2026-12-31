@@ -34,7 +34,7 @@ class SetListuri(Pagina):
                         ('Pune la Favorite…', 'Ctrl+D', (C, ord('D')), s.favorit),
                         ('Du-te la sunet', 'Ctrl+G', (C, ord('G')), s.du_te),
                         ('Spune din ce bancă e (de două ori: combi sau program)', 'F3', (0, wx.WXK_F3), s.f3),
-                        ('Spune volumul', 'F4', (0, wx.WXK_F4), s.f4),
+                        ('Spune volumul (de două ori: îl schimbi)', 'F4', (0, wx.WXK_F4), s.f4),
                         ('Ia numele din bancă', 'Ctrl+B', (C, ord('B')), s.nume_din_banca)],
                   ('Pune un sunet…',))
         s.R, s._f3, s._f3t = [], None, 0
@@ -239,8 +239,19 @@ class SetListuri(Pagina):
             return
         spune('%s %03d, %s' % (tt[1].replace('-', ''), tt[2], s.ed.nume(*tt)))
 
+    _f4 = 0, -1
+
     def f4(s):
-        i = s.foc()
+        i, acum = s.foc(), time.monotonic()
+        doua = acum - s._f4[0] < .5 and s._f4[1] == i and not s.ed.slot_gol(s.L, i)
+        s._f4 = (0, -1) if doua else (acum, i)
+        if doua:
+            v = cere_numar(s, 'Volumul pentru ' + (s.ed.slot_nume(s.L, i) or 'slotul %d' % i), s.ed.d[s.ed._slot(s.L, i) + 28], 0, 127)
+            if v is not None:
+                s.ed.volum(s.L, [i], v)
+                s.schimbat(i)
+                spune('volum %d' % v)
+            return
         spune('gol' if s.ed.slot_gol(s.L, i) else 'volum %d' % s.ed.d[s.ed._slot(s.L, i) + 28])
 
     def nume_din_banca(s):

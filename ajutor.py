@@ -20,7 +20,8 @@ Shift F1 deschide tot ajutorul, în tabul lui, la secțiunea locului în care e�
 ('salvare', 'Salvarea, anularea și căutarea', '''
 Ce schimbi stă în memorie până apeși Control S.
 Control Shift S salvează ca set nou.
-La seturile de Kronos, la fiecare Control S varianta de dinainte se păstrează în Documente, Synth Set Manager, Copii. Rămân ultimele zece. Din meniul Fișier, Copiile setului, alegi una veche și o pui la loc. Control Z te întoarce.
+La fiecare Control S, varianta de dinainte a setului se păstrează în Documente, Synth Set Manager, Copii. Merge la Kronos și la toate seriile Pa. Rămân ultimele zece. Din meniul Fișier, Copiile setului, alegi una veche, după dată și oră, și o pui la loc.
+La Kronos, Control Z te întoarce la ce aveai. La Pa, ce aveai rămâne și el printre copii, deci te întorci alegându-l de acolo.
 Control Z anulează, Control Y refă.
 Control F caută după nume în locul în care ești: din Sample-uri caută doar în sample-uri, din Combi-uri sau Programe le arată întâi pe acelea. La Kronos caută și în toate set list-urile. În tabul Ajutor caută în ajutor.
 Control Shift F caută peste tot deodată, și în sample-uri. Lângă fiecare rezultat spune ce este.
@@ -32,15 +33,17 @@ Aplicația nu face copii de rezervă ale seturilor tale. Pe acelea le faci tu.
 Enter pe un slot pune un sunet acolo. Insert îl bagă între celelalte.
 F2 redenumește. Alt cu săgeți mută. Control X, C și V taie, copiază și lipesc.
 Delete golește slotul și te întreabă dacă rămâne gol sau dacă vin următoarele în locul lui. Shift Delete le aduce direct, fără întrebare.
-F3 spune din ce bancă e slotul, iar de două ori repede spune dacă e combi sau program. F4 spune volumul.
+F3 spune din ce bancă e slotul, iar de două ori repede spune dacă e combi sau program. F4 spune volumul, iar de două ori repede te lasă să scrii alt volum.
 Control F găsește un sunet în orice set list. Scrii o parte din nume, cu săgeata în jos alegi, Enter te duce în set list-ul și pe slotul lui. Dacă e legat cablul, trece și Kronos-ul acolo.
-Tot F3, în Combi-uri și Programe, spune în ce set list și pe ce slot e pus sunetul. Dacă e în mai multe, le spune pe toate.
+Tot F3, în Combi-uri și Programe, spune în ce set list și pe ce slot e pus sunetul. Dacă e în mai multe, le spune pe toate. De două ori repede, F3 spune banca și locul din ea.
 În Combi-uri și Programe alegi banca, apoi sunetul. Când muți un sunet, timbrele din combi-uri și sloturile din set list-uri merg singure după el.
 Băncile HD-1 și EXi nu se pot amesteca. Așa e făcut Kronos-ul.
 Enter pe un combi deschide timbrele. Din Set list-uri, Control T face același lucru pentru combi-ul din slot. Vezi secțiunea Timbrele.
 Control U spune unde e folosit un sunet.
 În Combi-uri, Control N face un combi nou din programe. Alegi primul, de exemplu un pian, apoi îl pui pe al doilea peste el, de exemplu niște strings, și tot așa până la 16. La sfârșit îi dai un nume.
 Combi-ul merge pe locul gol pe care stai, sau pe primul loc gol din bancă. Se deschid imediat timbrele lui, ca să le reglezi volumul, transpunerea și de la ce notă la ce notă cântă.
+Control Shift N împarte clapele între două sunete. Alegi sunetul din stânga, apoi pe cel din dreapta, combi sau program. Apoi apeși pe orgă prima clapă din partea dreaptă, sau o alegi din listă și dai Enter. Combi-ul se face singur, pe un loc gol. Din Set list-uri te întreabă dacă îl pune și acolo.
+La împărțire, efectele master, adică reverb-ul și delay-ul, sunt ale sunetului din dreapta. Cele două sunete păstrate în set nu se schimbă. Volumele le potrivești din Timbre.
 Efectele combi-ului nou sunt cele ale primului program. Le schimbi cu E.
 Într-un set de pe laptop, combi-ul ajunge pe orgă cu Control Shift W. În Kronos Live ajunge imediat.
 '''),
@@ -48,7 +51,7 @@ Efectele combi-ului nou sunt cele ale primului program. Le schimbi cu E.
 Control K intră în Kronos Live și tot Control K iese. Îți trebuie doar cablul USB.
 La intrare aplicația citește memoria Kronos-ului. Prima dată poate ține câteva minute. După aceea citește doar ce s-a schimbat. Escape oprește citirea.
 Cât citește, Kronos-ul poate să nu cânte note noi. Nu intra în Kronos Live în timpul unei cântări.
-Control Shift B pornește sau oprește un bip scurt când ajunge ceva pe Kronos. E bipul aplicației, din laptop. Bipul Kronos-ului se face doar la atingerea ecranului.
+Control Shift B pornește sau oprește un bip scurt când ajunge ceva pe Kronos, și unul mai gros când ajunge ceva din Kronos în laptop, de exemplu când schimbi sunetul de pe orgă. E bipul aplicației, din laptop. Bipul Kronos-ului se face doar la atingerea ecranului.
 După aceea lucrezi ca într-un set: set list-uri, bănci, combi-uri, programe, nume, timbre, mutări, anulare. Tastele sunt aceleași.
 Ce schimbi pleacă imediat pe Kronos și se aude. Rămâne și după oprire doar dacă apeși Control S.
 După Control S te întreabă dacă pune schimbările și în setul de pe laptop, cel pe care îl aveai deschis înainte de Control K. Merge pentru orice: programe, combi-uri și set list-uri. Pune și în set le scrie în amândouă. Doar în Kronos lasă setul neatins.
@@ -156,9 +159,12 @@ Pe un slot, un combi sau un program, Control D îl pune la Favorite. E și în c
 Dacă tasta e deja luată, îți spune la ce și te întreabă dacă o suprascrii sau renunți.
 De atunci, tasta aceea duce orga direct pe sunet, din orice tab de la Kronos. Fereastra aplicației trebuie să fie în față.
 Dacă îi dai o tastă pe care aplicația o folosea, favoritul câștigă.
+Merge orice tastă, în afară de Escape și de F-uri. F-urile rămân pentru comă, transpunere, timbre și efecte, și merg și de aici.
+Tab, Enter și săgețile, puse la un favorit, merg doar în lista Favorite, fiindcă în rest umbli cu ele prin aplicație. Dacă ai pus un sunet pe o săgeată, în lista Favorite ea nu mai mută cursorul.
+Escape iese din Favorite și te duce în Set list-uri, la sloturi.
 În tabul Favorite, Alt 0, Enter trece pe sunet, F2 schimbă tasta, Delete îl scoate, Control N adaugă ce cântă acum pe orgă.
 Dacă muți sunetul pe alt slot, favoritul îl găsește după nume.
-Semnul: prima dată, Backspace pune un semn pe sunetul care cântă. Apoi te plimbi prin alte sloturi, iar Backspace te întoarce mereu la semn. Shift Backspace mută semnul pe sunetul de acum. Semnul se uită când închizi aplicația.
+Semnul: prima dată, Backspace pune un semn pe sunetul care cântă. Apoi te plimbi prin alte sloturi, iar Backspace te întoarce mereu la semn. Shift Backspace mută semnul pe sunetul de acum. Backspace de două ori, repede, scoate semnul de tot, iar orga rămâne pe sunetul pe care erai. Semnul se uită când închizi aplicația.
 '''),
 ('k_global', 'Kronos: setările din Global ale setului', '''
 Tabul Global, Alt 8, arată setările generale salvate în set. Alegi grupa, apoi setarea.

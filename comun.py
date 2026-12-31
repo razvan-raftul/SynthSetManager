@@ -241,17 +241,17 @@ def asculta(octeti):
     winsound.PlaySound(p, winsound.SND_FILENAME | winsound.SND_ASYNC)
 
 
-def bip():
+def bip(hz=2000):
     """Un bip scurt, prin placa de sunet a laptopului."""
     if sys.platform != 'win32' or os.environ.get('SSM_FARA_SUNET'):
         return
     import math, struct, wave, winsound
-    p = os.path.join(tempfile.gettempdir(), 'synthset-bip.wav')
+    p = os.path.join(tempfile.gettempdir(), 'synthset-bip%d.wav' % hz)
     if not os.path.exists(p):
         n = 44100 * 45 // 1000
         with wave.open(p, 'wb') as w:
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
-            w.writeframes(b''.join(struct.pack('<h', int(9000 * min(1, k / 90, (n - k) / 400) * math.sin(k * 2 * math.pi * 2000 / 44100))) for k in range(n)))
+            w.writeframes(b''.join(struct.pack('<h', int(9000 * min(1, k / 90, (n - k) / 400) * math.sin(k * 2 * math.pi * hz / 44100))) for k in range(n)))
     try:
         winsound.PlaySound(p, winsound.SND_FILENAME | winsound.SND_ASYNC)
     except RuntimeError:

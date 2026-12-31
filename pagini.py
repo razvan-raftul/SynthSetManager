@@ -1,5 +1,5 @@
 """Taburile comune celor două secțiuni: băncile, sample-urile, adusul din alt set și verificarea."""
-import os
+import os, time
 import wx
 import kronos_edit as ke, kronos_lib as kl, pa_ops as po
 from comun import *
@@ -30,9 +30,10 @@ class Banci(Pagina):
             L.append(('Unde e folosit', 'Ctrl+U', (C, ord('U')), s.unde))
         if tip in ('combi', 'prog') and sec.fel == 'kronos':
             L.append(('Pune la Favorite…', 'Ctrl+D', (C, ord('D')), lambda: s.sec.cadru.favorit_nou(s, (s.tip, s.banca, s.alese()[0]))))
-            L.append(('Spune în ce set list și pe ce slot e pus', 'F3', (0, wx.WXK_F3), s.f3))
+            L.append(('Spune în ce set list și pe ce slot e pus (de două ori: banca și locul)', 'F3', (0, wx.WXK_F3), s.f3))
         if tip == 'combi' and sec.fel == 'kronos':
             L.append(('Combi nou din programe…', 'Ctrl+N', (C, ord('N')), s.combi_nou))
+            L.append(('Împarte clapele, un sunet la stânga și altul la dreapta…', 'Ctrl+Shift+N', (C | S, ord('N')), lambda: s.sec.cadru.imparte()))
         if tip == 'prog' and sec.fel == 'kronos':
             L.append(('Oscilatoarele programului', 'Ctrl+T', (C, ord('T')), s.oscilatoare))
         L += [('Mută în sus', 'Alt+Sus', (A, wx.WXK_UP), lambda: s.pas(-1)),
@@ -236,10 +237,18 @@ class Banci(Pagina):
         s.schimbat()
         spune('Gata')
 
+    _f3 = 0, None
+
     def f3(s):
-        i = max(0, s.l.GetFocusedItem())
+        """O dată: set list-ul și slotul. De două ori repede: banca și locul din ea."""
+        i, acum = max(0, s.l.GetFocusedItem()), time.monotonic()
         if s.ed.e_gol(s.tip, s.banca, i):
             spune('gol')
+            return
+        doua = acum - s._f3[0] < .5 and s._f3[1] == (s.banca, i)
+        s._f3 = (0, None) if doua else (acum, (s.banca, i))
+        if doua:
+            spune('%s %03d' % (s.banca.replace('-', ''), i))
             return
         L = s.ed.in_liste(s.tip, s.banca, i)
         t = '. '.join('%s, slotul %d' % (s.ed.lista_nume(x) or 'set list-ul %d' % x, y) for x, y in L)

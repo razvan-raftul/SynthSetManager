@@ -196,12 +196,14 @@ def proba_live(exe, d):
         x = dl.descendants(class_name='ListBox')[1]; x.set_focus(); T('{HOME}', .5); T('{RIGHT}', .7); print('efecte dreapta:', x.item_texts()[0], '|', sb()); assert 'Master 1, 5' in sb(), sb()
         T('^z', .7); T('{ESC}', 1); assert 'nesalvat' not in titlu(), titlu()
         T('%1', 1)
-        # Favorite: Control+D si tasta F9, apoi F9 din alt tab; Backspace pune semnul
-        l = viz('ListBox')[1]; l.set_focus(); T('{HOME}', .5); T('{DOWN}', .7); T('^d', 1.5); T('{F9}', 1.5); print('favorit:', sb()); assert 'e la Favorite, pe F9' in sb(), sb()
+        # Favorite: Control+D si tasta Q, apoi Q din alt tab; Backspace pune semnul
+        l = viz('ListBox')[1]; l.set_focus(); T('{HOME}', .5); T('{DOWN}', .7); T('^d', 1.5); T('q', 1.5); print('favorit:', sb()); assert 'e la Favorite, pe Q' in sb(), sb()
         T('{BACKSPACE}', .7); print('semn:', sb()); assert 'Semn pus' in sb(), sb()
-        T('{HOME}', 1); T('%2', 1); T('{F9}', 1.5); l = viz('ListBox')[1]; print('sarit la:', l.selected_indices()); assert list(l.selected_indices()) == [1]
+        T('{HOME}', 1); T('%2', 1); T('q', 1.5); l = viz('ListBox')[1]; print('sarit la:', l.selected_indices()); assert list(l.selected_indices()) == [1]
         T('{HOME}', 1); T('{BACKSPACE}', 1); assert list(viz('ListBox')[1].selected_indices()) == [1]
-        T('%0', 1); print('tab favorite:', viz('ListBox')[0].item_texts()); assert viz('ListBox')[0].item_texts()[0].startswith('F9: '); T('%1', 1)
+        T('%0', 1); print('tab favorite:', viz('ListBox')[0].item_texts()); assert viz('ListBox')[0].item_texts()[0].startswith('Q: '); T('{ESC}', 1); l = viz('ListBox')[1]; print('escape din favorite:', l.selected_indices(), l.has_focus()); assert l.has_focus()
+        T('{BACKSPACE}{BACKSPACE}', 1.5); print('doi backspace:', sb()); assert 'Semn scos' in sb(), sb()
+        T('{HOME}', 1); T('{F4}{F4}', 1.5); from pywinauto import findwindows as fw; D = fw.find_windows(class_name='#32770'); print('f4 de doua ori:', len(D)); assert D; T('{ESC}', 1)
         T('^+e', 2.5); from pywinauto import findwindows as fw; M = fw.find_windows(title='Încearcă pe orgă'); print('incearca:', len(M)); assert M; T('{ESC}', 1.5)
         # Control+Shift+W in Kronos Live merge invers: cere numele setului nou de pe calculator
         T('^+w', 1.5); dl = Application(backend='win32').connect(process=p.pid).window(class_name='#32770'); R = [x.window_text() for x in dl.descendants(class_name='Static')]; print('live, ctrl shift w:', R)

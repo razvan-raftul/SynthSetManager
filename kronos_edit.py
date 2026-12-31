@@ -544,14 +544,10 @@ class Editor:
         for k, (pb, pi) in enumerate(P):
             o, z = s._off('prog', pb, pi)
             p = s.d[o:o + z]
-            exi = s.p.is_exi_bank(pb)
             if not k:
                 c[24:1190] = p[24:1190]
             q = kl.TIMBRES + k * kl.TIMBRE_SIZE
-            c[q], c[q + 1] = pi, kl.PB_ID[pb]
-            c[q + 2] = 1 << 5 | 16                      # pornit, pe canalul global
-            c[q + 5] = 100
-            c[q + 15], c[q + 16] = p[2864:2866] if exi else p[3196:3198]
+            s._program_in_timbru(c, k, pb, pi)
             c[q + 29] = c[q + 29] & 0xE0 | (p[2565] & 31 if not k else 0)
         for k in range(len(P), 16):
             c[kl.TIMBRES + k * kl.TIMBRE_SIZE + 2] &= 0x1F
@@ -559,6 +555,105 @@ class Editor:
         with s.actiune('combi-ul nou'):
             s._w(o, bytes(c))
             s._w(o, s._nume_bytes(o, nume))
+
+    def combi_impartit(s, b, i, nume, stg, dr, n, canal=0):
+        """Combi nou din două sunete (tip, banca, nr): stg cântă sub nota n, dr de la n în sus. Pornește de la sunetul din dreapta, cu
+        efectele lui; insert-urile celui din stânga vin pe locurile libere. Întoarce True dacă au încăput."""
+        import efecte as fx
+        if not s.e_gol('combi', b, i):
+            raise ValueError('%s e ocupat.' % s.poz(b, i))
+        nume = ascii_nume(nume, LUNG_NUME)
+        if not nume or nume in kl.INIT_COMBI:
+            raise ValueError('Dă-i un nume.')
+        Z = kl.TIMBRE_SIZE
+        tq = lambda t: kl.TIMBRES + t * Z
+
+        def ca_combi(v):
+            """(octeții unui combi, timbrele care contează)"""
+            tip, vb, vi = v
+            o, z = s._off(tip, vb, vi)
+            if tip == 'combi':
+                c, terte = bytearray(s.d[o:o + z]), s.timbre_terta(vb, vi)
+                return c, [t for t in range(16) if (c[tq(t) + 2] >> 5 in (1, 2) or t in terte) and c[tq(t) + 2] & 31 in (16, canal)]
+            c = bytearray(s._init('combi', b))
+            s._program_in_timbru(c, 0, vb, vi)
+            c[24:1190] = s.d[o + 24:o + 1190]
+            c[tq(0) + 29] = c[tq(0) + 29] & 0xE0 | s.d[o + 2565] & 31
+            for t in range(1, 16):
+                c[tq(t) + 2] &= 0x1F
+            return c, [0]
+
+        def lant(c, T):
+            """Insert-urile prin care trec timbrele T."""
+            out = set()
+            for t in T:
+                k = c[tq(t) + 29] & 31
+                while 1 <= k <= 12 and k - 1 not in out:
+                    out.add(k - 1)
+                    h = fx.ANTET[k - 1]
+                    k = c[h + 2] & 15 if c[h + 1] & 128 else 0
+            return sorted(out)
+
+        c, D = ca_combi(dr)
+        a, L = ca_combi(stg)
+        for x, T, camp, val in ((c, D, 'jos', n), (a, L, 'sus', n - 1)):
+            o = CAMPURI[camp][0]
+            for t in list(T):
+                q = tq(t)
+                x[q + o] = max(x[q + o], val) if camp == 'jos' else min(x[q + o], val)
+                if x[q + CAMPURI['jos'][0]] > x[q + CAMPURI['sus'][0]]:         # timbrul cânta doar în partea cealaltă
+                    x[q + 2] &= 0x1F
+                    T.remove(t)
+        if not D or not L:
+            raise ValueError('Sunetul din %s nu cântă deloc în partea aceea a claviaturii. Alege altă clapă.' % ('dreapta' if not D else 'stânga'))
+        def mut(x, t):
+            q = tq(t)
+            b_ = kl.ID_PB.get(x[q + 1])
+            return bool(x[q + 34] & 128 or not x[q + 5] or b_ in s.p.pidx and s.e_gol('prog', b_, x[q]))
+        L = [t for t in L if not mut(a, t)] or L
+        locuri = [t for t in range(16) if t not in D and not c[tq(t) + 2] >> 5]
+        for ce in (lambda t: mut(c, t), lambda t: not c[tq(t) + 2] >> 5):      # nu încap: întâi pleacă timbrele care oricum nu se aud
+            for t in [t for t in D if ce(t)]:
+                if len(locuri) < len(L) and len(D) > 1:
+                    D.remove(t)
+                    locuri.append(t)
+        if len(locuri) < len(L):
+            L = [t for t in L if a[tq(t) + 2] >> 5] or L
+        if len(locuri) < len(L):
+            raise ValueError('Împreună au %d timbre, iar un combi are loc doar de 16. Alege un sunet mai simplu într-o parte.' % (16 - len(locuri) + len(L)))
+        I = lant(a, L)
+        liber = [k for k in range(12) if not c[fx.ANTET[k]] and k not in lant(c, range(16))]
+        incap = len(I) <= len(liber)
+        H = {k: liber[j] for j, k in enumerate(I)} if incap else {}
+        for k, j in H.items():
+            x, y = fx.ANTET[k] - 64, fx.ANTET[j] - 64
+            c[y:y + 74] = a[x:x + 74]
+            if a[x + 65] & 128 and (a[x + 66] & 15) - 1 in H:
+                c[y + 66] = c[y + 66] & 0xF0 | H[(a[x + 66] & 15) - 1] + 1
+        for t, u in zip(L, locuri):
+            r = bytearray(a[tq(t):tq(t) + Z])
+            k = r[29] & 31
+            if 1 <= k <= 12:
+                if incap:
+                    r[29] = r[29] & 0xE0 | H[k - 1] + 1
+                else:
+                    r[15], r[16] = (a[x] for x in fx.trimiteri(a, t))
+                    r[29] &= 0xE0
+            c[tq(u):tq(u) + Z] = r
+        o = s._off('combi', b, i)[0]
+        with s.actiune('combi-ul împărțit'):
+            s._w(o, bytes(c))
+            s._w(o, s._nume_bytes(o, nume))
+        return incap
+
+    def _program_in_timbru(s, c, t, pb, pi):
+        """Pune un program pe timbrul t din octeții c ai unui combi: pornit, pe canalul global, cu trimiterile lui."""
+        o, z = s._off('prog', pb, pi)
+        p, exi, q = s.d[o:o + z], s.p.is_exi_bank(pb), kl.TIMBRES + t * kl.TIMBRE_SIZE
+        c[q], c[q + 1] = pi, kl.PB_ID[pb]
+        c[q + 2] = 1 << 5 | 16
+        c[q + 5] = 100
+        c[q + 15], c[q + 16] = p[2864:2866] if exi else p[3196:3198]
 
     def pune_timbru(s, b, i, t, pb, pi):
         q = s._off('combi', b, i)[0] + kl.TIMBRES + t * kl.TIMBRE_SIZE

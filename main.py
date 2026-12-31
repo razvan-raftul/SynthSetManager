@@ -9,7 +9,7 @@ from setlist import SetListuri
 from kronos_global import Global
 from compara import Compara
 from favorite import Favorite
-import favorite
+import copii, favorite
 from sts import Sts
 from foldere import Foldere5
 from asculta import Asculta
@@ -156,6 +156,7 @@ class Sectiune(wx.Panel):
         s.Layout()
         s.arata()
         s.cadru.titlu()
+        s.cadru.bip_primit()
         spune('Kronos Live')
 
     def citeste_orga(s):
@@ -206,49 +207,50 @@ class Sectiune(wx.Panel):
 
     # --- copiile de dinainte de fiecare salvare
     def _folder_copii(s):
-        return os.path.join(os.path.dirname(lucru(s.fel)), 'Copii', s.ed.nume_set)
+        return os.path.join(os.path.dirname(lucru(s.fel)), 'Copii', *({'pa': ['Seria Pa'], 'pa5': ['Pa5']}.get(s.fel, [])), s.ed.nume_set)
 
     def pastreaza_copia(s):
-        """Ultimele zece variante ale fișierului PCG, comprimate, în Documente, Synth Set Manager, Copii."""
-        import zipfile
-        if s.fel != 'kronos' or s.live or not os.path.exists(s.ed.id):
+        """Ultimele zece variante ale setului, în Documente, Synth Set Manager, Copii."""
+        if s.live or not os.path.exists(s.ed.id):
             return
         try:
-            f = s._folder_copii()
-            os.makedirs(f, exist_ok=True)
-            c = os.path.join(f, time.strftime('%Y-%m-%d %H.%M.%S') + '.zip')
-            with zipfile.ZipFile(c + '.tmp', 'w', zipfile.ZIP_DEFLATED, compresslevel=3) as z:
-                z.write(s.ed.id, os.path.basename(s.ed.id))
-            os.replace(c + '.tmp', c)
-            for x in sorted(x for x in os.listdir(f) if x.endswith('.zip'))[:-10]:
-                os.remove(os.path.join(f, x))
+            copii.fa(s._folder_copii(), s.ed.id, s.ed.sampleuri_de_scris() if s.fel != 'kronos' else ())
         except OSError:
             noteaza_eroarea()
 
     def copii(s):
-        """Alegi o variantă veche; intră în setul deschis ca o schimbare, deci Ctrl+Z o anulează și Ctrl+S o salvează."""
-        import zipfile
-        if s.fel != 'kronos' or not s.ed:
-            return spune('Copii se fac doar la seturile de Kronos')
+        """Alegi o variantă veche. La Kronos intră în setul deschis ca o schimbare, la Pa se pune direct pe laptop, după ce ce e acum devine și el copie."""
+        if not s.ed:
+            return spune('Deschide întâi un set')
         if s.live:
             return spune('Ești în Kronos Live. Copiile sunt pentru seturile de pe laptop')
         f = s._folder_copii()
-        L = sorted((x for x in os.listdir(f) if x.endswith('.zip')), reverse=True) if os.path.isdir(f) else []
+        L = copii.lista(f)
         if not L:
             return spune('Setul acesta nu are încă nicio copie. Se face una la fiecare Ctrl+S')
         i = alege_din(s, 'Copiile setului %s, cea mai nouă prima' % s.ed.nume_set, ['%s.%s.%s, ora %s' % (x[8:10], x[5:7], x[:4], x[11:16].replace('.', ':')) for x in L])
-        if i is None or not intreaba(s, 'Pun la loc varianta din %s, ora %s? Ctrl+Z te întoarce la ce ai acum.' % (L[i][:10], L[i][11:16].replace('.', ':')), 'Pune la loc', 'Renunță'):
+        if i is None:
+            return
+        kr, cand = s.fel == 'kronos', '%s.%s.%s, ora %s' % (L[i][8:10], L[i][5:7], L[i][:4], L[i][11:16].replace('.', ':'))
+        if not intreaba(s, 'Pun la loc varianta din %s? %s' % (cand, 'Ctrl+Z te întoarce la ce ai acum.' if kr else 'Ce ai acum rămâne și el printre copii.'), 'Pune la loc', 'Renunță'):
             return
         try:
-            with zipfile.ZipFile(os.path.join(f, L[i])) as z:
-                d = z.read(z.namelist()[0])
-            if len(d) != len(s.ed.d):
-                raise ValueError('Copia are altă mărime decât setul de acum. O găsești în Documente, Synth Set Manager, Copii.')
-            with s.ed.actiune('copia pusă la loc'):
-                s.ed._w(0, d)
-            s.schimbat()
-            s.arata()
-            spune('Varianta veche e la loc. Ctrl+S o salvează')
+            if kr:
+                d = copii.citeste(f, L[i])
+                if len(d) != len(s.ed.d):
+                    raise ValueError('Copia are altă mărime decât setul de acum. O găsești în Documente, Synth Set Manager, Copii.')
+                with s.ed.actiune('copia pusă la loc'):
+                    s.ed._w(0, d)
+                s.schimbat()
+                s.arata()
+                spune('Varianta veche e la loc. Ctrl+S o salvează')
+                return
+            if not s.gata_de_inchis():
+                return
+            sid = s.ed.id
+            lucreaza(s.cadru, 'Pun la loc', lambda p: copii.pune(f, L[i], sid))
+            s.deschide(sid)
+            spune('Varianta din %s e la loc' % cand)
         except Exception as e:
             eroare(s, e)
 
@@ -269,6 +271,7 @@ class Sectiune(wx.Panel):
     def _anunt_live(s, text, schimbat=False):
         if s.live:
             if schimbat:
+                s.cadru.bip_primit()
                 for p in s.pagini:
                     p.veche = True
                 s.arata()
@@ -541,6 +544,7 @@ class Sectiune(wx.Panel):
                 return
             n = lucreaza(s.cadru, 'Salvez', lambda p: s.ed.salveaza(c, p))
             if s.live:
+                s.cadru.bip_primit()
                 anunt(s, 'Gata, ce e în Kronos e acum și în calculator, în setul %s, cu tot cu sample-uri%s. Ești tot în Kronos Live.'
                       % (os.path.basename(c), '' if s.ed.cu_global else '. Setările din Global sunt cele din setul de pe laptop, Kronos-ul nu le-a dat'))
                 return
@@ -747,12 +751,13 @@ class Cadru(wx.Frame):
                       (None, None), ('&Ieșire\tAlt+F4', s.Close)])
         m('&Kronos', [('Kronos Live, pornit sau oprit\tCtrl+K', s.kronos_live), ('Spune ce schimb pe Kronos, pornit sau oprit\tCtrl+Shift+K', s.comuta_spus),
                       ('Cursorul merge după Kronos, pornit sau oprit\tCtrl+Shift+U', s.comuta_urmarire),
-                      ('Bip când ajunge ceva pe Kronos, pornit sau oprit\tCtrl+Shift+B', s.comuta_bip),
+                      ('Bip când ajunge ceva pe Kronos sau din Kronos, pornit sau oprit\tCtrl+Shift+B', s.comuta_bip),
                       ('Scala: coma, terța, tonul…\tF5', s.fereastra_scala),
                       ('Transpunerea…\tF6', s.fereastra_transp),
                       ('Timbrele sau oscilatoarele a ce cântă: volum, mut, solo…\tF7', s.fereastra_timbre),
                       ('Efectele: reverb, delay, pornite, oprite, intensitate…\tF8', s.fereastra_efecte),
                       ('Încearcă pe orgă sunete din fabrică sau din alt set…\tCtrl+Shift+E', s.incearca),
+                      ('Împarte clapele, un sunet la stânga și altul la dreapta…\tCtrl+Shift+N', s.imparte),
                       ('Write: scrie pe Kronos sunetul ales\tCtrl+W', s.write_kronos),
                       ('&Trimite din set în Kronos, iar în Kronos Live din Kronos în calculator…\tCtrl+Shift+W', s.trimite_in_kronos),
                       ('&Pune înapoi ce era pe Kronos înainte de ultima trimitere', s.inapoi_kronos)])
@@ -802,6 +807,12 @@ class Cadru(wx.Frame):
         s.bip()
 
     _bip_t = 0
+
+    def bip_primit(s):
+        """A ajuns ceva din Kronos în laptop: același bip, dar mai jos."""
+        if SETARI.get('kronos_bip', False) and time.time() - s._bip_t > .12:
+            s._bip_t = time.time()
+            bip(1000)
 
     def bip(s):
         """Bipul adevărat al Kronos-ului se face doar la atingerea ecranului, nu are comandă MIDI: acesta e al aplicației."""
@@ -908,6 +919,10 @@ class Cadru(wx.Frame):
         f = next((f for f in SETARI.get('favorite', []) if f['tasta'] and tuple(f['tasta']) == k), None)
         if not f or not s._pot_taste():
             return False
+        if k[1] in favorite.FARA:               # cu Tab, Enter și săgețile umbli prin aplicație: ca favorite merg doar din lista Favorite
+            p = s.sec().nb.GetCurrentPage()
+            if not isinstance(p, favorite.Favorite) or wx.Window.FindFocus() is not p.l:
+                return False
         try:
             s.la_favorit(f)
         except Exception as x:
@@ -922,7 +937,9 @@ class Cadru(wx.Frame):
             return e.Skip()
         try:
             if k == (0, wx.WXK_BACK):
-                s.la_semn()
+                if getattr(e, 'IsAutoRepeat', lambda: False)():
+                    return                      # ținută apăsată nu înseamnă de două ori
+                s.la_semn(getattr(e, 'GetTimestamp', lambda: time.monotonic() * 1000)())
             elif k == (wx.MOD_SHIFT, wx.WXK_BACK):
                 s.pune_semn()
             else:
@@ -979,8 +996,18 @@ class Cadru(wx.Frame):
         s.semn = dict(nume=nume, loc=list(v))
         spune('Semn pus pe ' + nume)
 
-    def la_semn(s):
-        """Prima apăsare pune semnul, următoarele te întorc la el."""
+    _semn_t = None      # (când s-a apăsat Backspace, pe ce sunet erai)
+
+    def la_semn(s, t=None):
+        """Prima apăsare pune semnul, următoarele te întorc la el. De două ori repede îl scoate și rămâi unde erai."""
+        t = time.monotonic() * 1000 if t is None else t
+        inainte, s._semn_t = s._semn_t, (t, s.acum)
+        if s.semn and inainte and 0 <= t - inainte[0] < 450:
+            s.semn = s._semn_t = None
+            if inainte[1] and inainte[1] != s.acum:
+                s.sari_la(inainte[1], '')
+            wx.CallLater(150, spune, 'Semn scos')
+            return
         if not s.semn:
             return s.pune_semn()
         v = favorite.gaseste(s.ed_kronos(), s.semn)
@@ -992,6 +1019,15 @@ class Cadru(wx.Frame):
 
     def favorit_nou(s, parinte, v):
         favorite.pune(parinte, s, s.ed_kronos(), v)
+
+    def imparte(s):
+        from imparte import imparte
+        try:
+            if s.sec() is not s.sectiuni[0]:
+                raise ValueError('Împărțirea clapelor merge la seturile de Kronos.')
+            imparte(s)
+        except Exception as e:
+            eroare(s, e)
 
     def ed_kronos(s):
         return s.sectiuni[0].ed
@@ -1259,6 +1295,7 @@ class Cadru(wx.Frame):
 
     def de_pe_kronos(s, tip, banca, nr):
         s.acum = tip, banca, nr
+        s.bip_primit()
         try:
             citit = s.urmeaza(tip, banca, nr)
         except Exception:

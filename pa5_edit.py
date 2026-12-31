@@ -856,6 +856,11 @@ class Editor:
                 out[os.path.join(s.cale, *x.split('/'))] = s._orig.get(x)
         return out
 
+    def sampleuri_de_scris(s):
+        """Fișierele cu sample-uri pe care salvarea le rescrie (copia de dinainte trebuie să le păstreze)."""
+        a, b = s.m['fis'], s._salvat['fis']
+        return [s.rel(x) for x in set(a) | set(b) if x.upper().startswith('PCM/') and a.get(x) is not b.get(x)]
+
     def salveaza(s, cale_noua=None, progres=None):
         progres = progres or (lambda p, m=None: None)
         if cale_noua:

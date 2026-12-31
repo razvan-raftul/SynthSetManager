@@ -504,6 +504,10 @@ class Editor:
         return pa_verifica.verifica(s.cale)
 
     # ------------------------------------------------------------------ salvare
+    def sampleuri_de_scris(s):
+        """Fișierele cu sample-uri pe care salvarea le rescrie (copia de dinainte trebuie să le păstreze)."""
+        return [s.s.pe_disc(x) for x in s.s.modificate if x.startswith('PCM/')]
+
     def salveaza(s, cale_noua=None, progres=None):
         progres = progres or (lambda p, m=None: None)
         dest = cale_noua or s.cale
