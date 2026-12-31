@@ -7,6 +7,7 @@ from pagini import Adu, Banci, Sampleuri, Verificare
 from pagini5 import Adu5, Butoane, SetListuri5, Verificare5
 from setlist import SetListuri
 from kronos_global import Global
+from compara import Compara
 from sts import Sts
 from foldere import Foldere5
 from asculta import Asculta
@@ -85,6 +86,7 @@ class Sectiune(wx.Panel):
         P.append(('Ascultă', lambda: Asculta(s.nb, s)))
         if fel == 'kronos':
             P.append(('Global', lambda: Global(s.nb, s)))
+            P.append(('Compară', lambda: Compara(s.nb, s)))
         if fel != 'kronos':
             P.append(('Schimbă ritmul', lambda: (Parti if fel == 'pa5' else Parti4)(s.nb, s)))
         for n, f in P:
@@ -452,8 +454,17 @@ class Sectiune(wx.Panel):
             return
         T = {'kronos': ('combi', 'prog'), 'pa': ('perf', 'style', 'sunet', 'pad'), 'pa5': ('piesa',)}[s.fel]
         N = dict(combi='combi', prog='program', perf='performance', style='style', sunet='sunet', pad='pad', piesa='piesa')
-        v = Alege(s, 'Caută în set', lambda t: [('%s, %s %s' % (s.ed.nume(*x), N[x[0]], s.ed.poz(*x[1:])), x) for x in s.ed.cauta(t, T)] if t else []).cere()
-        if v:
+        if s.fel == 'kronos':
+            def gasite(t):
+                return [('%s, %s, slotul %d' % (n, s.ed.lista_nume(L) or 'set list-ul %d' % L, i), ('slot', L, i)) for L, i, n in s.ed.cauta_sloturi(t)] if t else []
+        else:
+            gasite = lambda t: []
+        v = Alege(s, 'Caută în set', lambda t: gasite(t) + [('%s, %s %s' % (s.ed.nume(*x), N[x[0]], s.ed.poz(*x[1:])), x) for x in s.ed.cauta(t, T)] if t else []).cere()
+        if v and v[0] == 'slot':
+            p = next(p for p in s.pagini if isinstance(p, SetListuri))
+            s.nb.SetSelection(s.pagini.index(p))
+            p.du_te_slot(*v[1:])
+        elif v:
             s.du_te(*v)
 
 

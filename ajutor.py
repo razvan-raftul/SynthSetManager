@@ -20,7 +20,7 @@ Shift F1 deschide ajutorul pentru locul în care ești. În afara listelor merge
 Ce schimbi stă în memorie până apeși Control S.
 Control Shift S salvează ca set nou.
 Control Z anulează, Control Y refă.
-Control F caută în set după nume. În tabul Ajutor caută în ajutor.
+Control F caută în set după nume, din orice tab. La Kronos caută și în toate set list-urile. În tabul Ajutor caută în ajutor.
 Pe butonul cu numele setului, stânga și dreapta trec prin seturile încărcate, iar Delete scoate setul din aplicație. Fișierele rămân pe laptop.
 Aplicația nu face copii de rezervă ale seturilor tale. Pe acelea le faci tu.
 '''),
@@ -29,6 +29,7 @@ Aplicația nu face copii de rezervă ale seturilor tale. Pe acelea le faci tu.
 Enter pe un slot pune un sunet acolo. Insert îl bagă între celelalte.
 F2 redenumește. Alt cu săgeți mută. Control X, C și V taie, copiază și lipesc. Delete golește.
 F3 spune din ce bancă e slotul, iar de două ori repede spune dacă e combi sau program. F4 spune volumul.
+Control F găsește un sunet în orice set list. Scrii o parte din nume, cu săgeata în jos alegi, Enter te duce în set list-ul și pe slotul lui. Dacă e legat cablul, trece și Kronos-ul acolo.
 Tot F3, în Combi-uri și Programe, spune în ce set list și pe ce slot e pus sunetul. Dacă e în mai multe, le spune pe toate.
 În Combi-uri și Programe alegi banca, apoi sunetul. Când muți un sunet, timbrele din combi-uri și sloturile din set list-uri merg singure după el.
 Băncile HD-1 și EXi nu se pot amesteca. Așa e făcut Kronos-ul.
@@ -121,6 +122,18 @@ Setările ajung pe Kronos când încarci setul. Dacă încarci doar o bancă, Gl
 Protecția memoriei și System Clock nu se salvează în set. Pe acelea le schimbi doar pe orgă.
 În Kronos Live tabul acesta nu lucrează, e doar pentru seturile de pe laptop.
 '''),
+('k_compara', 'Kronos: compari două seturi', '''
+Tabul Compară, Alt 9, îți spune ce diferă între setul deschis și alt set. E făcut pentru două variante ale aceluiași set.
+Alegi celălalt set, apoi apeși Compară. Dacă nu e în listă, apeși Alt set de pe calculator și alegi fișierul lui PCG.
+În listă, aici înseamnă setul deschis, iar acolo înseamnă celălalt.
+La Arată alegi dacă vrei tot, sau doar set list-uri, combi-uri, programe ori Global.
+Enter spune amănunte, de exemplu ce volum are fiecare timbru aici și acolo. Control L ascultă sunetul din celălalt set.
+Control I ia în setul deschis ce e ales. Alegi mai multe cu Shift și săgeți, sau pe toate cu Control A.
+Un combi sau un program se pune pe același loc, peste ce e acolo. Un slot intră pe locul lui, iar celelalte coboară.
+Dacă ce iei folosește programe care aici lipsesc, te întreabă dacă le ia și pe ele.
+Celălalt set nu se schimbă. Control Z anulează, Control S salvează.
+Dacă un program are sample-uri care nu sunt în setul deschis, îl iei din Adu din alt set, că acolo vin și sample-urile.
+'''),
 ('k_disk', 'Kronos: încarci și salvezi seturi de pe orgă', '''
 Pentru încărcare, pui setul pe un stick: fișierul PCG, fișierele KSC și folderul cu sample-uri, toate împreună, la fel cum sunt în folderul setului.
 Pe Kronos apeși Disk, apoi fila Load. Alegi stick-ul, intri în folder, alegi fișierul și deschizi meniul paginii, Load Selected.
@@ -212,7 +225,7 @@ Dacă s-a rupt legătura în mijlocul lucrului, oprește și pornește Kronos-ul
 ]
 
 # tabul -> secțiunea care îl explică (Shift+F1)
-TABURI = {'Set list-uri': 'k_set', 'Combi-uri': 'k_set', 'Programe': 'k_set', 'Sample-uri': 'sample', 'Adu din alt set': 'adu', 'Verificare': 'verificare', 'Ascultă': 'canta', 'Global': 'k_global',
+TABURI = {'Set list-uri': 'k_set', 'Combi-uri': 'k_set', 'Programe': 'k_set', 'Sample-uri': 'sample', 'Adu din alt set': 'adu', 'Verificare': 'verificare', 'Ascultă': 'canta', 'Global': 'k_global', 'Compară': 'k_compara',
           'Performance-uri': 'pa4', 'Style-uri': 'pa4', 'Sunete': 'pa4', 'Pad-uri': 'pa4', 'STS-uri': 'sts', 'Schimbă ritmul': 'ritm',
           'Set List-uri': 'pa5', 'Matrix': 'pa5', 'Preferate': 'pa5', 'Foldere': 'pa5'}
 

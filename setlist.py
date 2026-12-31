@@ -80,6 +80,15 @@ class SetListuri(Pagina):
     def pune_liste(s):
         s.a.pune([('%d, %s%s' % (int(n), nume, ', goală' if cate == 'goală' else ''),) for n, nume, cate in s.ed.liste()], s.L)
 
+    def du_te_slot(s, L, i):
+        """Din căutare: aplicația și Kronos-ul trec pe set list-ul și slotul găsit."""
+        s.arata()
+        s.L = L                 # întâi L: lista nu mai trimite și slotul 0 spre Kronos
+        s.a.alege([L], L)
+        s.pune_sloturi(i)
+        s.l.SetFocus()
+        s.spre_kronos(i)
+
     def pune_sloturi(s, focus=None, sel=None):
         s.R = s.ed.sloturi(s.L)
         s.l.pune([('%d, %s' % (int(r[0]), r[1]),) for r in s.R], focus, sel)

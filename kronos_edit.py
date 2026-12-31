@@ -47,6 +47,11 @@ def _camp(r, k):
     return x - (1 << n) if semn and x >> n - 1 else x
 
 
+def _simplu(t):
+    """Fără diacritice și fără litere mari, pentru căutare."""
+    return ''.join(c for c in unicodedata.normalize('NFD', t.lower()) if not unicodedata.combining(c)).strip()
+
+
 def _gaseste_global(d):
     o = 28              # după antet, bucățile stau una după alta: numele, lungimea, 4 octeți, datele
     while o + 12 <= len(d):
@@ -195,13 +200,25 @@ class Editor:
             out.append(('%03d' % i, s.nume(tip, b, i), kl.mb(n) if n else ''))
         return out
 
+    def cauta_sloturi(s, text):
+        """[(set list, slot, nume)] din toate set list-urile: întâi cele care încep cu textul."""
+        text = _simplu(text)
+        out = []
+        for L in range(s.nr_liste):
+            for i in range(SLOTURI):
+                if not s.slot_gol(L, i):
+                    n = s.slot_nume(L, i)
+                    if text in _simplu(n):
+                        out.append((L, i, n))
+        return sorted(out, key=lambda x: not _simplu(x[2]).startswith(text))
+
     def cauta(s, text, tipuri=('combi', 'prog')):
-        text = text.lower()
+        text = _simplu(text)
         out = []
         for tip in tipuri:
             for b in (s.p.prog_banks() if tip == 'prog' else s.p.combi_banks()):
                 for i in range(s.locuri(tip, b)):
-                    if not s.e_gol(tip, b, i) and text in s.nume(tip, b, i).lower():
+                    if not s.e_gol(tip, b, i) and text in _simplu(s.nume(tip, b, i)):
                         out.append((tip, b, i))
         return out
 

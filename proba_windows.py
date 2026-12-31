@@ -172,6 +172,9 @@ def proba_live(exe, d):
         T('{SPACE}', .5); print('spatiu:', sb()); assert sb().startswith('pornit'), sb()
         T('^p', .5); print('ctrl p:', sb()); assert 'Program Change' in sb(), sb()
         T('^z', .5); T('^z', .5); print(titlu()); assert 'nesalvat' not in titlu(), titlu(); T('%1', 1)
+        # Control+F: din alt tab sare pe slotul gasit
+        T('%3', 1); T('^f', 1); T('tambal', 1); T('{ENTER}', 1.5); l = viz('ListBox')[1]; print('cautare:', viz('ListBox')[0].item_texts()[0], l.selected_item_indices()); assert list(l.selected_item_indices()) == [3], l.selected_item_indices()
+        T('%9', 1); print('compara:', [x.window_text() for x in viz('Button')]); assert any('Compar' in x.window_text() for x in viz('Button')); T('%1', 1)
         T('^k', 20); print('live:', titlu(), sb()); assert titlu().startswith('Kronos Live - '), titlu()
         s = ListaMica(viz('ListBox')[1]); s.set_focus(); T('{HOME}'); T('%{DOWN}', 1.5); R = [s.item(i, 0).text() for i in range(3)]; print(R, titlu())
         assert R[:2] == ['0, Acordeon', '1, Vioara'] and 'nesalvat' in titlu()
