@@ -179,7 +179,7 @@ def proba_live(exe, d):
         s = ListaMica(viz('ListBox')[1]); s.set_focus(); T('{HOME}'); T('%{DOWN}', 1.5); R = [s.item(i, 0).text() for i in range(3)]; print(R, titlu())
         assert R[:2] == ['0, Acordeon', '1, Vioara'] and 'nesalvat' in titlu()
         T('^s', 5); dl = Application(backend='win32').connect(process=p.pid).window(class_name='#32770'); print([x.window_text() for x in dl.descendants()])
-        assert any('de pe laptop?' in x.window_text() for x in dl.descendants()); T('{ENTER}', 5)       # Pune și în set
+        assert any('Pune și în set' == x.window_text() for x in dl.descendants()); T('{ENTER}', 5)       # Pune și în set
         print(sb(), titlu()); assert 'Salvat în Kronos și în setul' in sb() and 'nesalvat' not in titlu(), sb()
         # timbrele unui combi, cu Enter din banca
         T('%2', 1); c = viz('SysListView32')[0]; c.set_focus(); T('{HOME}'); T('{ENTER}', 1.5)
