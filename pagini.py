@@ -30,6 +30,8 @@ class Banci(Pagina):
             L.append(('Unde e folosit', 'Ctrl+U', (C, ord('U')), s.unde))
         if tip in ('combi', 'prog') and sec.fel == 'kronos':
             L.append(('Spune în ce set list și pe ce slot e pus', 'F3', (0, wx.WXK_F3), s.f3))
+        if tip == 'combi' and sec.fel == 'kronos':
+            L.append(('Combi nou din programe…', 'Ctrl+N', (C, ord('N')), s.combi_nou))
         if tip == 'prog' and sec.fel == 'kronos':
             L.append(('Oscilatoarele programului', 'Ctrl+T', (C, ord('T')), s.oscilatoare))
         L += [('Mută în sus', 'Alt+Sus', (A, wx.WXK_UP), lambda: s.pas(-1)),
@@ -43,7 +45,7 @@ class Banci(Pagina):
               ('Ordonează alfabetic', '', None, lambda: s.tot('ordoneaza'))]
         if tip in ('combi', 'prog'):
             L.append(('SW1 și SW2 pe octavă', '', None, s.sw))
-        s.comenzi(s.l, L, ('Redenumește', 'Timbre', 'Sample-uri', 'Sunete folosite', 'Unde e folosit', 'Mută la…', 'Șterge'))
+        s.comenzi(s.l, L, ('Redenumește', 'Timbre', 'Combi nou din programe…', 'Sample-uri', 'Sunete folosite', 'Unde e folosit', 'Mută la…', 'Șterge'))
         s.taste[s.l][(C, ord('A'))] = lambda: s.l.alege(range(s.l.GetItemCount()), s.l.GetFocusedItem())
         # Enter pe bancă duce la sunete, Escape din sunete te întoarce la bancă
         s.taste.setdefault(s.ch, {})[(0, wx.WXK_RETURN)] = s.l.SetFocus
@@ -253,6 +255,36 @@ class Banci(Pagina):
         arata_lista(s, 'Sunetele user din ' + s.ed.nume(s.tip, s.banca, i),
                     ['%s %s' % (s.ed.poz(*k), s.ed.nume('sunet', *k) or 'gol') for k in L], 'Niciun sunet user.')
 
+    def combi_nou(s):
+        """Alegi programele unul câte unul; combi-ul merge pe locul gol de sub cursor, sau pe primul gol din bancă."""
+        i = max(0, s.l.GetFocusedItem())
+        if not s.ed.e_gol('combi', s.banca, i):
+            i = next((k for k in range(s.ed.locuri('combi', s.banca)) if s.ed.e_gol('combi', s.banca, k)), None)
+            if i is None:
+                raise ValueError('Banca e plină. Alege altă bancă de combi-uri.')
+        P = []
+        while len(P) < 16:
+            v = alege_sunet(s, s.ed, ('prog',), 'Programul %d din combi-ul nou' % (len(P) + 1))
+            if v:
+                P.append(v[1:])
+            elif not P:
+                return
+            n = '%d: %s' % (len(P), s.ed.nume('prog', *P[-1])) if len(P) == 1 else ', '.join(s.ed.nume('prog', *x) for x in P)
+            r = intreaba(s, 'Ai ales %s. Mai pui unul peste?' % n, 'Mai pun unul', 'Gata', True)
+            if r is None:
+                return
+            if not r:
+                break
+        t = cere_text(s, 'Numele combi-ului:', ' + '.join(s.ed.nume('prog', *x).strip() for x in P)[:24])
+        if t is None:
+            return
+        s.ed.combi_nou(s.banca, i, t, P)
+        s.schimbat(i)
+        s.spre_kronos(i)
+        from timbre import Timbre
+        Timbre(s, s.sec.cadru, s.ed, s.banca, i).arata()
+        s.schimbat(i)
+
     def oscilatoare(s):
         i = s.alese()[0]
         if s.ed.e_gol('prog', s.banca, i):
@@ -449,6 +481,15 @@ class Sampleuri(Pagina):
             s.total.SetValue(t + '; nefolosite %s' % kl.mb(sum(x[2] for x in T if not x[3])))
         else:
             s.total.SetValue(kl.mb(s.ed.s.marime_pcm()) + ('' if s.ed.s.pa4x else ' din 256 MB'))
+
+    def du_te(s, k):
+        s.arata()
+        if k not in s.K:
+            s.filtru.SetSelection(0)
+            s.reincarca()
+        i = s.K.index(k)
+        s.l.alege([i], i)
+        s.l.SetFocus()
 
     def cine(s):
         k = s.ales()

@@ -303,7 +303,18 @@ class SetListuri(Pagina):
             s.schimbat()
 
     def goleste_sel(s):
-        s.ed.goleste(s.L, s.pline())
+        L = s.pline()
+        if any(not s.ed.slot_gol(s.L, i) for i in range(max(L) + 1, ke.SLOTURI)):       # după ele mai e ceva de tras în spate
+            r = intreaba(s, ('Golesc slotul %d, %s.' % (L[0], s.ed.slot_nume(s.L, L[0])) if len(L) == 1 else 'Golesc %d sloturi.' % len(L)) +
+                         ' Rămâne loc gol, sau vin următoarele în locul lui?', 'Vin următoarele', 'Rămâne gol', True)
+            if r is None:
+                return
+            if r:
+                s.ed.scoate(s.L, L)
+                s.schimbat(L[0])
+                spune('Scos, următoarele au venit în față')
+                return
+        s.ed.goleste(s.L, L)
         s.schimbat()
         spune('Golit')
 

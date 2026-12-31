@@ -527,6 +527,36 @@ class Editor:
         with s.actiune('lipirea timbrului'):
             s._w(s._tq(b, i, t), octeti)
 
+    def combi_nou(s, b, i, nume, P):
+        """Combi făcut din programele P [(banca, numărul)], suprapuse pe toată claviatura. Efectele sunt ale primului program:
+        el trece prin insert-urile lui, celelalte merg direct, cu trimiterile lor spre efectele master."""
+        if not s.e_gol('combi', b, i):
+            raise ValueError('%s e ocupat.' % s.poz(b, i))
+        if not 1 <= len(P) <= 16:
+            raise ValueError('Un combi are de la 1 la 16 timbre.')
+        nume = ascii_nume(nume, LUNG_NUME)
+        if not nume or nume in kl.INIT_COMBI:
+            raise ValueError('Dă-i un nume.')
+        c = bytearray(s._init('combi', b))
+        for k, (pb, pi) in enumerate(P):
+            o, z = s._off('prog', pb, pi)
+            p = s.d[o:o + z]
+            exi = s.p.is_exi_bank(pb)
+            if not k:
+                c[24:1190] = p[24:1190]
+            q = kl.TIMBRES + k * kl.TIMBRE_SIZE
+            c[q], c[q + 1] = pi, kl.PB_ID[pb]
+            c[q + 2] = 1 << 5 | 16                      # pornit, pe canalul global
+            c[q + 5] = 100
+            c[q + 15], c[q + 16] = p[2864:2866] if exi else p[3196:3198]
+            c[q + 29] = c[q + 29] & 0xE0 | (p[2565] & 31 if not k else 0)
+        for k in range(len(P), 16):
+            c[kl.TIMBRES + k * kl.TIMBRE_SIZE + 2] &= 0x1F
+        o = s._off('combi', b, i)[0]
+        with s.actiune('combi-ul nou'):
+            s._w(o, bytes(c))
+            s._w(o, s._nume_bytes(o, nume))
+
     def pune_timbru(s, b, i, t, pb, pi):
         q = s._off('combi', b, i)[0] + kl.TIMBRES + t * kl.TIMBRE_SIZE
         with s.actiune('schimbarea timbrului'):

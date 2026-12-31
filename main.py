@@ -449,21 +449,37 @@ class Sectiune(wx.Panel):
                 s.nb.SetSelection(k)
                 p.du_te(b, i)
 
-    def cauta(s):
+    def cauta(s, tot=False):
+        """Ctrl+F: întâi ce e în tabul în care ești (în Sample-uri, doar sample-urile). tot, Ctrl+Shift+F: peste tot, cu sample-uri."""
         if not s.ed:
             return
         T = {'kronos': ('combi', 'prog'), 'pa': ('perf', 'style', 'sunet', 'pad'), 'pa5': ('piesa',)}[s.fel]
         N = dict(combi='combi', prog='program', perf='performance', style='style', sunet='sunet', pad='pad', piesa='piesa')
-        if s.fel == 'kronos':
-            def gasite(t):
-                return [('%s, %s, slotul %d' % (n, s.ed.lista_nume(L) or 'set list-ul %d' % L, i), ('slot', L, i)) for L, i, n in s.ed.cauta_sloturi(t)] if t else []
-        else:
-            gasite = lambda t: []
-        v = Alege(s, 'Caută în set', lambda t: gasite(t) + [('%s, %s %s' % (s.ed.nume(*x), N[x[0]], s.ed.poz(*x[1:])), x) for x in s.ed.cauta(t, T)] if t else []).cere()
+        p = s.nb.GetCurrentPage()
+        ps = next((x for x in s.pagini if isinstance(x, Sampleuri)), None)
+        doar_ms = p is ps and ps is not None and not tot
+        aici = getattr(p, 'tip', None)
+        T = tuple(sorted(T, key=lambda x: x != aici))
+        ms = [(n, kronos_edit._simplu(n), k, o) for k, n, o, _ in s.ed.sampleuri()] if ps and (tot or doar_ms) else []
+
+        def optiuni(t):
+            if not t:
+                return []
+            x = kronos_edit._simplu(t)
+            M = [('%s, sample, %s' % (n, kl.mb(o)), ('ms', k)) for n, m, k, o in ms if x in m]
+            if doar_ms:
+                return M
+            L = [('%s, %s, slotul %d' % (n, s.ed.lista_nume(L) or 'set list-ul %d' % L, i), ('slot', L, i)) for L, i, n in s.ed.cauta_sloturi(t)] if s.fel == 'kronos' else []
+            B = [('%s, %s %s' % (s.ed.nume(*x), N[x[0]], s.ed.poz(*x[1:])), x) for x in s.ed.cauta(t, T)]
+            return (B + L if aici in T else L + B) + M
+        v = Alege(s, 'Caută în sample-uri' if doar_ms else 'Caută peste tot' if tot else 'Caută în set', optiuni).cere()
         if v and v[0] == 'slot':
             p = next(p for p in s.pagini if isinstance(p, SetListuri))
             s.nb.SetSelection(s.pagini.index(p))
             p.du_te_slot(*v[1:])
+        elif v and v[0] == 'ms':
+            s.nb.SetSelection(s.pagini.index(ps))
+            ps.du_te(v[1])
         elif v:
             s.du_te(*v)
 
@@ -595,7 +611,8 @@ class Cadru(wx.Frame):
                       ('&Trimite din set în Kronos, fără Disk…\tCtrl+Shift+W', s.trimite_in_kronos),
                       ('&Pune înapoi ce era pe Kronos înainte de ultima trimitere', s.inapoi_kronos)])
         m('&Editare', [('&Anulează\tCtrl+Z', lambda: s.sec() and s.sec().pas_istoric(False)), ('&Refă\tCtrl+Y', lambda: s.sec() and s.sec().pas_istoric(True)),
-                       (None, None), ('&Caută în set sau în ajutor…\tCtrl+F', lambda: s.sec().cauta() if s.sec() else s.ajutor.cauta() if s.nb.GetCurrentPage() is s.ajutor else None)])
+                       (None, None), ('&Caută în set sau în ajutor…\tCtrl+F', lambda: s.sec().cauta() if s.sec() else s.ajutor.cauta() if s.nb.GetCurrentPage() is s.ajutor else None),
+                       ('Caută &peste tot, și în sample-uri…\tCtrl+Shift+F', lambda: s.sec() and s.sec().cauta(True))])
         m('&Taburi', [('%s\tCtrl+%d' % (n, k + 1), lambda k=k: s.tab(k)) for k, n in enumerate([n for _, n in FELURI] + ['Ajutor', 'Setări'])])
         m('A&jutor', [('Comenzile din lista în care ești\tF1', s.f1), ('Ajutor pentru locul în care ești\tShift+F1', s.arata_ajutor)])
         s.SetMenuBar(mb)

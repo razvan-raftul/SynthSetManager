@@ -20,14 +20,16 @@ Shift F1 deschide ajutorul pentru locul în care ești. În afara listelor merge
 Ce schimbi stă în memorie până apeși Control S.
 Control Shift S salvează ca set nou.
 Control Z anulează, Control Y refă.
-Control F caută în set după nume, din orice tab. La Kronos caută și în toate set list-urile. În tabul Ajutor caută în ajutor.
+Control F caută după nume în locul în care ești: din Sample-uri caută doar în sample-uri, din Combi-uri sau Programe le arată întâi pe acelea. La Kronos caută și în toate set list-urile. În tabul Ajutor caută în ajutor.
+Control Shift F caută peste tot deodată, și în sample-uri. Lângă fiecare rezultat spune ce este.
 Pe butonul cu numele setului, stânga și dreapta trec prin seturile încărcate, iar Delete scoate setul din aplicație. Fișierele rămân pe laptop.
 Aplicația nu face copii de rezervă ale seturilor tale. Pe acelea le faci tu.
 '''),
 ('k_set', 'Kronos: set list-uri, combi-uri și programe', '''
 În Set list-uri, prima listă are set list-urile, a doua sloturile. Enter te duce la sloturi, Escape te aduce înapoi.
 Enter pe un slot pune un sunet acolo. Insert îl bagă între celelalte.
-F2 redenumește. Alt cu săgeți mută. Control X, C și V taie, copiază și lipesc. Delete golește.
+F2 redenumește. Alt cu săgeți mută. Control X, C și V taie, copiază și lipesc.
+Delete golește slotul și te întreabă dacă rămâne gol sau dacă vin următoarele în locul lui. Shift Delete le aduce direct, fără întrebare.
 F3 spune din ce bancă e slotul, iar de două ori repede spune dacă e combi sau program. F4 spune volumul.
 Control F găsește un sunet în orice set list. Scrii o parte din nume, cu săgeata în jos alegi, Enter te duce în set list-ul și pe slotul lui. Dacă e legat cablul, trece și Kronos-ul acolo.
 Tot F3, în Combi-uri și Programe, spune în ce set list și pe ce slot e pus sunetul. Dacă e în mai multe, le spune pe toate.
@@ -35,6 +37,10 @@ Tot F3, în Combi-uri și Programe, spune în ce set list și pe ce slot e pus s
 Băncile HD-1 și EXi nu se pot amesteca. Așa e făcut Kronos-ul.
 Enter pe un combi deschide timbrele. Din Set list-uri, Control T face același lucru pentru combi-ul din slot. Vezi secțiunea Timbrele.
 Control U spune unde e folosit un sunet.
+În Combi-uri, Control N face un combi nou din programe. Alegi primul, de exemplu un pian, apoi îl pui pe al doilea peste el, de exemplu niște strings, și tot așa până la 16. La sfârșit îi dai un nume.
+Combi-ul merge pe locul gol pe care stai, sau pe primul loc gol din bancă. Se deschid imediat timbrele lui, ca să le reglezi volumul, transpunerea și de la ce notă la ce notă cântă.
+Efectele combi-ului nou sunt cele ale primului program. Le schimbi cu E.
+Într-un set de pe laptop, combi-ul ajunge pe orgă cu Control Shift W. În Kronos Live ajunge imediat.
 '''),
 ('live', 'Kronos Live: lucrezi direct pe Kronos', '''
 Control K intră în Kronos Live și tot Control K iese. Îți trebuie doar cablul USB.
