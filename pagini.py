@@ -790,6 +790,9 @@ class Verificare(Pagina):
     def __init__(s, parinte, sec):
         super().__init__(parinte, sec)
         L = [('Verifică setul', s.verifica)]
+        s.V = []
+        if sec.fel == 'kronos':
+            L.append(('Sunete prea tari, care pot distorsiona', s.tari))
         if sec.fel == 'pa':
             L += [('Raport pe sample-uri', s.raport), ('Scoate sample-urile nefolosite…', s.curata)]
         h = wx.WrapSizer(wx.HORIZONTAL)
@@ -799,12 +802,26 @@ class Verificare(Pagina):
             h.Add(x, 0, wx.ALL, 5)
         s.b.Add(h)
         s.l = eticheta(s, s.b, 'Rezultat:', lambda: wx.ListBox(s), 1)
+        s.taste[s.l] = {(0, wx.WXK_RETURN): s.du_te}
 
     def goleste(s):
         super().goleste()
+        s.V = []
         s.l.Clear()
 
+    def tari(s):
+        V = lucreaza(s, 'Verific volumele', lambda p: s.ed.prea_tari())
+        s.pune(['%s, %s %s %03d: %s. Prea tare cu vreo %d dB' % (s.ed.nume(*x[1:4]), 'combi' if x[1] == 'combi' else 'program', x[2].replace('-', ''), x[3], x[4], round(x[0])) for x in V] or ['Niciun sunet prea tare.'])
+        s.V = [x[1:4] for x in V]
+        spune('%d sunete pot distorsiona. Enter te duce la sunet' % len(V) if V else 'Niciun sunet prea tare')
+
+    def du_te(s):
+        i = s.l.GetSelection()
+        if 0 <= i < len(s.V):
+            s.sec.du_te(*s.V[i])
+
     def pune(s, L):
+        s.V = []
         s.l.Set([x.strip() for x in L if x.strip()] or ['Totul e în regulă.'])
         s.l.SetSelection(0)
         s.l.SetFocus()

@@ -56,6 +56,30 @@ def amprente(k):
     return out
 
 
+def banci_altfel(k, ed):
+    """Băncile setului care pe Kronos sunt altfel: [(tip, banca)], sau None dacă nu se poate ști. Doar amprente, nu citește băncile."""
+    D = amprente(k)
+    CH = [('prog', b) for b in ed.p.prog_banks()] + [('combi', b) for b in ed.p.combi_banks()] + ([('lista', '')] if ed.nr_liste >= 128 else [])
+    CH = [c for c in CH if c in D and (c[0] == 'lista' or ed.p.count(*c) == 128)]
+    if not CH:
+        return None
+
+    def suma(tip, b):
+        o, pas = (ed._lista(0), ke.LISTA) if tip == 'lista' else ed._off(tip, b, 0)
+        n = kt.HD1 if tip == 'prog' and not ed.p.is_exi_bank(b) else pas
+        with memoryview(ed.d) as m:
+            h = hashlib.sha1()
+            for i in range(128):
+                h.update(m[o + i * pas:o + i * pas + n])
+        return h.digest()
+    L = [c for c in CH if suma(*c) != D[c]]
+    if len(L) == len(CH):               # toate altfel: chiar e alt set, sau amprenta orgii se face altfel decât scrie Korg
+        c = CH[0]
+        if all(kt.citeste(k, *c, i)[1] == kt.corp(ed, *c, i) for i in (0, 1, 2, 64, 127)):
+            return None
+    return L
+
+
 def amprenta(k, tip, b):
     o, c = kt.OBJ[tip], kt.cod_banca(tip, b)
     m = k.cere([0x37, o, c], lambda m: m[4] == 0x38 and m[5] == o and m[6] == c, 6)
@@ -593,11 +617,15 @@ class _Adu(kl.Transfer):
         t.aliases, t.ms_map, t.new_kmp, t.placed, t.taken, t.scrise, t.adus = set(), {}, [], {}, set(), [], 0
         bune = {x[0] for x in ed.sampleuri()}
         t.dst_sigs = {k: v for k, v in ed.k.semnaturi().items() if v in bune}
-        t.used_by_combi = {(kl.ID_PB[t.D.d[o + 1]], t.D.d[o]) for cb in kl.CB for ci in range(128) if not ed.e_gol('combi', cb, ci)
+        t.used_by_combi = {(kl.ID_PB[t.D.d[o + 1]], t.D.d[o]) for cb in ed.p.combi_banks() for ci in range(ed.p.count('combi', cb)) if not ed.e_gol('combi', cb, ci)
                            for o in range(ed._off('combi', cb, ci)[0] + kl.TIMBRES, ed._off('combi', cb, ci)[0] + kl.TIMBRES + 16 * kl.TIMBRE_SIZE, kl.TIMBRE_SIZE) if t.D.d[o + 1] in kl.ID_PB}
 
     def need_ms(t, si):
-        if si not in t.ms_map and t.src.has(si) and os.path.exists(t.src.kmp_path(si)) and t.src.signature(si)[1] and t.src.signature(si) not in t.dst_sigs:
+        try:
+            lipsa = si not in t.ms_map and t.src.has(si) and os.path.exists(t.src.kmp_path(si)) and t.src.signature(si)[1] and t.src.signature(si) not in t.dst_sigs
+        except OSError:
+            raise ValueError('Sample-ul %s din celălalt set are fișiere lipsă.' % t.src.nume_ms(si))
+        if lipsa:
             raise ValueError('Cere sample-ul %s, de %s, care nu e încărcat în Kronos. Sample-uri noi intră doar din Disk: adu-l într-un set și încarcă setul.' % (t.src.nume_ms(si), kl.mb(t.src.size(si))))
         return super().need_ms(si)
 

@@ -20,6 +20,7 @@ Shift F1 deschide tot ajutorul, în tabul lui, la secțiunea locului în care e�
 ('salvare', 'Salvarea, anularea și căutarea', '''
 Ce schimbi stă în memorie până apeși Control S.
 Control Shift S salvează ca set nou.
+La seturile de Kronos, la fiecare Control S varianta de dinainte se păstrează în Documente, Synth Set Manager, Copii. Rămân ultimele zece. Din meniul Fișier, Copiile setului, alegi una veche și o pui la loc. Control Z te întoarce.
 Control Z anulează, Control Y refă.
 Control F caută după nume în locul în care ești: din Sample-uri caută doar în sample-uri, din Combi-uri sau Programe le arată întâi pe acelea. La Kronos caută și în toate set list-urile. În tabul Ajutor caută în ajutor.
 Control Shift F caută peste tot deodată, și în sample-uri. Lângă fiecare rezultat spune ce este.
@@ -65,7 +66,8 @@ Adu din alt set merge dacă sample-urile sunetului sunt deja încărcate în Kro
 '''),
 ('k_cablu', 'Kronos: cum îl legi cu cablul', '''
 Folosești un cablu USB ca la imprimantă. Capătul pătrat intră în Kronos, celălalt în laptop. Kronos-ul trebuie să fie pornit.
-Aplicația îl găsește singură. Cât e legat, săgețile din liste trec Kronos-ul pe sunetul ales. În Set list-uri, orga trece în modul Set List, pe același set list și slot. În Combi-uri și Programe trece în modul acela. Când schimbi sunetul sau slotul pe Kronos, aplicația îi spune numele. Control Shift K oprește sau pornește vorba asta.
+Aplicația îl găsește singură. Când îl găsește, sau când deschizi un set, verifică singură dacă setul deschis e același cu cel din orgă și îți spune ce bănci diferă.
+Cât e legat, săgețile din liste trec Kronos-ul pe sunetul ales. În Set list-uri, orga trece în modul Set List, pe același set list și slot. În Combi-uri și Programe trece în modul acela. Când schimbi sunetul sau slotul pe Kronos, aplicația îi spune numele. Control Shift K oprește sau pornește vorba asta.
 Cursorul merge și el după orgă: când schimbi acolo combi-ul, programul sau slotul, aplicația trece pe același loc, cu tot cu tabul potrivit. Merge când ești în Set list-uri, Combi-uri sau Programe. Control Shift U oprește sau pornește urmărirea.
 Locul e cel din setul deschis, deci deschide același set ca pe orgă, sau Kronos Live.
 Pe Kronos, în Global, pagina MIDI, trebuie bifate Enable Program Change, Bank Change, Combination Change și Enable Exclusive. Le salvezi din meniul paginii, cu Write Global Setting.
@@ -140,6 +142,14 @@ La celelalte programe mut înseamnă volum 0. Dacă apeși iar M cât fereastra 
 Atenție: dacă programul e folosit și în combi-uri, schimbarea se aude și acolo.
 Control Z anulează. Control S salvează.
 '''),
+('k_incearca', 'Kronos: încearcă pe orgă sunete din fabrică', '''
+Control Shift E deschide fereastra. Îți trebuie cablul legat și setul tău deschis, același ca pe orgă.
+Alegi setul din care încerci. Dacă setul din fabrică e pe laptop, e primul. Apoi alegi programe sau combi-uri și banca. Poți căuta după nume.
+În lista de sunete mergi cu săgețile. Când te oprești pe unul, ajunge singur pe orgă și îl cânți pe loc. Spațiu îl trimite din nou.
+Enter îl pune în set list-ul ales, pe primul slot liber de la capăt, și te întreabă dacă îl scrie și pe orgă.
+Sunetele stau, cât le încerci, pe locuri goale din memoria orgii. Nu se salvează, iar când închizi fereastra locurile sunt iar goale.
+Merge cu sunetele din fabrică și cu orice sunet ale cărui sample-uri sunt deja în orgă. Dacă îi lipsesc sample-uri, îți spune.
+'''),
 ('k_favorite', 'Kronos: Favorite și semnul de pe Backspace', '''
 La Favorite pui sloturile la care vrei să sari dintr-o tastă, oriunde ar fi în set.
 Pe un slot, un combi sau un program, Control D îl pune la Favorite. E și în comenzile listei, Shift F10. Apoi apeși tasta pe care o vrei, singură sau cu Control, Alt ori Shift.
@@ -163,7 +173,7 @@ Protecția memoriei și System Clock nu se salvează în set. Pe acelea le schim
 '''),
 ('k_compara', 'Kronos: compari două seturi', '''
 Tabul Compară, Alt 9, îți spune ce diferă între setul deschis și alt set. E făcut pentru două variante ale aceluiași set.
-Alegi celălalt set, apoi apeși Compară. Dacă nu e în listă, apeși Alt set de pe calculator și alegi fișierul lui PCG.
+Alegi celălalt set, apoi apeși Compară. Primul din listă e Ce e acum în Kronos: citește orga prin cablu și îți spune ce e altfel față de setul deschis. Dacă setul nu e în listă, apeși Alt set de pe calculator și alegi fișierul lui PCG.
 În listă, aici înseamnă setul deschis, iar acolo înseamnă celălalt.
 La Arată alegi dacă vrei tot, sau doar set list-uri, combi-uri, programe ori Global.
 Enter spune amănunte, de exemplu ce volum are fiecare timbru aici și acolo. Control L ascultă sunetul din celălalt set.
@@ -199,6 +209,7 @@ La Pa5 vin și ritmuri, performance-uri și paduri, cu sunetele lor.
 ('verificare', 'Verificarea setului', '''
 Verifică setul caută legături stricate: timbre și sloturi care cer sunete goale, sample-uri lipsă.
 Doar îți spune, nu schimbă nimic.
+La Kronos, Sunete prea tari arată combi-urile și programele care pot distorsiona: prea multe timbre tari deodată, sau efecte care ridică volumul la sfârșit. Sunt puse de la cel mai tare. Enter te duce la sunet, ca să-l reglezi. E o socoteală din setări, deci la urmă hotărăște urechea.
 La Pa4 și Pa3X ai și raport pe sample-uri și curățenie, care face un set nou fără sample-urile nefolosite.
 '''),
 ('canta', 'Ascultă și cântă pe laptop', '''

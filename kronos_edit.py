@@ -3,7 +3,7 @@
 Mutările țin legăturile: timbrele combi-urilor, programul de tobe (Drum Track) al fiecărui program și sloturile
 din set list-uri arată mereu spre același sunet, oriunde ajunge el.
 """
-import collections, io, os, re, struct, unicodedata, time, wave
+import collections, io, math, os, re, struct, unicodedata, time, wave
 from contextlib import contextmanager
 import kronos_lib as kl
 
@@ -112,6 +112,9 @@ class Editor:
     # ------------------------------------------------------------------ anulare
     @contextmanager
     def actiune(s, eticheta):
+        if s._tr is not None:           # o acțiune în alta: rămâne o singură schimbare, a celei de afară
+            yield
+            return
         s._tr = []
         try:
             yield
@@ -939,6 +942,52 @@ class Editor:
                     s._w(s._sdb_nume(schimb_cu), vechi[1])
 
     # ------------------------------------------------------------------ verificare
+    def prea_tari(s):
+        """[(cât de tare, tip, banca, nr, de ce)]: sunetele care pot distorsiona, din volume și din amplificarea efectelor finale.
+        Volumul: suma timbrelor care cântă deodată pe canalul de pe clape; același program pus de mai multe ori se adună direct."""
+        import efecte as ef
+        out = []
+
+        def g7(x, a, p):
+            v = (x[a] | x[a + 1] << 8) >> p & 127
+            return v - 128 if v > 63 else v
+        for tip in ('combi', 'prog'):
+            for b in (s.p.combi_banks() if tip == 'combi' else s.p.prog_banks()):
+                for i in range(s.locuri(tip, b)):
+                    if s.e_gol(tip, b, i):
+                        continue
+                    q = s._off(tip, b, i)[0]
+                    x, de, db = s.d[q:q + 1190], [], 0
+                    if tip == 'combi':
+                        T = [t for t in (s.timbru(b, i, t) for t in range(16)) if t['stare'] in (1, 2) and not t['mut'] and t['canal'] in (0, 16) and t['volum']]
+                        m, cate = 0, 0
+                        for n in range(24, 103, 6):
+                            for v in (60, 110):
+                                P = collections.defaultdict(float)
+                                k = 0
+                                for t in T:
+                                    if t['jos'] <= n <= t['sus'] and t['vjos'] <= v <= t['vsus']:
+                                        P[t['banca'], t['program'], t['transpunere']] += (t['volum'] / 127) ** 2
+                                        k += 1
+                                z = sum(y * y for y in P.values()) ** .5
+                                if z > m:
+                                    m, cate = z, k
+                        if m > 1:
+                            db = 20 * math.log10(m)
+                            if db >= 6:
+                                de.append('%d timbre cântă deodată, prea tari împreună' % cate)
+                    for k, ty, on, _ in ef.efecte(x):
+                        if not on or k < 14:
+                            continue
+                        y, n = x[ef.ANTET[k] - 64:ef.ANTET[k]], ef.nume(ty)
+                        g = g7(y, 11, 5) if n == 'Stereo Limiter' else g7(y, 12, 3) if n == 'Stereo Compressor' else (g7(y, 5, 3) + g7(y, 9, 7)) / 2 if n == 'Stereo Tube PreAmp Modeling' else 0
+                        if 6 <= g <= 24:
+                            db += g
+                            de.append('%s la sfârșit mai ridică cu %d dB' % (n, g))
+                    if de and db >= 12:
+                        out.append((db, tip, b, i, ', '.join(de)))
+        return sorted(out, key=lambda x: -x[0])
+
     def verifica(s):
         out = []
         idx = s._indexuri()

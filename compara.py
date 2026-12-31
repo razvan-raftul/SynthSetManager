@@ -16,8 +16,9 @@ FEL = {'combi': 'combi', 'prog': 'program'}
 
 
 def obiect(ed, tip, b, i):
+    """Octeții sunetului. La programele HD-1 doar cei folosiți: restul până la 4960 e umplutură și poate fi oricum."""
     o, z = ed._off(tip, b, i)
-    return bytes(ed.d[o:o + z])
+    return bytes(ed.d[o:o + (kt.HD1 if tip == 'prog' and not ed.p.is_exi_bank(b) else z)])
 
 
 def deosebiri(ed, alt, tip, b, i, amanunte=False):
@@ -239,6 +240,9 @@ def ed_gol(ed, r):
     return r == ed.gol or not r[:24].strip(b' \0')
 
 
+ORGA = '__kronos__'
+
+
 class Compara(Pagina):
     def __init__(s, parinte, sec):
         super().__init__(parinte, sec)
@@ -271,7 +275,7 @@ class Compara(Pagina):
 
     def reincarca(s):
         """Când setul s-a schimbat, compar din nou, dacă aveam cu ce."""
-        s.S = [x for x in s.sec.seturi() + s.in_plus if not same(x['id'], s.ed.id)]
+        s.S = ([] if s.sec.live else [dict(id=ORGA, nume='Ce e acum în Kronos')]) + [x for x in s.sec.seturi() + s.in_plus if not same(x['id'], s.ed.id)]
         v = s.din.GetStringSelection()
         s.din.Set([x['nume'] for x in s.S])
         if v and s.din.FindString(v) >= 0:
@@ -300,7 +304,9 @@ class Compara(Pagina):
             raise ValueError('Nu am alt set cu care să compar. Apasă Alt set de pe calculator.')
         s.uita()
         sid = s.S[s.din.GetSelection()]['id']
-        s.alt = lucreaza(s, 'Deschid celălalt set', lambda p: s.sec.Editor(sid, p))
+        s.alt = s.sec.citeste_orga() if sid == ORGA else lucreaza(s, 'Deschid celălalt set', lambda p: s.sec.Editor(sid, p))
+        if not s.alt:
+            return
         s._arata_diferente()
         s.l.SetFocus()
         n = {k: sum(x['ce'] == k for x in s.D) for k in CE}

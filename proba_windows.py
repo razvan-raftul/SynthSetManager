@@ -202,6 +202,7 @@ def proba_live(exe, d):
         T('{HOME}', 1); T('%2', 1); T('{F9}', 1.5); l = viz('ListBox')[1]; print('sarit la:', l.selected_indices()); assert list(l.selected_indices()) == [1]
         T('{HOME}', 1); T('{BACKSPACE}', 1); assert list(viz('ListBox')[1].selected_indices()) == [1]
         T('%0', 1); print('tab favorite:', viz('ListBox')[0].item_texts()); assert viz('ListBox')[0].item_texts()[0].startswith('F9: '); T('%1', 1)
+        T('^+e', 2.5); from pywinauto import findwindows as fw; M = fw.find_windows(title='Încearcă pe orgă'); print('incearca:', len(M)); assert M; T('{ESC}', 1.5)
         # Control+Shift+W in Kronos Live merge invers: cere numele setului nou de pe calculator
         T('^+w', 1.5); dl = Application(backend='win32').connect(process=p.pid).window(class_name='#32770'); R = [x.window_text() for x in dl.descendants(class_name='Static')]; print('live, ctrl shift w:', R)
         assert any('Din Kronos în calculator' in x for x in R), R; T('{ESC}', 1)
