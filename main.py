@@ -6,6 +6,7 @@ from comun import *
 from pagini import Adu, Banci, Sampleuri, Verificare
 from pagini5 import Adu5, Butoane, SetListuri5, Verificare5
 from setlist import SetListuri
+from kronos_global import Global
 from sts import Sts
 from foldere import Foldere5
 from asculta import Asculta
@@ -82,6 +83,8 @@ class Sectiune(wx.Panel):
         if fel == 'pa5':
             P.append(('Foldere', lambda: Foldere5(s.nb, s)))
         P.append(('Ascultă', lambda: Asculta(s.nb, s)))
+        if fel == 'kronos':
+            P.append(('Global', lambda: Global(s.nb, s)))
         if fel != 'kronos':
             P.append(('Schimbă ritmul', lambda: (Parti if fel == 'pa5' else Parti4)(s.nb, s)))
         for n, f in P:

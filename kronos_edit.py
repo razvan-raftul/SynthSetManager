@@ -47,6 +47,16 @@ def _camp(r, k):
     return x - (1 << n) if semn and x >> n - 1 else x
 
 
+def _gaseste_global(d):
+    o = 28              # după antet, bucățile stau una după alta: numele, lungimea, 4 octeți, datele
+    while o + 12 <= len(d):
+        n = int.from_bytes(d[o + 4:o + 8], 'big')
+        if d[o:o + 4] == b'GLB1':
+            return o + 12 if n == GLOBAL and o + 12 + n <= len(d) else None
+        o += 12 + n
+    return None
+
+
 def timbru_diferente(a, b):
     """[(parametrul, valoarea)] ca timbrul a să devină b, sau None dacă diferă și ceva din afara câmpurilor știute."""
     x = bytearray(a)
@@ -62,8 +72,12 @@ def timbru_diferente(a, b):
     return L if x == b else None
 
 
+GLOBAL = 24708           # cât are bucata GLB1
+
+
 class Editor:
     baza = 0
+    glob = None         # unde încep setările din Global, dacă setul le are
 
     def __init__(s, sid, progres=None):
         progres = progres or (lambda p, m=None: None)
@@ -77,6 +91,7 @@ class Editor:
         s._idx = s._ms = None
         s.stampila = os.path.getmtime(sid)
         s._gaseste_liste()
+        s.glob = _gaseste_global(s.d)
         progres(30)
         n = max(len(s.ss.idx), 1)
         for k, i in enumerate(s.ss.idx):
@@ -910,6 +925,8 @@ class Editor:
     # ------------------------------------------------------------------ salvare
     def _sume(s):
         s.p.fix_checksums()
+        if s.glob is not None:
+            s.d[s.glob - 1] = sum(memoryview(s.d)[s.glob:s.glob + GLOBAL]) % 256
         for o in (s.sbk, s.sdb):
             if o:
                 n = s.p.gi(o + 4, 4)

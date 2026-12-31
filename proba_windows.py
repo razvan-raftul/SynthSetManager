@@ -30,7 +30,7 @@ def set_de_proba(cale):
             sl += n.encode().ljust(24, b'\0') + bytes((1, 17 if n else 0, i if n else 0, 6, 127)) + bytes(ke.SLOT - 29)
         sl += bytes(16)
     sls = chunk(b'SLS1', chunk(b'STL1', chunk(b'SBK1', sl)))
-    open(cale, 'wb').write(bytes(0x1c) + sls + prg + cmb)
+    open(cale, 'wb').write(bytes(0x1c) + sls + prg + cmb + chunk(b'GLB1', bytes(ke.GLOBAL)))
     open(cale[:-4] + '.KSC', 'w').write('#KORG Script Version 1.0\n#uuid:3ad125d1-233d-462d-b22c-cdac25dda30c\n')
 
 
@@ -167,6 +167,11 @@ def proba_live(exe, d):
         titlu = lambda: w.wrapper_object().window_text()
         sb = lambda: ' | '.join(x.window_text() for x in w.descendants(class_name='msctls_statusbar32'))
         viz = lambda c='SysListView32': sorted([x for x in w.descendants(class_name=c) if x.is_visible()], key=lambda x: x.rectangle().top)
+        # tabul Global: Spațiu pornește, Control+P pornește tot, Control+Z anulează
+        T('%8', 1); g = viz('ListBox')[0]; g.set_focus(); T('{HOME}', .5); print('global:', g.item_texts()[:3]); assert g.item_texts()[0].endswith(': oprit')
+        T(' ', .5); print('spatiu:', sb()); assert sb().startswith('pornit'), sb()
+        T('^p', .5); print('ctrl p:', sb()); assert 'Program Change' in sb(), sb()
+        T('^z', .5); T('^z', .5); print(titlu()); assert 'nesalvat' not in titlu(), titlu(); T('%1', 1)
         T('^k', 20); print('live:', titlu(), sb()); assert titlu().startswith('Kronos Live - '), titlu()
         s = ListaMica(viz('ListBox')[1]); s.set_focus(); T('{HOME}'); T('%{DOWN}', 1.5); R = [s.item(i, 0).text() for i in range(3)]; print(R, titlu())
         assert R[:2] == ['0, Acordeon', '1, Vioara'] and 'nesalvat' in titlu()

@@ -10,7 +10,7 @@ Claude poate urca direct în depozit (add_repo cu acces push).
 
 ## Fereastra
 Control+1 Kronos, Control+2 Pa4 (Pa3X și Pa4X, fosta Seria Pa), Control+3 Pa5, Control+4 Ajutor, Control+5 Setări. F1 = ajutorul pentru locul în care ești. Alt+1, Alt+2... taburile din secțiune.
-Kronos: Set list-uri, Combi-uri, Programe, Sample-uri, Adu din alt set, Verificare.
+Kronos: Set list-uri, Combi-uri, Programe, Sample-uri, Adu din alt set, Verificare, Ascultă, Global (kronos_global.py: setările din GLB1, doar în seturile de pe laptop).
 Pa4: Performance-uri, Style-uri, Sunete, Pad-uri, Sample-uri, Adu din alt set, Verificare, STS-uri.
 Pa5: Set List-uri, Matrix, Preferate, Adu din alt set, Verificare, STS-uri, Foldere, Ascultă, Schimbă ritmul (la Pa4: Alt+0, al zecelea tab).
 În liste: Alt+săgeți mută, F2 redenumește, Control+M mută la, Control+X/C/V taie, copiază, lipește, Delete șterge, Enter arată sample-urile, Spațiu ascultă un sample (Control+L în Adu din alt set), Control+U unde e folosit, F1 = toate comenzile listei.

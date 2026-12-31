@@ -95,6 +95,17 @@ La ultimele două, coma e doar pentru cântat, nu se scrie nicăieri. Un sunet s
 Fereastra lucrează pe sunetul care cântă acum pe Kronos. Dacă schimbi slotul pe orgă cât e deschisă, trece și ea pe sunetul nou.
 Escape închide fereastra.
 '''),
+('k_global', 'Kronos: setările din Global ale setului', '''
+Tabul Global, Alt 8, arată setările generale salvate în set. Alegi grupa, apoi setarea.
+Grupele sunt MIDI, General, KARMA și Drum Track, Pedale, și scalele de utilizator.
+Spațiu pornește sau oprește. Stânga și dreapta schimbă valoarea. Enter îți dă lista cu valori sau te lasă să scrii numărul.
+Control P pornește tot ce trebuie pentru laptop: Enable Exclusive, Program Change, Bank Change, Combination Change, Control Change și Local Control. Îți spune ce era oprit.
+Scala de utilizator 01 e cea pe care o folosește coma din aplicație. Acolo alegi cu câți cenți coboară sau urcă fiecare notă. Schimbarea se aude la toate sunetele care au scala aceea.
+Control Z anulează. Control S salvează în set, nu în orgă.
+Setările ajung pe Kronos când încarci setul. Dacă încarci doar o bancă, Global nu vine. Atunci, în Disk, alegi fișierul PCG și din meniul paginii Load Global Setting.
+Protecția memoriei și System Clock nu se salvează în set. Pe acelea le schimbi doar pe orgă.
+În Kronos Live tabul acesta nu lucrează, e doar pentru seturile de pe laptop.
+'''),
 ('k_disk', 'Kronos: încarci și salvezi seturi de pe orgă', '''
 Pentru încărcare, pui setul pe un stick: fișierul PCG, fișierele KSC și folderul cu sample-uri, toate împreună, la fel cum sunt în folderul setului.
 Pe Kronos apeși Disk, apoi fila Load. Alegi stick-ul, intri în folder, alegi fișierul și deschizi meniul paginii, Load Selected.
@@ -186,7 +197,7 @@ Dacă s-a rupt legătura în mijlocul lucrului, oprește și pornește Kronos-ul
 ]
 
 # tabul -> secțiunea care îl explică (Shift+F1)
-TABURI = {'Set list-uri': 'k_set', 'Combi-uri': 'k_set', 'Programe': 'k_set', 'Sample-uri': 'sample', 'Adu din alt set': 'adu', 'Verificare': 'verificare', 'Ascultă': 'canta',
+TABURI = {'Set list-uri': 'k_set', 'Combi-uri': 'k_set', 'Programe': 'k_set', 'Sample-uri': 'sample', 'Adu din alt set': 'adu', 'Verificare': 'verificare', 'Ascultă': 'canta', 'Global': 'k_global',
           'Performance-uri': 'pa4', 'Style-uri': 'pa4', 'Sunete': 'pa4', 'Pad-uri': 'pa4', 'STS-uri': 'sts', 'Schimbă ritmul': 'ritm',
           'Set List-uri': 'pa5', 'Matrix': 'pa5', 'Preferate': 'pa5', 'Foldere': 'pa5'}
 
