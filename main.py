@@ -939,7 +939,7 @@ class Cadru(wx.Frame):
             if k == (0, wx.WXK_BACK):
                 if getattr(e, 'IsAutoRepeat', lambda: False)():
                     return                      # ținută apăsată nu înseamnă de două ori
-                s.la_semn(getattr(e, 'GetTimestamp', lambda: time.monotonic() * 1000)())
+                s.la_semn()
             elif k == (wx.MOD_SHIFT, wx.WXK_BACK):
                 s.pune_semn()
             else:
@@ -996,26 +996,28 @@ class Cadru(wx.Frame):
         s.semn = dict(nume=nume, loc=list(v))
         spune('Semn pus pe ' + nume)
 
-    _semn_t = None      # (când s-a apăsat Backspace, pe ce sunet erai)
+    _semn_t = None      # (când s-a terminat Backspace-ul dinainte, pe ce sunet erai înainte de el)
 
-    def la_semn(s, t=None):
+    def la_semn(s):
         """Prima apăsare pune semnul, următoarele te întorc la el. De două ori repede îl scoate și rămâi unde erai."""
-        t = time.monotonic() * 1000 if t is None else t
-        inainte, s._semn_t = s._semn_t, (t, s.acum)
-        if s.semn and inainte and 0 <= t - inainte[0] < 450:
-            s.semn = s._semn_t = None
+        inainte, erai, s._semn_t = s._semn_t, s.acum, None
+        if s.semn and inainte and time.monotonic() - inainte[0] < .45:
+            s.semn = None
             if inainte[1] and inainte[1] != s.acum:
                 s.sari_la(inainte[1], '')
             wx.CallLater(150, spune, 'Semn scos')
             return
         if not s.semn:
-            return s.pune_semn()
-        v = favorite.gaseste(s.ed_kronos(), s.semn)
-        if not v:
-            raise ValueError('%s, unde era semnul, nu e în setul deschis. Shift+Backspace pune semnul în altă parte.' % s.semn['nume'])
-        if v == s.acum:
-            return spune('Ești pe semn, ' + s.semn['nume'])
-        s.sari_la(v, s.semn['nume'])
+            s.pune_semn()
+        else:
+            v = favorite.gaseste(s.ed_kronos(), s.semn)
+            if not v:
+                raise ValueError('%s, unde era semnul, nu e în setul deschis. Shift+Backspace pune semnul în altă parte.' % s.semn['nume'])
+            if v == s.acum:
+                spune('Ești pe semn, ' + s.semn['nume'])
+            else:
+                s.sari_la(v, s.semn['nume'])
+        s._semn_t = time.monotonic(), erai      # de la sfârșit: trecerea orgii poate dura
 
     def favorit_nou(s, parinte, v):
         favorite.pune(parinte, s, s.ed_kronos(), v)
