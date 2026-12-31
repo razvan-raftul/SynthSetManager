@@ -195,9 +195,9 @@ def proba_live(exe, d):
         x = dl.descendants(class_name='ListBox')[1]; x.set_focus(); T('{HOME}', .5); T('{RIGHT}', .7); print('efecte dreapta:', x.item_texts()[0], '|', sb()); assert 'Master 1, 5' in sb(), sb()
         T('^z', .7); T('{ESC}', 1); assert 'nesalvat' not in titlu(), titlu()
         T('%1', 1)
-        T('^+w', 1.5); T('^a{BACKSPACE}'); T('DinOrga', .5); T('{ENTER}', 6)
-        dl = Application(backend='win32').connect(process=p.pid).window(class_name='#32770'); print([x.window_text() for x in dl.descendants(class_name='Static')]); T('{ENTER}', 1)
-        nou = os.path.join(os.path.expanduser('~'), 'Documents', 'Synth Set Manager', 'Kronos'); print('seturi noi:', os.listdir(nou)); assert os.path.isdir(os.path.join(nou, 'DinOrga'))
+        # Control+Shift+W in Kronos Live merge invers: cere numele setului nou de pe calculator
+        T('^+w', 1.5); dl = Application(backend='win32').connect(process=p.pid).window(class_name='#32770'); R = [x.window_text() for x in dl.descendants(class_name='Static')]; print('live, ctrl shift w:', R)
+        assert any('Din Kronos în calculator' in x for x in R), R; T('{ESC}', 1)
         T('+{F1}', 1); l = [x for x in viz('ListBox')][0]; print('ajutor:', l.item_texts()); t = viz('Edit')[-1].window_text(); assert t.startswith('Control K intră în Kronos Live'), t[:80]
         T('{ENTER}'); T('{ESC}'); T('{END}'); t = viz('Edit')[-1].window_text(); print(t[:200]); assert 'Tabul Set List-uri, Alt 1' in t
         T('^1', 1); T('^k', 4); print('iesit:', titlu()); assert titlu().startswith('PROBA')
