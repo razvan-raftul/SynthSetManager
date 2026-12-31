@@ -3,7 +3,7 @@ Se folosește doar când SSM_KRONOS_PROBA arată spre un PCG."""
 import hashlib, threading
 import kronos_edit as ke, kronos_lib as kl, kronos_midi, kronos_trimite as kt
 
-T = {v: t for t, v in kt.OBJ.items()}
+T = {v: t for t, v in kt.OBJ_TOT.items()}
 
 
 class Kronos(kronos_midi.Kronos):
@@ -16,6 +16,8 @@ class Kronos(kronos_midi.Kronos):
         s.e = e = ke.Editor(pcg) if isinstance(pcg, str) else pcg
         L = [('prog', b) for b in e.p.prog_banks()] + [('combi', b) for b in e.p.combi_banks()] + [('lista', '')]
         s.mem = {(t, b, i): kt.corp(e, t, b, i) for t, b in L for i in range(128)}
+        if e.glob is not None:
+            s.mem['global', '', 0] = kt.corp(e, 'global', '', 0)
         s.scris = dict(s.mem)
         s.log, s.strica, s.mut, s.protejat, s.sampl = [], 0, False, False, []
 
@@ -78,11 +80,11 @@ class Kronos(kronos_midi.Kronos):
         s.log.append((f,) + tuple(m[5:9]) if f in (0x72, 0x73, 0x76) else (f,))
         if f in (0x72, 0x73, 0x76, 0x37):
             t = T.get(m[5])
-            b = kt.BANCA_DIN_COD.get((t, m[6]))
+            b = kt.BANCA_TOT.get((t, m[6]))
             if b is None or (t, b, 0) not in s.mem:
                 return s._da(0x24, 4)
         if f == 0x72:
-            s._da(0x73, *m[5:9], kt.VERSIUNE[t], *kt.in7(s.mem[t, b, m[7] << 7 | m[8]]))
+            s._da(0x73, *m[5:9], kt.VERSIUNE.get(t, 1), *kt.in7(s.mem[t, b, m[7] << 7 | m[8]]))
         elif f == 0x73:
             c = kt.din7(bytes(m[10:-1]))
             if s.protejat:
@@ -133,13 +135,13 @@ class Kronos(kronos_midi.Kronos):
         elif f == 0x4E:
             s._da(0x24, 0)
         elif f == 0x76:
-            for i in range(128):
+            for i in range(1 if t == 'global' else 128):
                 s.scris[t, b, i] = s.mem[t, b, i]
             s._da(0x24, 0)
         elif f == 0x37:
             s._da(0x38, m[5], m[6], *kt.in7(s._amprenta(t, b)))
         elif f == 0x39:
-            d = b''.join(bytes((kt.OBJ[t], kt.cod_banca(t, b))) + s._amprenta(t, b) for t, b, i in s.mem if i == 0)
+            d = b''.join(bytes((kt.OBJ[t], kt.cod_banca(t, b))) + s._amprenta(t, b) for t, b, i in s.mem if i == 0 and t in kt.OBJ)
             s._da(0x3A, 0, len(d) // 22, *kt.in7(d))
         elif f == 0x60:
             d = [0, 0, 0]

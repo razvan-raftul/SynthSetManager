@@ -844,11 +844,15 @@ class Cadru(wx.Frame):
             noteaza_eroarea()
             s.kronos = None
             return eroare(s, ValueError('S-a rupt legătura cu Kronos-ul. Dacă ceva nu sună bine, oprește-l și pornește-l.'))
-        k.reaplica()
-        spune(gata if n else 'Pe Kronos era deja totul la fel')
+        try:
+            k.reaplica()
+        except Exception:       # datele sunt deja salvate, doar sunetul de acum nu s-a reîncărcat
+            noteaza_eroarea()
+        F = ('Un loc schimbat' if n == 1 else '%d%s locuri schimbate' % (n, ' de' if n % 100 == 0 or n % 100 > 19 else '')) + (', %d erau deja la fel' % la_fel if la_fel else '')
+        anunt(s, '%s. %s. Rămâne așa și după ce oprești orga.' % (gata, F) if n else 'Pe Kronos era deja totul la fel. Nu am schimbat nimic.')
 
     def trimite_in_kronos(s):
-        """Programe, combi-uri și set list-uri din setul deschis, direct în memoria Kronos-ului."""
+        """Programe, combi-uri, set list-uri și Global din setul deschis, direct în memoria Kronos-ului."""
         import kronos_trimite as kt
         sec = s.sectiuni[0]
         ed = sec.ed
@@ -868,6 +872,9 @@ class Cadru(wx.Frame):
             O.append(('Set list-ul %03d, %s' % (p.L, ed.lista_nume(p.L) or 'fără nume'), [('lista', '', p.L)]))
         O.append(('Toate programele și combi-urile din set', [x for t, B in (('prog', ed.p.prog_banks()), ('combi', ed.p.combi_banks())) for b in B for x in tot(t, b)]))
         O.append(('Tot setul: programe, combi-uri și set list-uri', O[-1][1] + [('lista', '', L) for L in range(min(128, ed.nr_liste))]))
+        if ed.glob is not None:
+            G = [('global', '', 0)]
+            O += [('Tot setul, cu setările din Global', O[-1][1] + G), ('Doar setările din Global', G)]
         i = alege_din(s, 'Ce trimit în Kronos', [x[0] for x in O])
         if i is None:
             return
@@ -881,9 +888,10 @@ class Cadru(wx.Frame):
             if r is None:
                 return
             L = T if r else L
-        if not intreaba(s, 'Scriu în Kronos %s? Ce e acum în locurile acelea se înlocuiește. Fac întâi o copie.' % kt.spus(L), 'Trimite', 'Renunță'):
+        midi = ' Legăturile MIDI și protecția memoriei rămân cum sunt pe orgă.' if L[-1][0] == 'global' else ''
+        if not intreaba(s, 'Scriu în Kronos %s? Ce e acum în locurile acelea se înlocuiește.%s Fac întâi o copie.' % (kt.spus(L), midi), 'Trimite', 'Renunță'):
             return
-        s._trimit(k, [x + (kt.corp(ed, *x),) for x in L], 'Trimis în Kronos')
+        s._trimit(k, [x + (kt.corp(ed, *x),) for x in L], 'Trimis și salvat în Kronos')
 
     def inapoi_kronos(s):
         import kronos_trimite as kt
@@ -897,7 +905,7 @@ class Cadru(wx.Frame):
             return
         V = kt.citeste_copia(c)
         if intreaba(s, 'Pun înapoi în Kronos %s, cum erau înainte de trimiterea din %s?' % (kt.spus(V), os.path.basename(c)[:16].replace('.', ':')), 'Pune înapoi', 'Renunță'):
-            s._trimit(k, [(t, b, n, x) for t, b, n, _, x in V], 'Am pus înapoi ce era')
+            s._trimit(k, [(t, b, n, x) for t, b, n, _, x in V], 'Am pus înapoi ce era și am salvat în Kronos')
 
     def trimite_curent(s):
         """Kronos-ul trece pe sunetul pe care stai acum în aplicație."""

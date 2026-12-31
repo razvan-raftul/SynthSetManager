@@ -10,10 +10,15 @@ import glob, os, time
 import kronos_lib as kl
 
 OBJ = {'prog': 0, 'combi': 1, 'lista': 13}
-ORDINE = ('prog', 'combi', 'lista')     # întâi programele, apoi cine le folosește
+OBJ_TOT = dict(OBJ, **{'global': 3})     # Global doar se trimite, Kronos Live nu-l ține
+ORDINE = ('prog', 'combi', 'lista', 'global')     # întâi programele, apoi cine le folosește
 HD1, EXI = 3706, 4960
 VERSIUNE = {'prog': 5, 'combi': 3, 'lista': 0}
 LISTA = 69416
+GLOBAL = 24708
+# Biții din Global care rămân cum sunt pe orgă, ca trimiterea să nu taie legătura cu laptopul: System Clock, canalul, Local, MIDI Clock,
+# EXT.RTCommand, toate Enable-urile, Note Receive, protecția memoriei (Global.txt)
+AL_ORGII = {7: 0x03, 24576: 0xFF, 24577: 0x8F, 24578: 0xFF, 24579: 0x03, 24580: 0xFF}
 CODURI = {      # toate codurile din documentul Korg (KRONOS_MIDI_SysEx.txt, nota 6)
     1: 'modul în care e acum nu primește așa ceva, intră în Combi sau Program și încearcă din nou',
     2: 'nu cunoaște acest fel de date',
@@ -50,7 +55,7 @@ def din7(b):
 
 
 def cod_banca(tip, banca):
-    if tip == 'lista':
+    if tip in ('lista', 'global'):
         return 0
     if banca.startswith('I-'):
         return 'ABCDEFG'.index(banca[2])
@@ -61,6 +66,15 @@ def cod_banca(tip, banca):
 BANCA_DIN_COD = {('prog', cod_banca('prog', b)): b for b in kl.PB}
 BANCA_DIN_COD.update({('combi', cod_banca('combi', b)): b for b in kl.CB})
 BANCA_DIN_COD[('lista', 0)] = ''
+BANCA_TOT = {**BANCA_DIN_COD, ('global', 0): ''}
+
+
+def cu_ale_orgii(nou, de_pe_orga):
+    """Global-ul din set, cu legăturile MIDI și protecția lăsate cum sunt pe orgă."""
+    c = bytearray(nou)
+    for o, m in AL_ORGII.items():
+        c[o] = c[o] & ~m & 255 | de_pe_orga[o] & m
+    return bytes(c)
 
 
 def corp(ed, tip, banca, nr):
@@ -68,6 +82,8 @@ def corp(ed, tip, banca, nr):
     if tip == 'lista':
         o = ed._lista(nr)
         return bytes(ed.d[o:o + LISTA])
+    if tip == 'global':
+        return bytes(ed.d[ed.glob:ed.glob + GLOBAL])
     o, sz = (ed.p.prog if tip == 'prog' else ed.p.combi)(banca, nr)
     if tip == 'prog' and not ed.p.is_exi_bank(banca):
         sz = HD1
@@ -99,7 +115,7 @@ def cu_ce_foloseste(ed, L):
 def spus(L):
     """„12 programe, 3 combi-uri și un set list”"""
     N = {t: sum(x[0] == t for x in L) for t in ORDINE}
-    F = {'prog': ('un program', 'programe'), 'combi': ('un combi', 'combi-uri'), 'lista': ('un set list', 'set list-uri')}
+    F = {'prog': ('un program', 'programe'), 'combi': ('un combi', 'combi-uri'), 'lista': ('un set list', 'set list-uri'), 'global': ('setările din Global', '')}
     B = [F[t][0] if N[t] == 1 else '%d %s%s' % (N[t], 'de ' if N[t] % 100 == 0 or N[t] % 100 > 19 else '', F[t][1]) for t in ORDINE if N[t]]
     return ' și '.join([', '.join(B[:-1])] * (len(B) > 1) + B[-1:])
 
@@ -107,7 +123,7 @@ def spus(L):
 # ------------------------------------------------------------------------------------- vorba cu Kronos-ul
 
 def _loc(tip, banca, nr):
-    return ('%03d' % nr if tip == 'lista' else '%s %03d' % (banca.replace('-', ''), nr))
+    return ('Global' if tip == 'global' else '%03d' % nr if tip == 'lista' else '%s %03d' % (banca.replace('-', ''), nr))
 
 
 def _nr(n):
@@ -116,28 +132,28 @@ def _nr(n):
 
 def citeste(k, tip, banca, nr):
     """(versiunea, obiectul) de pe Kronos. Încearcă de trei ori."""
-    ob, bk = OBJ[tip], cod_banca(tip, banca)
+    ob, bk = OBJ_TOT[tip], cod_banca(tip, banca)
 
     def bun(m):
         return m[4] == 0x73 and list(m[5:9]) == [ob, bk] + _nr(nr) or m[4] == 0x24 and m[5] != 0
     for _ in range(3):
-        m = k.cere([0x72, ob, bk] + _nr(nr), bun, 40 if tip == 'lista' else 6)
+        m = k.cere([0x72, ob, bk] + _nr(nr), bun, 40 if tip in ('lista', 'global') else 6)
         if m and m[4] == 0x24:
             raise ValueError('Kronos-ul nu dă locul %s: %s.' % (_loc(tip, banca, nr), _cod(m[5])))
         if m:
             b = din7(bytes(m[10:-1]))
-            if len(b) in ((HD1, EXI) if tip == 'prog' else (7810,) if tip == 'combi' else (LISTA,)):
+            if len(b) in ((HD1, EXI) if tip == 'prog' else (7810,) if tip == 'combi' else (GLOBAL,) if tip == 'global' else (LISTA,)):
                 return m[9], b
     raise ValueError('Kronos-ul nu răspunde. Verifică în el, la Global, MIDI, să fie bifat Enable Exclusive, și canalul să fie cel din Setări.')
 
 
 def scrie(k, tip, banca, nr, ver, b):
-    m = k.cere([0x73, OBJ[tip], cod_banca(tip, banca)] + _nr(nr) + [ver] + list(in7(b)), lambda m: m[4] == 0x24, 40 if tip == 'lista' else 8)
+    m = k.cere([0x73, OBJ_TOT[tip], cod_banca(tip, banca)] + _nr(nr) + [ver] + list(in7(b)), lambda m: m[4] == 0x24, 40 if tip in ('lista', 'global') else 8)
     return -1 if m is None else m[5]
 
 
 def opreste_banca(k, tip, banca):
-    m = k.cere([0x76, OBJ[tip], cod_banca(tip, banca)], lambda m: m[4] == 0x24, 40)
+    m = k.cere([0x76, OBJ_TOT[tip], cod_banca(tip, banca)], lambda m: m[4] == 0x24, 40)
     return -1 if m is None else m[5]
 
 
@@ -149,7 +165,7 @@ def salveaza_copia(folder, V):
     cale = os.path.join(folder, time.strftime('%Y-%m-%d %H.%M.%S') + '.syx')
     with open(cale + '.tmp', 'wb') as f:
         for tip, b, n, ver, c in V:
-            f.write(bytes([0xF0, 0x42, 0x30, 0x68, 0x73, OBJ[tip], cod_banca(tip, b)] + _nr(n) + [ver]) + in7(c) + b'\xf7')
+            f.write(bytes([0xF0, 0x42, 0x30, 0x68, 0x73, OBJ_TOT[tip], cod_banca(tip, b)] + _nr(n) + [ver]) + in7(c) + b'\xf7')
         f.flush()
         os.fsync(f.fileno())
     os.replace(cale + '.tmp', cale)
@@ -159,12 +175,12 @@ def salveaza_copia(folder, V):
 
 
 def citeste_copia(cale):
-    T = {v: t for t, v in OBJ.items()}
+    T = {v: t for t, v in OBJ_TOT.items()}
     out = []
     for m in open(cale, 'rb').read().split(b'\xf7'):
         if len(m) > 10:
             t = T[m[5]]
-            out.append((t, BANCA_DIN_COD[(t, m[6])], m[7] << 7 | m[8], m[9], din7(m[10:])))
+            out.append((t, BANCA_TOT[(t, m[6])], m[7] << 7 | m[8], m[9], din7(m[10:])))
     return out
 
 
@@ -180,6 +196,8 @@ def trimite(k, CE, folder_copii, progres=lambda p: None, oprire=None):
         if oprire and oprire.get('da'):
             raise ValueError('Oprit. Pe Kronos nu s-a schimbat nimic.')
         ver, vechi = citeste(k, tip, b, nr)
+        if tip == 'global' and len(vechi) == len(c):
+            c = cu_ale_orgii(c, vechi)
         if len(vechi) != len(c):
             if b not in rele:
                 rele.append(b)
@@ -211,8 +229,8 @@ def trimite(k, CE, folder_copii, progres=lambda p: None, oprire=None):
     for i, (tip, b) in enumerate(B):
         r = opreste_banca(k, tip, b)
         if r:
-            raise ValueError('Sunetele au ajuns în Kronos, dar banca %s nu s-a salvat (%s). La oprire se pierd. Încearcă din nou.'
-                             % (b.replace('-', '') or 'de set list-uri', _cod(r) if r > 0 else 'nu a răspuns'))
+            raise ValueError('Datele au ajuns în Kronos, dar %s (%s). La oprire se pierd. Încearcă din nou.'
+                             % ('setările din Global nu s-au salvat' if tip == 'global' else 'banca %s nu s-a salvat' % (b.replace('-', '') or 'de set list-uri'), _cod(r) if r > 0 else 'nu a răspuns'))
         progres(90 + 10 * (i + 1) // len(B))
     return n, len(CE) - n
 

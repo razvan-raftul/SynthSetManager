@@ -64,8 +64,11 @@ Dacă nu-l găsește: verifică să nu fie deschis alt program care folosește K
 Control Shift W trimite din setul deschis în Kronos: un sunet, o bancă, un set list sau toate programele și combi-urile.
 Te întreabă dacă trimite și sunetele pe care le folosesc. De obicei răspunzi da.
 Întâi face o copie cu ce era pe Kronos, apoi scrie, citește din nou și salvează.
+La sfârșit apare o fereastră care spune Trimis și salvat în Kronos. Atunci rămâne și după ce oprești orga, nu mai apeși Write.
 Dacă nu-ți place rezultatul, din meniul Kronos alegi Pune înapoi.
-Tot setul trimite programele, combi-urile și set list-urile dintr-o dată. E bun când pe Kronos sunt deja aceleași sample-uri. Locurile care sunt deja la fel le sare.
+Tot setul trimite programele, combi-urile și set list-urile dintr-o dată, fără Global. E bun când pe Kronos sunt deja aceleași sample-uri. Locurile care sunt deja la fel le sare.
+Tot setul, cu setările din Global trimite și ce e în tabul Global: transpunere, curbe, pedale, scalele de utilizator. Le poți trimite și singure, cu Doar setările din Global.
+Legăturile MIDI, cum sunt Enable Exclusive, Program Change și canalul, precum și protecția memoriei, rămân mereu cum le ai pe orgă.
 Nu trimite sample-uri, truse de tobe și wave sequence-uri. Pe acelea le încarci din Disk.
 Control W scrie pe Kronos sunetul care cântă acum, cu ce ai schimbat la el.
 '''),
@@ -118,7 +121,7 @@ Spațiu pornește sau oprește. Stânga și dreapta schimbă valoarea. Enter î�
 Control P pornește tot ce trebuie pentru laptop: Enable Exclusive, Program Change, Bank Change, Combination Change, Control Change și Local Control. Îți spune ce era oprit.
 Scala de utilizator 01 e cea pe care o folosește coma din aplicație. Acolo alegi cu câți cenți coboară sau urcă fiecare notă. Schimbarea se aude la toate sunetele care au scala aceea.
 Control Z anulează. Control S salvează în set, nu în orgă.
-Setările ajung pe Kronos când încarci setul. Dacă încarci doar o bancă, Global nu vine. Atunci, în Disk, alegi fișierul PCG și din meniul paginii Load Global Setting.
+Setările ajung pe Kronos prin cablu, cu Control Shift W, sau când încarci setul din Disk. Dacă încarci doar o bancă, Global nu vine. Atunci, în Disk, alegi fișierul PCG și din meniul paginii Load Global Setting.
 Protecția memoriei și System Clock nu se salvează în set. Pe acelea le schimbi doar pe orgă.
 În Kronos Live tabul acesta nu lucrează, e doar pentru seturile de pe laptop.
 '''),

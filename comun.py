@@ -130,6 +130,11 @@ def eroare(parinte, e):
     wx.MessageBox(str(e) or e.__class__.__name__, TITLU, wx.OK | wx.ICON_ERROR, parinte)
 
 
+def anunt(parinte, text):
+    """O veste care trebuie auzită sigur: fereastră cu OK, nu doar vorbă pe care NVDA o poate acoperi."""
+    wx.MessageBox(text, TITLU, wx.OK | wx.ICON_INFORMATION, parinte)
+
+
 def intreaba(parinte, text, da='Da', nu='Nu', renunta=False):
     """True, False sau None (renunță)."""
     d = wx.MessageDialog(parinte, text, TITLU, (wx.YES_NO | wx.CANCEL if renunta else wx.YES_NO) | wx.ICON_QUESTION)
