@@ -4,6 +4,7 @@ import wx
 from comun import *
 from comun import A, C
 import pa5_edit, pa5_lib as p5
+from pagini import asteapta_seturile, seturi_in_fundal
 from pa5_piesa import ELEMENTE
 
 
@@ -408,14 +409,7 @@ class Adu5(Pagina):
         return s.tipuri[s.ce.GetSelection()]
 
     def reincarca(s):
-        s.S = [x for x in s.sec.seturi() if os.path.normcase(x['id']) != os.path.normcase(s.ed.id)]
-        v = s.din.GetStringSelection()
-        s.din.Set([x['nume'] for x in s.S])
-        if v and s.din.FindString(v) >= 0:
-            s.din.SetStringSelection(v)
-        elif s.S:
-            s.din.SetSelection(0)
-            s.goleste_sursa()
+        seturi_in_fundal(s)
         s.locuri()
         if s.src:                   # setul nostru s-a schimbat: costurile sunt altele
             s.umple()
@@ -432,6 +426,7 @@ class Adu5(Pagina):
         s.ct.SetValue('Nimic')
 
     def deschide(s):
+        asteapta_seturile(s)
         if s.din.GetSelection() < 0:
             raise ValueError('Nu am găsit alt set de Pa5. Adaugă folderul lui din Setări.')
         sid = s.S[s.din.GetSelection()]['id']

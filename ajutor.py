@@ -35,7 +35,7 @@ F2 redenumește. Alt cu săgeți mută. Control X, C și V taie, copiază și li
 Delete golește slotul și te întreabă dacă rămâne gol sau dacă vin următoarele în locul lui. Shift Delete le aduce direct, fără întrebare.
 F3 spune din ce bancă e slotul, iar de două ori repede spune dacă e combi sau program. F4 spune volumul, iar de două ori repede te lasă să scrii alt volum. Control L îți deschide fereastra în care cânți cu sunetul din slot, iar N și P trec la slotul următor și la cel dinainte.
 Control F găsește un sunet în orice set list. Scrii o parte din nume, cu săgeata în jos alegi, Enter te duce în set list-ul și pe slotul lui. Dacă e legat cablul, trece și Kronos-ul acolo.
-Tot F3, în Combi-uri și Programe, spune în ce set list și pe ce slot e pus sunetul. Dacă e în mai multe, le spune pe toate. De două ori repede, F3 spune banca și locul din ea.
+Tot F3, în Combi-uri și Programe, spune în ce set list e pus sunetul, cu numele și numărul lui, și pe ce slot. Dacă e în mai multe, le spune pe toate. De două ori repede, F3 spune banca și locul din ea.
 În Combi-uri și Programe alegi banca, apoi sunetul. Când muți un sunet, timbrele din combi-uri și sloturile din set list-uri merg singure după el.
 Băncile HD-1 și EXi nu se pot amesteca. Așa e făcut Kronos-ul.
 Enter pe un combi deschide timbrele. Din Set list-uri, Control T face același lucru pentru combi-ul din slot. Vezi secțiunea Timbrele.

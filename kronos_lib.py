@@ -78,6 +78,16 @@ def din_id(sid):
 
 # ----------------------------------------------------------------------------- sample-uri
 
+_capete = {}         # (fișier, mărime, dată) -> numele din el; ține cât e deschisă aplicația
+
+
+def _cap(x):
+    if x not in _capete:
+        with open(x[0], 'rb') as f:
+            _capete[x] = f.read(24)[8:24]
+    return _capete[x]
+
+
 class SampleSet:
     def __init__(s, folder, base):
         s.folder, s.base = folder, base
@@ -94,7 +104,7 @@ class SampleSet:
                 if m.group(1) == 'MS':
                     order.append(int(m.group(2)))
         s.idx = dict(zip(order, s.kmps)) if len(order) == len(s.kmps) else dict(enumerate(s.kmps))
-        s._ksf, s._size, s._sig = {}, {}, {}
+        s._ksf, s._size, s._sig, s._dir = {}, {}, {}, {}
 
     def has(s, i): return i in s.idx
     def next_index(s): return max(s.idx) + 1 if s.idx else 0
@@ -119,16 +129,50 @@ class SampleSet:
     def ksf_folder(s, i):
         return os.path.join(s.folder, s.base, os.path.splitext(s.idx[i])[0])
 
+    def _fisiere(s, sub):
+        """Fișierele dintr-un folder cu mărimea și data lor, dintr-o singură citire: pe Windows, una câte una durează mult."""
+        if sub not in s._dir:
+            try:
+                with os.scandir(sub) as it:
+                    s._dir[sub] = {e.name.upper(): (e.path, e.stat().st_size, e.stat().st_mtime_ns) for e in it if e.is_file()}
+            except OSError:
+                s._dir[sub] = {}
+        return s._dir[sub]
+
+    def _ksfuri(s, i):
+        F = s._fisiere(s.ksf_folder(i))
+        for f in s.kmp_ksfs(i):
+            if f.upper() not in F:
+                raise FileNotFoundError('Lipsește ' + f)
+        return [F[f.upper()] for f in s.kmp_ksfs(i)]
+
+    def pregateste(s, progres=lambda p: None):
+        """Citește dinainte, mai multe deodată, începutul fiecărui KSF, ca listele să meargă fără pauze."""
+        from concurrent.futures import ThreadPoolExecutor
+        L = []
+        for i in s.idx:
+            try:
+                L += [x for x in s._ksfuri(i) if x not in _capete]
+            except OSError:
+                pass
+
+        def unul(x):
+            try:
+                _cap(x)
+            except OSError:
+                pass
+        with ThreadPoolExecutor(8) as ex:
+            for k, _ in enumerate(ex.map(unul, L)):
+                if not k % 50:
+                    progres(k * 100 // len(L))
+
     def size(s, i):
         """Cât ocupă multisample-ul i (suma KSF-urilor), în octeți."""
         if i not in s._size:
             tot = 0
-            sub = s.ksf_folder(i)
+            F = s._fisiere(s.ksf_folder(i))
             for f in s.kmp_ksfs(i):
-                try:
-                    tot += os.path.getsize(os.path.join(sub, f))
-                except OSError:
-                    pass
+                tot += F.get(f.upper(), (0, 0))[1]
             s._size[i] = tot
         return s._size[i]
 
@@ -137,11 +181,7 @@ class SampleSet:
 
     def signature(s, i):
         if i not in s._sig:
-            sub = s.ksf_folder(i); sig = []
-            for f in s.kmp_ksfs(i):
-                p = os.path.join(sub, f)
-                with open(p, 'rb') as fh:
-                    sig.append((fh.read(24)[8:24], os.path.getsize(p)))
+            sig = [(_cap(x), x[1]) for x in s._ksfuri(i)]
             s._sig[i] = (s.ms.get(i, '').strip(), tuple(sig))
         return s._sig[i]
 

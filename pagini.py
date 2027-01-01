@@ -1,5 +1,5 @@
 """Taburile comune celor două secțiuni: băncile, sample-urile, adusul din alt set și verificarea."""
-import os, time
+import os, threading, time
 import wx
 import kronos_edit as ke, kronos_lib as kl, pa_ops as po
 from comun import *
@@ -15,7 +15,7 @@ def spune_unde(s, ed, tip, b, i):
         spune('%s %03d' % (b.replace('-', ''), i))
         return
     L = ed.in_liste(tip, b, i)
-    t = '. '.join('%s, slotul %d' % (ed.lista_nume(x) or 'set list-ul %d' % x, y) for x, y in L)
+    t = '. '.join(ed.spune_slot(x, y) for x, y in L)
     spune('Nu e în niciun set list' if not L else t if len(L) == 1 else 'În %d locuri. %s' % (len(L), t))
 
 
@@ -51,7 +51,7 @@ class Cine(Fereastra):
         t = s.L[s.l.GetSelection()][1]
         D = [('În bancă, la %s' % s.ed.poz(*t[1:]), t)]
         if s.p.sec.fel == 'kronos':
-            D += [('În set list-ul %s, slotul %d' % (s.ed.lista_nume(x) or x, y), ('lista', x, y)) for x, y in s.ed.in_liste(*t)]
+            D += [('În set list: ' + s.ed.spune_slot(x, y), ('lista', x, y)) for x, y in s.ed.in_liste(*t)]
         k = 0
         if len(D) > 1:
             k = alege_din(s, 'Unde te duc', [x[0] for x in D])
@@ -711,6 +711,42 @@ def lista_note(parinte, ed, k, kronos, sterge=None, titlu=None):
     taci()
 
 
+def seturi_in_fundal(s):
+    """Umple lista „Din setul” (s.din, s.S). Folderele se caută pe alt fir, ca tabul să se deschidă imediat."""
+    ed, rez = s.ed, []
+
+    def cauta():
+        try:
+            rez.append(s.sec.seturi())
+        except Exception:
+            noteaza_eroarea()
+
+    def gata():
+        if not rez or not s or s.ed is not ed or s.cautare is not fir:
+            return
+        s.cautare = None
+        s.S = [x for x in rez[0] if os.path.normcase(x['id']) != os.path.normcase(ed.id)]
+        N = [x['nume'] for x in s.S]
+        if N == list(s.din.GetStrings()):
+            return
+        v = s.din.GetStringSelection()
+        s.din.Set(N)
+        if v and s.din.FindString(v) >= 0:
+            s.din.SetStringSelection(v)
+        elif N:
+            s.din.SetSelection(0)
+            s.goleste_sursa()
+    fir = threading.Thread(target=lambda: (cauta(), wx.CallAfter(gata)), daemon=True)
+    s.cautare, s.cautare_gata = fir, gata
+    fir.start()
+
+
+def asteapta_seturile(s):
+    if getattr(s, 'cautare', None):
+        s.cautare.join(30)
+        s.cautare_gata()
+
+
 class Adu(Pagina):
     """Aduce sunete dintr-un alt set în cel deschis, cu tot cu sample-uri."""
 
@@ -751,14 +787,7 @@ class Adu(Pagina):
         s.Layout()
 
     def reincarca(s):
-        s.S = [x for x in s.sec.seturi() if os.path.normcase(x['id']) != os.path.normcase(s.ed.id)]
-        v = s.din.GetStringSelection()
-        s.din.Set([x['nume'] for x in s.S])
-        if v and s.din.FindString(v) >= 0:
-            s.din.SetStringSelection(v)
-        elif s.S:
-            s.din.SetSelection(0)
-            s.goleste_sursa()
+        seturi_in_fundal(s)
         s.locuri()
 
     def goleste_sursa(s):
@@ -769,11 +798,20 @@ class Adu(Pagina):
         s.ct.SetValue('Nimic')
 
     def deschide(s):
+        asteapta_seturile(s)
         if s.din.GetSelection() < 0:
             raise ValueError('Nu am găsit alt set. Adaugă folderul lui din Setări.')
         sid = s.S[s.din.GetSelection()]['id']
         s.goleste_sursa()
-        s.src = lucreaza(s, 'Deschid setul', lambda p: s.sec.Editor(sid, p))
+
+        def f(p):
+            e = s.sec.Editor(sid, lambda x, m=None: p(x // 2 if s.kr else x))
+            if s.kr:
+                e.ss.pregateste(lambda x: p(50 + x // 4))
+                s.ed.ss.pregateste(lambda x: p(75 + x // 4))
+                s.ed.k.semnaturi()
+            return e
+        s.src = lucreaza(s, 'Deschid setul', f)
         if not s.kr:
             s.info = lucreaza(s, 'Citesc sample-urile', lambda p: (po.Info(s.src.id), po.Info(s.ed.id)))
         s.banci()

@@ -273,7 +273,7 @@ class Editor:
             if ce == 'timbru':
                 out.append('Combi %s %s, timbrul %d' % (s.poz(x, y), s.nume('combi', x, y), t + 1))
             elif ce == 'slot':
-                out.append('Set list %s, slotul %d %s' % (s.lista_nume(x) or x, y, s.slot_nume(x, y)))
+                out.append('%s, %s' % (s.spune_slot(x, y), s.slot_nume(x, y)))
             else:
                 out.append('Drum Track la programul %s %s' % (s.poz(x, y), s.nume('prog', x, y)))
         return out
@@ -825,13 +825,13 @@ class Editor:
 
     def _reia_sampleuri(s):
         s.k.ss = s.ss = kl.SampleSet(s.ss.folder, s.ss.base)
-        s._ms = None
+        s._ms = s.k._sigs = None
 
     def reia_setul(s):
         """După ce s-au adăugat sample-uri pe disc: și numele, și UUID-ul, și semnăturile."""
         import uuid
         s._reia_sampleuri()
-        s.k.U, s.k._sigs = uuid.UUID(s.ss.uuid).bytes if s.ss.uuid else None, None
+        s.k.U = uuid.UUID(s.ss.uuid).bytes if s.ss.uuid else None
 
     def program_gol(s, b):
         """Un Init Program HD-1, din setul deschis."""
@@ -973,6 +973,10 @@ class Editor:
             raise ValueError('Nu mai încap în set list, are deja toate cele 128 de sloturi.')
         with s.actiune(eticheta):
             s._rescrie(L, N + [s.gol] * (SLOTURI - len(N)))
+
+    def spune_slot(s, L, i):
+        """AGD, set list 2, slotul 111"""
+        return '%sset list %d, slotul %d' % ('' if s.lista_fara_nume(L) else s.lista_nume(L) + ', ', L, i)
 
     def lista_fara_nume(s, L):
         return re.fullmatch(r'(set ?list[ -]*\d*)?', s.lista_nume(L).strip(), re.I) is not None
