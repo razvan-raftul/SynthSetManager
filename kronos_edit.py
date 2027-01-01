@@ -732,15 +732,19 @@ class Editor:
         return [(i, s.ss.nume_ms(i), s.ss.size(i), len(f.get(i, []))) for i in sorted(s.ss.idx)]
 
     def cine_sample(s, ms):
+        return [t for t, _ in s.cine_sunete(ms)]
+
+    def cine_sunete(s, ms):
+        """Programele care folosesc sample-ul și combi-urile lor: [(text, (tip, bancă, număr))]."""
         out = []
         idx = s._indexuri()
         for b, i in s.folosiri_ms().get(ms, []):
-            out.append('Program %s %s' % (s.poz(b, i), s.nume('prog', b, i)))
+            out.append(('Program %s %s' % (s.poz(b, i), s.nume('prog', b, i)), ('prog', b, i)))
             vazut = set()
             for ce, x, y, t in idx.get(('prog', b, i), []):
                 if ce == 'timbru' and (x, y) not in vazut:
                     vazut.add((x, y))
-                    out.append('Combi %s %s, prin %s' % (s.poz(x, y), s.nume('combi', x, y), s.nume('prog', b, i)))
+                    out.append(('Combi %s %s, prin %s' % (s.poz(x, y), s.nume('combi', x, y), s.nume('prog', b, i)), ('combi', x, y)))
         return out
 
     def bucati(s, ms):

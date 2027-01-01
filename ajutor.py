@@ -207,7 +207,10 @@ Ce se vede pe ecran diferă puțin de la o versiune de sistem la alta.
 '''),
 ('sample', 'Sample-urile', '''
 La Kronos, tabul Sample-uri arată fiecare multisample, cât ocupă și câte programe îl folosesc. Poți arăta doar pe cele nefolosite.
-Spațiu ascultă. Enter spune cine îl folosește. Control L deschide lista notelor. Control E le scoate ca fișiere WAV.
+Spațiu ascultă. Enter spune cine îl folosește: programele și combi-urile.
+În lista aceea, F3 spune în ce set list și pe ce slot e pus sunetul, iar de două ori repede, banca și locul. Enter te duce la el. Dacă e și într-un set list, te întreabă unde: în bancă sau în set list.
+Alt cu săgeata stânga te aduce înapoi la sample, în aceeași listă, pe același rând.
+Control L deschide lista notelor. Control E le scoate ca fișiere WAV.
 Delete șterge sample-ul din set. Fișierele merg în Coșul de reciclare. Ștergerea asta nu se anulează cu Control Z.
 Pe un program, Enter arată sample-urile lui, iar de acolo îl poți lega la altul.
 La Pa4 și Pa3X, sample-urile nefolosite se scot din Verificare.
@@ -319,7 +322,7 @@ def ajutorul_listei(s, lista, taste):
 
 def spus(t):
     """Ctrl+Shift+W -> Control Shift W"""
-    return t.replace('Ctrl', 'Control').replace('+', ' ')
+    return t.replace('Ctrl', 'Control').replace('Left', 'Stânga').replace('+', ' ')
 
 
 def taste_generale(cadru):

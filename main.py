@@ -590,7 +590,23 @@ class Sectiune(wx.Panel):
         s.arata()
         spune('%s: %s' % ('Refăcut' if refa else 'Anulat', e))
 
+    de_unde = None      # (setul, sample-ul, rândul) din „Folosit de”, unde te întoarce Alt+Stânga
+
+    def inapoi(s):
+        k = next((k for k, p in enumerate(s.pagini) if isinstance(p, Sampleuri)), None)
+        if k is None or not s.de_unde or s.de_unde[0] is not s.ed:
+            s.de_unde = None
+            spune('Nu ai de unde să te întorci')
+            return
+        s.nb.SetSelection(k)
+        wx.CallAfter(s.pagini[k].sigur, lambda: s.pagini[k].inapoi(*s.de_unde[1:]))
+
     def du_te(s, tip, b, i):
+        if tip == 'lista':
+            k = next(k for k, p in enumerate(s.pagini) if hasattr(p, 'du_te_slot'))
+            s.nb.SetSelection(k)
+            s.pagini[k].du_te_slot(b, i)
+            return
         for k, p in enumerate(s.pagini):
             if getattr(p, 'tip', None) == tip and hasattr(p, 'du_te'):
                 s.nb.SetSelection(k)
@@ -765,7 +781,8 @@ class Cadru(wx.Frame):
                       ('&Pune înapoi ce era pe Kronos înainte de ultima trimitere', s.inapoi_kronos)])
         m('&Editare', [('&Anulează\tCtrl+Z', lambda: s.sec() and s.sec().pas_istoric(False)), ('&Refă\tCtrl+Y', lambda: s.sec() and s.sec().pas_istoric(True)),
                        (None, None), ('&Caută în set sau în ajutor…\tCtrl+F', lambda: s.sec().cauta() if s.sec() else s.ajutor.cauta() if s.nb.GetCurrentPage() is s.ajutor else None),
-                       ('Caută &peste tot, și în sample-uri…\tCtrl+Shift+F', lambda: s.sec() and s.sec().cauta(True))])
+                       ('Caută &peste tot, și în sample-uri…\tCtrl+Shift+F', lambda: s.sec() and s.sec().cauta(True)),
+                       ('Înapoi la sample-ul de la care ai plecat\tAlt+Left', c('inapoi'))])
         m('&Taburi', [('%s\tCtrl+%d' % (n, k + 1), lambda k=k: s.tab(k)) for k, n in enumerate([n for _, n in FELURI] + ['Ajutor', 'Setări'])])
         m('A&jutor', [('Ajutor pentru lista în care ești\tF1', s.f1), ('Tot ajutorul\tShift+F1', s.arata_ajutor)])
         s.SetMenuBar(mb)
@@ -978,6 +995,8 @@ class Cadru(wx.Frame):
         n = favorite.nume_tasta(k).lower()
         if k[1] == wx.WXK_BACK and k[0] in (0, wx.MOD_SHIFT):
             return 'semnul la care te întorci'
+        if k == (wx.MOD_ALT, wx.WXK_LEFT):
+            return 'înapoi la sample'
         mb = s.GetMenuBar()
         for m in range(mb.GetMenuCount()):
             for it in mb.GetMenu(m).GetMenuItems():

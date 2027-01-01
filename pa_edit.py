@@ -478,7 +478,10 @@ class Editor:
                 for fel, n in (('ms', len(k.M)), ('tobe', len(k.D))) for i in range(n)]
 
     def cine_sample(s, key):
-        return ['%s %s %s' % ('Trusa de tobe' if b.startswith('USERDK') else 'Sunetul', s.poz(b, i), s.nume('sunet', b, i)) for b, i in s._folosite().get(tuple(key), [])]
+        return [t for t, _ in s.cine_sunete(key)]
+
+    def cine_sunete(s, key):
+        return [('%s %s %s' % ('Trusa de tobe' if b.startswith('USERDK') else 'Sunetul', s.poz(b, i), s.nume('sunet', b, i)), ('sunet', b, i)) for b, i in s._folosite().get(tuple(key), [])]
 
     def bucati(s, key):
         """Sample-urile unui multisample sau ale unei tobe: [(text, locul în PCM sau None)]."""

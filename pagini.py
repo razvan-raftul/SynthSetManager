@@ -6,6 +6,69 @@ from comun import *
 from comun import A, C, S
 
 
+def spune_unde(s, ed, tip, b, i):
+    """F3 pe un program sau combi: set list-ul și slotul; de două ori repede, banca și locul. s ține minte apăsarea dinainte."""
+    acum, x = time.monotonic(), (tip, b, i)
+    doua = acum - s._f3[0] < .5 and s._f3[1] == x
+    s._f3 = (0, None) if doua else (acum, x)
+    if doua:
+        spune('%s %03d' % (b.replace('-', ''), i))
+        return
+    L = ed.in_liste(tip, b, i)
+    t = '. '.join('%s, slotul %d' % (ed.lista_nume(x) or 'set list-ul %d' % x, y) for x, y in L)
+    spune('Nu e în niciun set list' if not L else t if len(L) == 1 else 'În %d locuri. %s' % (len(L), t))
+
+
+class Cine(Fereastra):
+    """Cine folosește un sample. F3 spune set list-ul, Enter te duce la sunet; Alt+Stânga te aduce înapoi aici."""
+
+    def __init__(s, pagina, k, rand=0):
+        super().__init__(pagina, 'Folosit de')
+        s.p, s.k, s.ed, s._f3, s.tinta = pagina, k, pagina.ed, (0, None), None
+        s.L = s.ed.cine_sunete(k)
+        s.l = eticheta(s, s.b, 'Folosit de:', lambda: wx.ListBox(s, choices=[t for t, _ in s.L] or ['Nimeni.']), 1)
+        s.l.SetSelection(min(rand, max(0, len(s.L) - 1)))
+        s.l.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: s.du())
+        s.butoane(('Du-mă la el', s.du), ('Închide', None))
+        s.Bind(wx.EVT_CHAR_HOOK, s.tasta)
+        s.l.SetFocus()
+
+    def tasta(s, e):
+        c = e.GetKeyCode()
+        if s.L and wx.Window.FindFocus() is s.l and not e.HasAnyModifiers() and c in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER, wx.WXK_F3):
+            if c != wx.WXK_F3:
+                s.du()
+            elif s.p.sec.fel == 'kronos':
+                spune_unde(s, s.ed, *s.L[s.l.GetSelection()][1])
+            else:
+                spune(s.ed.poz(*s.L[s.l.GetSelection()][1][1:]))
+        else:
+            e.Skip()
+
+    def du(s):
+        if not s.L:
+            return
+        t = s.L[s.l.GetSelection()][1]
+        D = [('În bancă, la %s' % s.ed.poz(*t[1:]), t)]
+        if s.p.sec.fel == 'kronos':
+            D += [('În set list-ul %s, slotul %d' % (s.ed.lista_nume(x) or x, y), ('lista', x, y)) for x, y in s.ed.in_liste(*t)]
+        k = 0
+        if len(D) > 1:
+            k = alege_din(s, 'Unde te duc', [x[0] for x in D])
+            if k is None:
+                s.l.SetFocus()
+                return
+        s.tinta = D[k][1]
+        s.EndModal(wx.ID_OK)
+
+    def cere(s):
+        """(unde te duce sau None, rândul pe care erai)"""
+        s.ShowModal()
+        r = s.tinta, s.l.GetSelection()
+        s.Destroy()
+        return r
+
+
 class Banci(Pagina):
     """Un fel de sunete (combi-uri, programe, performance-uri...), bancă cu bancă."""
 
@@ -241,18 +304,11 @@ class Banci(Pagina):
 
     def f3(s):
         """O dată: set list-ul și slotul. De două ori repede: banca și locul din ea."""
-        i, acum = max(0, s.l.GetFocusedItem()), time.monotonic()
+        i = max(0, s.l.GetFocusedItem())
         if s.ed.e_gol(s.tip, s.banca, i):
             spune('gol')
             return
-        doua = acum - s._f3[0] < .5 and s._f3[1] == (s.banca, i)
-        s._f3 = (0, None) if doua else (acum, (s.banca, i))
-        if doua:
-            spune('%s %03d' % (s.banca.replace('-', ''), i))
-            return
-        L = s.ed.in_liste(s.tip, s.banca, i)
-        t = '. '.join('%s, slotul %d' % (s.ed.lista_nume(x) or 'set list-ul %d' % x, y) for x, y in L)
-        spune('Nu e în niciun set list' if not L else t if len(L) == 1 else 'În %d locuri. %s' % (len(L), t))
+        spune_unde(s, s.ed, s.tip, s.banca, i)
 
     def unde(s):
         i = s.alese()[0]
@@ -519,7 +575,19 @@ class Sampleuri(Pagina):
     def cine(s):
         k = s.ales()
         if k is not None:
-            arata_lista(s, 'Folosit de', s.ed.cine_sample(k), 'Nimeni.')
+            s._cine(k)
+
+    def _cine(s, k, rand=0):
+        t, rand = Cine(s, k, rand).cere()
+        if t:
+            s.sec.de_unde = s.ed, k, rand
+            s.sec.du_te(*t)
+
+    def inapoi(s, k, rand):
+        if k not in [x[0] for x in s.ed.sampleuri()]:
+            raise ValueError('Sample-ul nu mai e în set.')
+        s.du_te(k)
+        s._cine(k, rand)
 
     def _nume_ales(s):
         i = s.l.GetFocusedItem()
