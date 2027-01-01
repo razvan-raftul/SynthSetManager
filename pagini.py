@@ -650,8 +650,8 @@ class Adu(Pagina):
         x = wx.Button(s, label='Deschide setul ales')
         x.Bind(wx.EVT_BUTTON, lambda e: s.sigur(s.deschide))
         s.b.Add(x, 0, wx.LEFT, 6)
-        s.tipuri = ['combi', 'prog'] if s.kr else ['perf', 'style', 'sunet', 'pad']
-        s.ce = eticheta(s, s.b, 'Ce aduc:', lambda: wx.Choice(s, choices=['Combi-uri', 'Programe'] if s.kr else ['Performance-uri', 'Style-uri', 'Sunete', 'Pad-uri']))
+        s.tipuri = ['combi', 'prog', 'slot'] if s.kr else ['perf', 'style', 'sunet', 'pad']
+        s.ce = eticheta(s, s.b, 'Ce aduc:', lambda: wx.Choice(s, choices=['Combi-uri', 'Programe', 'Sloturi din set list'] if s.kr else ['Performance-uri', 'Style-uri', 'Sunete', 'Pad-uri']))
         s.ce.SetSelection(0)
         s.ce.Bind(wx.EVT_CHOICE, lambda e: s.banci())
         s.bc = eticheta(s, s.b, 'Banca:', lambda: wx.Choice(s))
@@ -660,10 +660,21 @@ class Adu(Pagina):
         s.l.Bind(wx.EVT_LIST_ITEM_CHECKED, lambda e: s.bifa(e.GetIndex(), True))
         s.l.Bind(wx.EVT_LIST_ITEM_UNCHECKED, lambda e: s.bifa(e.GetIndex(), False))
         s.ct = eticheta(s, s.b, 'Ales:', lambda: wx.TextCtrl(s, style=wx.TE_READONLY, value='Nimic'))
+        s.lista = eticheta(s, s.b, 'Pun în set list-ul:', lambda: wx.Choice(s))
+        s._arata_lista(False)
         s.unde = eticheta(s, s.b, 'Pun în banca:', lambda: wx.Choice(s))
-        s.comenzi(s.l, [('Ascultă', 'Ctrl+L', (C, ord('L')), s.asculta), ('Ce am ales', '', None, s.lista_alese), ('Renunță la tot', '', None, s.nimic),
+        s.comenzi(s.l, [('Ascultă', 'Ctrl+L', (C, ord('L')), s.asculta), ('Bifează tot', 'Ctrl+A', (C, ord('A')), s.tot), ('Ce am ales', '', None, s.lista_alese), ('Renunță la tot', '', None, s.nimic),
                         ('Adu în setul deschis', '', None, lambda: s.adu(False)), ('Adu într-un set nou…', '', None, lambda: s.adu(True))])
         s.umplu = False
+
+    def _arata_lista(s, da):
+        for x in (s.lista.GetPrevSibling(), s.lista):
+            x.Show(da)
+        t = 'Set list-ul:' if da else 'Banca:'
+        if s.bc.GetPrevSibling().GetLabel() != t:
+            s.bc.GetPrevSibling().SetLabel(t)
+            s.bc.SetName(t[:-1])
+        s.Layout()
 
     def reincarca(s):
         s.S = [x for x in s.sec.seturi() if os.path.normcase(x['id']) != os.path.normcase(s.ed.id)]
@@ -701,7 +712,13 @@ class Adu(Pagina):
         if not s.ed:
             return
         if s.kr:
-            L = [x for x in (s.ed.p.combi_banks() if s.tip() == 'combi' else s.ed.p.prog_banks()) if x.startswith('U-')]
+            if s.tip() == 'slot':
+                v = s.lista.GetSelection()
+                T = s.ed.liste()
+                s.lista.Set(['%s %s, %s' % x for x in T])
+                if T:
+                    s.lista.SetSelection(v if v >= 0 else next((i for i, x in enumerate(T) if x[2] == 'goală' and s.ed.lista_fara_nume(i)), next((i for i, x in enumerate(T) if x[2] == 'goală'), 0)))
+            L = [x for x in (s.ed.p.prog_banks() if s.tip() == 'prog' else s.ed.p.combi_banks()) if x.startswith('U-')]
             s.unde.Set(L)
             s.unde.SetSelection(L.index('U-A') if 'U-A' in L else 0)
         else:
@@ -709,8 +726,19 @@ class Adu(Pagina):
             s.unde.SetSelection(0)
 
     def banci(s):
+        s._arata_lista(s.tip() == 'slot')
         s.locuri()
         if not s.src:
+            return
+        if s.tip() == 'slot':
+            T = s.src.liste()
+            s.B = list(range(len(T)))
+            s.bc.Set(['%s %s, %s' % x for x in T])
+            s.l.DeleteAllItems()
+            s.E = []
+            if T:
+                s.bc.SetSelection(next((i for i, x in enumerate(T) if x[2] != 'goală'), 0))
+                s.umple()
             return
         L = s.src.banci(s.tip())
         s.B = [x[0] for x in L]
@@ -720,14 +748,16 @@ class Adu(Pagina):
 
     def umple(s):
         b = s.B[s.bc.GetSelection()]
-        if s.kr:
+        if s.tip() == 'slot':
+            L = s.src.elemente_lista(b, s.ed.k)
+        elif s.kr:
             L = kl.lista_elemente(s.src.k, s.ed.k, s.tip(), b)
         else:
             L = po.elemente(s.info[0], s.info[1], s.tip(), b)
         s.E = L
         s.umplu = True
         s.l.DeleteAllItems()
-        s.l.pune([(s.src.poz(b, e['nr']), e['nume'], ', '.join([kl.mb(e['cost'])] + e.get('note', []))) for e in L], 0)
+        s.l.pune([('%03d' % e['slot'][1] if 'slot' in e else s.src.poz(b, e['nr']), e['nume'], ', '.join([kl.mb(e['cost'])] + e.get('note', []))) for e in L], 0)
         for i, e in enumerate(L):
             if s.cheie(e) in s.alesi:
                 s.l.CheckItem(i, True)
@@ -735,11 +765,18 @@ class Adu(Pagina):
 
     @staticmethod
     def cheie(e):
-        return e['tip'], e['banca'], e['nr']
+        return ('slot',) + e['slot'] if 'slot' in e else (e['tip'], e['banca'], e['nr'])
 
     def rezumat(s):
         L = list(s.alesi.values())
         return kl.rezumat_cost(s.src.k, s.ed.k, L) if s.kr else po.rezumat_cost(s.info[0], s.info[1], L)
+
+    def total(s, r):
+        t = '%d, împreună %s' % (len(s.alesi), kl.mb(r['impreuna']))
+        if s.kr and liber_kronos() and s.ed:
+            ramane = liber_kronos() - sum(x[2] for x in s.ed.sampleuri()) - r['impreuna']
+            t += ', după aducere rămân liberi %s' % kl.mb(ramane) if ramane >= 0 else ', nu încap: lipsesc %s' % kl.mb(-ramane)
+        return t
 
     def bifa(s, i, da):
         if s.umplu:
@@ -753,10 +790,7 @@ class Adu(Pagina):
             s.ct.SetValue('Nimic')
             return
         r = s.rezumat()
-        t = '%d, împreună %s' % (len(s.alesi), kl.mb(r['impreuna']))
-        if s.kr and liber_kronos() and s.ed:
-            ramane = liber_kronos() - sum(x[2] for x in s.ed.sampleuri()) - r['impreuna']
-            t += ', după aducere rămân liberi %s' % kl.mb(ramane) if ramane >= 0 else ', nu încap: lipsesc %s' % kl.mb(-ramane)
+        t = s.total(r)
         s.ct.SetValue(t)
         if da:
             k = list(s.alesi).index(s.cheie(e))
@@ -767,7 +801,20 @@ class Adu(Pagina):
     def asculta(s):
         i = s.l.GetFocusedItem()
         if s.src and 0 <= i < len(s.E):
+            if s.E[i]['tip'] == 'fix':
+                raise ValueError('Sunetul slotului nu e în set, e unul fix din Kronos.')
             asculta_sunet(s, s.src, s.E[i]['tip'], s.E[i]['banca'], s.E[i]['nr'])
+
+    def tot(s):
+        if not s.E:
+            raise ValueError('Lista e goală.')
+        s.umplu = True
+        for i, e in enumerate(s.E):
+            s.alesi[s.cheie(e)] = e
+            s.l.CheckItem(i, True)
+        s.umplu = False
+        s.ct.SetValue(s.total(s.rezumat()))
+        spune(s.ct.GetValue())
 
     def lista_alese(s):
         if not s.alesi:
@@ -793,16 +840,33 @@ class Adu(Pagina):
         L = list(s.alesi.values())
         unde = s.unde.GetStringSelection()
         opt = dict(in_loc=not nou)
+        SL, lst = sorted((e for e in L if 'slot' in e), key=lambda e: e['slot']), ''
+        if SL:
+            ll = s.lista.GetSelection()
+            if ll < 0:
+                raise ValueError('Setul deschis nu are set list-uri.')
+            s.ed.incap_sloturi(ll, len(SL))
+            X = {e['slot'][0] for e in SL}
+            nume = s.src.lista_nume(min(X)) if len(X) == 1 else None
+            opt['sloturi'] = ll, [(s.src.slot_rec(*e['slot']), e['tip'], e['banca'], e['nr']) for e in SL], nume
+            lst = ', cu sloturile în set list-ul %03d %s' % (ll, s.ed.lista_nume(ll))
+
+            def dupa(t):
+                e = ke.Editor.pe_date(t.D)
+                t.log.append(e.pune_aduse(t, *opt['sloturi']))
+                e._sume()
+            if not live:
+                opt['dupa'] = dupa
         if nou:
             n = s.sec.cere_nume_nou()
             if not n:
                 return
             opt['folder_nou'] = opt['nou'] = n
-        elif not intreaba(s, 'Aduc %d în Kronos?' % len(L) if live else 'Aduc %d în %s și salvez setul?' % (len(L), s.ed.nume_set), 'Adu', 'Renunță'):
+        elif not intreaba(s, 'Aduc %d în Kronos%s?' % (len(L), lst) if live else 'Aduc %d în %s%s și salvez setul?' % (len(L), s.ed.nume_set, lst), 'Adu', 'Renunță'):
             return
         if s.kr:
             bt = SETARI['banca_timbre']
-            opt.update(sw_octava=SETARI['sw_octava'], banca_prog=unde if s.tip() == 'prog' else 'U-A', banca_combi=unde if s.tip() == 'combi' else 'U-A',
+            opt.update(sw_octava=SETARI['sw_octava'], banca_prog=unde if s.tip() == 'prog' else 'U-A', banca_combi=unde if s.tip() != 'prog' else 'U-A',
                        banca_timbre=[bt] + [x for x in kl.BANCI_TIMBRE if x != bt])
             f = lambda p: s.ed.adu(s.src.id, opt, L, p) if live else kl.Transfer(s.src.id, s.ed.id, opt, p).ruleaza(L)
         else:

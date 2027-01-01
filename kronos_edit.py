@@ -104,6 +104,15 @@ class Editor:
             progres(30 + k * 65 // n)
         progres(100)
 
+    @classmethod
+    def pe_date(cls, p):
+        """Doar pentru set list-urile din octeții unui set care tocmai se scrie (la adus)."""
+        e = cls.__new__(cls)
+        e.p, e.d, e.glob = p, p.d, None
+        e._istoric, e._refacut, e._tr, e._salvat, e._idx, e._ms = [], [], None, 0, None, None
+        e._gaseste_liste()
+        return e
+
     @property
     def nume_set(s):
         f = os.path.basename(s.folder)
@@ -947,6 +956,47 @@ class Editor:
             raise ValueError('Nu mai încap în set list, are deja toate cele 128 de sloturi.')
         with s.actiune(eticheta):
             s._rescrie(L, N + [s.gol] * (SLOTURI - len(N)))
+
+    def lista_fara_nume(s, L):
+        return re.fullmatch(r'(set ?list[ -]*\d*)?', s.lista_nume(L).strip(), re.I) is not None
+
+    def incap_sloturi(s, L, n):
+        if s.ultimul(L) + 1 + n > SLOTURI:
+            raise ValueError('În set list-ul %03d mai încap %d sloturi, iar tu ai ales %d.' % (L, SLOTURI - 1 - s.ultimul(L), n))
+
+    def pune_aduse(s, t, L, E, nume=None):
+        """După un adus din alt set: sloturile E (înregistrarea, tip, bancă, număr din sursă) la sfârșitul listei L, cu volumul
+        și celelalte setări ale lor, legate de locurile unde au ajuns sunetele. O listă goală, fără nume dat de el, ia numele celei aduse."""
+        s.incap_sloturi(L, len(E))
+        poz, R = s.ultimul(L) + 1, []
+        for r, tip, b, n in E:
+            r = bytearray(r)
+            loc = {'prog': t.placed, 'combi': t.combi_puse}.get(tip, {}).get((b, n))
+            if loc:
+                r[25] = (r[25] & 0xe0) | (kl.PB_ID[loc[0]] if tip == 'prog' else kl.CB.index(loc[0]))
+                r[26] = loc[1]
+            R.append(bytes(r))
+        with s.actiune('adusul din alt set'):
+            if nume and not poz and s.lista_fara_nume(L):
+                s.redenumeste_lista(L, nume)
+            s.insereaza(L, poz, R)
+        return 'Set list %03d %s: %d %s, de la slotul %03d.' % (L, s.lista_nume(L), len(R), 'slot pus' if len(R) == 1 else 'sloturi puse', poz)
+
+    def elemente_lista(s, L, tinta):
+        """Sloturile listei L ca elemente de adus în setul tinta (KronosSet): sunetul fiecăruia, cu tot cu cost."""
+        out = []
+        for i in range(SLOTURI):
+            o = s._slot(L, i)
+            if s.slot_gol(L, i) or s.d[o + 24] & 3 > 1:       # gol sau song
+                continue
+            x = s.slot_tinta(L, i)
+            nume = s.slot_nume(L, i) or 'fără nume'
+            e = dict(slot=(L, i), nume=nume, eticheta='slotul %03d %s' % (i, nume), cost=0, tip='fix', banca='', nr=i, note=['rămâne legat de același loc'])
+            if x and x[1] in (s.p.prog_banks() if x[0] == 'prog' else s.p.combi_banks()) and x[2] < s.p.count(x[0], x[1]):
+                ms, note = s.k.ms_element(*x)
+                e.update(tip=x[0], banca=x[1], nr=x[2], note=['%s %s' % (NUME_TIP[x[0]], s.poz(*x[1:]))] + note, cost=kl.cost_in_tinta(s.k, ms, tinta))
+            out.append(e)
+        return out
 
     def muta_in_lista(s, L, sel, L2, poz):
         recs = [s.slot_rec(L, i) for i in sorted(sel)]

@@ -599,6 +599,8 @@ class Live(ke.Editor):
             for tip, b, i in t.scrise:
                 x, y = s._loc(tip, b, i)
                 s._w(x, t.D.d[x:y])
+            if opt.get('sloturi'):
+                J.append(s.pune_aduse(t, *opt['sloturi']))
         return [x for x in J if not x.startswith(('Setul este în', 'Sample-uri aduse', 'Verificare:'))]
 
 
@@ -614,7 +616,7 @@ class _Adu(kl.Transfer):
         t.out, t.dbase = ed.ss.folder, ed.ss.base
         t.SU = uuid.UUID(t.src.uuid).bytes if t.src.uuid else b'\xff' * 16
         t.DU = ed.k.U or t.SU
-        t.aliases, t.ms_map, t.new_kmp, t.placed, t.taken, t.scrise, t.adus = set(), {}, [], {}, set(), [], 0
+        t.aliases, t.ms_map, t.new_kmp, t.placed, t.combi_puse, t.taken, t.scrise, t.adus = set(), {}, [], {}, {}, set(), [], 0
         bune = {x[0] for x in ed.sampleuri()}
         t.dst_sigs = {k: v for k, v in ed.k.semnaturi().items() if v in bune}
         t.used_by_combi = {(kl.ID_PB[t.D.d[o + 1]], t.D.d[o]) for cb in ed.p.combi_banks() for ci in range(ed.p.count('combi', cb)) if not ed.e_gol('combi', cb, ci)

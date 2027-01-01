@@ -217,6 +217,9 @@ Dacă scrii în Setări câtă memorie liberă ai pe Kronos, aplicația îți sp
 Alegi setul, apoi Deschide setul ales. Alegi ce fel de sunete aduci și banca.
 Bifezi cu Spațiu ce vrei. La fiecare auzi câți MB adaugă și cu ce împarte sample-uri.
 Control L ascultă sunetul înainte să-l aduci.
+La Kronos poți aduce și din set list-uri. La Ce aduc alegi Sloturi din set list, apoi alegi set list-ul. Control A le bifează pe toate.
+La Pun în set list-ul alegi unde intră sloturile în setul tău. Se pun după ultimul slot ocupat, cu numele și volumul lor, iar sunetele lor vin în bănci. Un sunet care e deja la fel în setul tău nu se pune a doua oară.
+Dacă set list-ul e gol și nu i-ai dat tu un nume, ia numele celui adus.
 Adu în setul deschis pune totul în locuri libere, cu sample-uri cu tot. Nu calcă peste ce ai.
 La Pa5 vin și ritmuri, performance-uri și paduri, cu sunetele lor.
 '''),

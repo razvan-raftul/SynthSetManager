@@ -327,16 +327,18 @@ def rezumat_cost(src, tinta, elemente):
     per = []
     toate = set()
     for e in elemente:
-        ms, note = src.ms_element(e['tip'], e['banca'], e['nr'])
+        ms = set() if e['tip'] == 'fix' else src.ms_element(e['tip'], e['banca'], e['nr'])[0]
         per.append((e, ms))
         toate |= ms
     linii = []
+    sunet = lambda e: (e['tip'], e['banca'], e['nr'])
     for k, (e, ms) in enumerate(per):
-        cu = []
+        cu, vazute = [], set()
         for j, (e2, ms2) in enumerate(per):
-            if j != k and ms & ms2:
+            if j != k and ms & ms2 and sunet(e) != sunet(e2) and sunet(e2) not in vazute:
+                vazute.add(sunet(e2))
                 cu.append('%s %03d %s' % (e2['banca'], e2['nr'], src.nume(e2['tip'], e2['banca'], e2['nr'])))
-        linii.append(dict(eticheta='%s %03d %s' % (e['banca'], e['nr'], src.nume(e['tip'], e['banca'], e['nr'])),
+        linii.append(dict(eticheta=e['eticheta'] if 'eticheta' in e else '%s %03d %s' % (e['banca'], e['nr'], src.nume(e['tip'], e['banca'], e['nr'])),
                           cost=cost_in_tinta(src, ms, tinta), imparte=cu))
     separat = sum(l['cost'] for l in linii)
     impreuna = cost_in_tinta(src, toate, tinta)
@@ -396,7 +398,7 @@ class Transfer:
         t.next_ms = t.dst.next_index()
         t.progres(82, 'Compar sample-urile')
         t.dst_sigs = t.dst.semnaturi()
-        t.placed = {}
+        t.placed, t.combi_puse = {}, {}
         t.taken = set()
         t.adus = 0
         t.scrise = []        # (tip, banca, nr) scrise în țintă
@@ -565,6 +567,8 @@ class Transfer:
         return db, di
 
     def copy_combi(t, sb, si):
+        if (sb, si) in t.combi_puse:        # mai multe sloturi pot cere același combi
+            return
         S, D = t.S, t.D
         cs, sz = S.combi(sb, si); rec = bytearray(S.d[cs:cs + sz])
         t.log.append('Combi %s %03d "%s":' % (sb, si, pname(rec, 0)))
@@ -582,6 +586,13 @@ class Transfer:
             rec[to + 1] = PB_ID[nb]; rec[to] = ni
         if t.opt.get('sw_octava'):
             rec[C_SW1] = 3; rec[C_SW1 + 1] = 4
+        for b in D.combi_banks():
+            for i in range(D.count('combi', b)):
+                q = D.combi(b, i)[0]
+                if D.d[q:q + sz] == rec:
+                    t.combi_puse[(sb, si)] = (b, i)
+                    t.log.append('  combi-ul există deja identic în țintă pe %s %03d, îl folosesc pe acela.' % (b, i))
+                    return
         db = t.opt.get('banca_combi', 'U-A')
         banci = [db] + [b for b in D.combi_banks() if b.startswith('U-') and b != db]
         for b in banci:
@@ -593,6 +604,7 @@ class Transfer:
         t.taken.add(('C', b, di))
         dc, _ = D.combi(b, di); D.d[dc:dc + sz] = rec
         t.scrise.append(('combi', b, di))
+        t.combi_puse[(sb, si)] = (b, di)
         t.log.append('  combi-ul pus pe %s %03d.' % (b, di))
 
     # --- scrierea
@@ -673,8 +685,10 @@ class Transfer:
             t.progres(85 + k * 10 // max(n, 1), None)
             if e['tip'] == 'prog':
                 t.copy_program(e['banca'], e['nr'], [t.opt.get('banca_prog', 'U-A')], 'Program')
-            else:
+            elif e['tip'] == 'combi':
                 t.copy_combi(e['banca'], e['nr'])
+        if t.opt.get('dupa'):
+            t.opt['dupa'](t)
         t.progres(96, 'Scriu setul')
         t.scrie()
         t.progres(98, 'Verific')
