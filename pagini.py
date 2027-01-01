@@ -536,7 +536,9 @@ class Sampleuri(Pagina):
              ('Cine îl folosește', 'Enter', (0, wx.WXK_RETURN), s.cine),
              ('Ascultă', 'Spațiu', (0, wx.WXK_SPACE), lambda: s.ales() is not None and canta(s, s.ed, s.ales())),
              ('Șterge', 'Delete', (0, wx.WXK_DELETE), s.sterge)]
-        s.comenzi(s.l, L, (s.t_note, 'Exportă în WAV', 'Cine îl folosește'))
+        if kr:
+            L.insert(1, ('Program sau combi nou din WAV-uri…', 'Ctrl+N', (C, ord('N')), s.din_wav))
+        s.comenzi(s.l, L, (s.t_note, 'Program sau combi nou din WAV-uri…', 'Exportă în WAV', 'Cine îl folosește'))
         s.total = eticheta(s, s.b, 'Memorie:', lambda: wx.TextCtrl(s, style=wx.TE_READONLY))
 
     def ales(s):
@@ -576,6 +578,10 @@ class Sampleuri(Pagina):
         k = s.ales()
         if k is not None:
             s._cine(k)
+
+    def din_wav(s):
+        from din_wav import din_wav
+        din_wav(s.sec)
 
     def _cine(s, k, rand=0):
         t, rand = Cine(s, k, rand).cere()

@@ -776,6 +776,7 @@ class Cadru(wx.Frame):
                       ('Efectele: reverb, delay, pornite, oprite, intensitate…\tF8', s.fereastra_efecte),
                       ('Încearcă pe orgă sunete din fabrică sau din alt set…\tCtrl+Shift+E', s.incearca),
                       ('Împarte clapele, un sunet la stânga și altul la dreapta…\tCtrl+Shift+N', s.imparte),
+                      ('Program sau combi nou din WAV-uri…', s.din_wav),
                       ('Write: scrie pe Kronos sunetul ales\tCtrl+W', s.write_kronos),
                       ('&Trimite din set în Kronos, iar în Kronos Live din Kronos în calculator…\tCtrl+Shift+W', s.trimite_in_kronos),
                       ('&Pune înapoi ce era pe Kronos înainte de ultima trimitere', s.inapoi_kronos)])
@@ -1073,6 +1074,14 @@ class Cadru(wx.Frame):
             if s.sec() is not s.sectiuni[0]:
                 raise ValueError('Împărțirea clapelor merge la seturile de Kronos.')
             imparte(s)
+        except Exception as e:
+            eroare(s, e)
+
+    def din_wav(s):
+        from din_wav import din_wav
+        try:
+            s.nb.SetSelection(0)
+            din_wav(s.sectiuni[0])
         except Exception as e:
             eroare(s, e)
 

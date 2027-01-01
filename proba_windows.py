@@ -306,6 +306,19 @@ def main(exe):
         sc = [e.scala('prog', 'U-A', k) for k in range(4)]; print('scale U-A 0-3:', sc); assert (12, 2) in sc, 'coma nu s-a pus'
         assert e.nume('prog', 'U-A', 0) == 'Acordeon' and e.timbre('U-A', 0)[0][1:] == ('U-A', 1), 'timbrul n-a urmat programul'
         assert e.slot_tinta(0, 0) == ('prog', 'U-A', 0)
+        # Program din WAV-uri: folderul copiat în Explorer, lipit în fereastră
+        import wave, math
+        fw = os.path.join(d, 'Nai meu'); os.makedirs(fw)
+        for n in (55, 62, 69):
+            x = wave.open(os.path.join(fw, 'nai %d.wav' % n), 'wb'); x.setparams((1, 2, 44100, 0, 'NONE', ''))
+            x.writeframes(b''.join(struct.pack('<h', int(9000 * math.sin(2 * math.pi * 440 * 2 ** ((n - 69) / 12) * i / 44100))) for i in range(30000))); x.close()
+        subprocess.run(['powershell', '-NoProfile', '-Command', 'Set-Clipboard -Path "%s"' % fw], check=True)
+        w.set_focus(); T('%4'); time.sleep(1); l = next(x for x in w.descendants(class_name='SysListView32') if x.is_visible()); l.set_focus(); T('^n'); time.sleep(1.5)
+        dl = app.window(title='Program sau combi din WAV-uri'); T('^v'); time.sleep(3); l = dl.child_window(class_name='SysListView32').wrapper_object()
+        R = [(l.item(i, 0).text(), l.item(i, 1).text()) for i in range(l.item_count())]; print('wav:', R, sb()); ImageGrab.grab().save('proba.png'); assert R == [('nai 55', 'Sol 3'), ('nai 62', 'Re 4'), ('nai 69', 'La 4')]
+        next(x for x in dl.descendants(class_name='Button') if x.window_text() == 'Fă sunetul').set_focus(); T('{SPACE}'); time.sleep(3); T('{ENTER}'); time.sleep(1); w.set_focus(); T('^s'); time.sleep(2)
+        e = ke.Editor(copie); R = next(('U-A', i) for i in range(128) if e.nume('prog', 'U-A', i) == 'Nai meu'); print('wav in set:', R, e.zone(*R), [x for x, _ in e.bucati(0)])
+        assert len(e.bucati(e.zone(*R)[0]['ms'])) == 3 and e.nume('prog', 'U-A', 0) == 'Acordeon' and not os.path.exists(pcg[:-4] + '_UserBank.KSC')
         # Ascultă la Kronos: un combi, cântat din litere
         import ctypes
         def fata():

@@ -216,6 +216,22 @@ Pe un program, Enter arată sample-urile lui, iar de acolo îl poți lega la alt
 La Pa4 și Pa3X, sample-urile nefolosite se scot din Verificare.
 Dacă scrii în Setări câtă memorie liberă ai pe Kronos, aplicația îți spune cât îți mai rămâne.
 '''),
+('wav', 'Program sau combi din WAV-uri', '''
+Face sample-uri de Kronos din WAV-urile tale, și din ele un program sau un combi. Merge la seturile de Kronos de pe laptop, nu în Kronos Live.
+În tabul Sample-uri apeși Control N. Îl găsești și în meniul Kronos. Se deschide o fereastră cu lista WAV-urilor, goală la început.
+În listă, Control N adaugă WAV-uri. Sau le copiezi din folderul lor cu Control C și le lipești aici cu Control V. Poți lipi și un folder întreg.
+La fiecare auzi numele, nota și cât ține. Nota o ia din nume, dacă e scrisă acolo, sau din sunet. Dacă scrie nesigur, n-a putut să-și dea seama.
+F2 schimbă nota: o alegi din listă, sau apeși clapa pe orgă dacă e legat cablul. Spațiu ascultă. Delete scoate din listă, fișierul tău rămâne.
+Cu Tab ajungi la Ce fac. Sunt patru feluri.
+Un program, cu WAV-urile împărțite pe clape: pentru un instrument înregistrat pe mai multe note. Fiecare cântă în jurul notei lui.
+Un program de tobe sau efecte: fiecare WAV stă doar pe clapa lui și sună la fel cum e înregistrat. Pornesc de la Do 2, la rând.
+Câte un program din fiecare WAV.
+Un combi, cu câte un timbru din fiecare WAV: toate cântă deodată, cel mult 16.
+Mai jos scrii numele și alegi banca. La Model poți alege un program de-al tău, de la care ia efectele și reglajele. Altfel pornește de la un program gol, fără efecte.
+Fă sunetul pune totul în locuri goale. Apoi salvezi cu Control S. Control Z scoate programul, dar sample-urile rămân în tabul Sample-uri, de unde le ștergi cu Delete.
+WAV-urile stereo se fac mono. Dacă WAV-ul are buclă salvată în el, se păstrează. Dacă nu, nota se termină când se termină WAV-ul.
+Sample-urile noi nu trec prin cablu. Ca să le auzi pe orgă, pui setul pe stick și îl încarci din Disk.
+'''),
 ('adu', 'Adu din alt set', '''
 Alegi setul, apoi Deschide setul ales. Alegi ce fel de sunete aduci și banca.
 Bifezi cu Spațiu ce vrei. La fiecare auzi câți MB adaugă și cu ce împarte sample-uri.

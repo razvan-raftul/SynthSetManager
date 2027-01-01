@@ -827,6 +827,19 @@ class Editor:
         s.k.ss = s.ss = kl.SampleSet(s.ss.folder, s.ss.base)
         s._ms = None
 
+    def reia_setul(s):
+        """După ce s-au adăugat sample-uri pe disc: și numele, și UUID-ul, și semnăturile."""
+        import uuid
+        s._reia_sampleuri()
+        s.k.U, s.k._sigs = uuid.UUID(s.ss.uuid).bytes if s.ss.uuid else None, None
+
+    def program_gol(s, b):
+        """Un Init Program HD-1, din setul deschis."""
+        r = s._init('prog', b)
+        if r[kl.OSCMODE] & 7 or len(r) < kl.ZONE0 + 8 * kl.ZONE_STRIDE:
+            raise ValueError('Nu am în set niciun program Init de unde să pornesc.')
+        return r
+
     def wav(s, cale):
         return ksf_wav(cale)
 

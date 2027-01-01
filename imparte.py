@@ -5,11 +5,11 @@ from comun import *
 from pagini import alege_sunet
 
 
-def cere_nota(parinte, cadru, acum=60):
-    """Nota de la care începe partea dreaptă: apăsată pe Kronos, sau aleasă din listă. None dacă renunță."""
+def cere_nota(parinte, cadru, acum=60, titlu='Unde se despart clapele', ce='Prima notă din dreapta. '):
+    """O notă (de obicei cea de la care începe partea dreaptă): apăsată pe Kronos, sau aleasă din listă. None dacă renunță."""
     k = cadru.cauta_kronos()
-    d = Fereastra(parinte, 'Unde se despart clapele', (460, 420))
-    text = 'Prima notă din dreapta. ' + ('Apeși clapa pe orgă, sau o alegi din listă și dai Enter:' if k and k.i else 'O alegi din listă și dai Enter:')
+    d = Fereastra(parinte, titlu, (460, 420))
+    text = ce + ('Apeși clapa pe orgă, sau o alegi din listă și dai Enter:' if k and k.i else 'O alegi din listă și dai Enter:')
     l = eticheta(d, d.b, text, lambda: wx.ListBox(d, choices=[ke.nota(n) for n in range(1, 128)]), 1)
     l.SetSelection(acum - 1)
     r = []
