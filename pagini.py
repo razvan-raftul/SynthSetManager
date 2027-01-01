@@ -6,13 +6,13 @@ from comun import *
 from comun import A, C, S
 
 
-def spune_unde(s, ed, tip, b, i):
-    """F3 pe un program sau combi: set list-ul și slotul; de două ori repede, banca și locul. s ține minte apăsarea dinainte."""
+def spune_unde(s, ed, tip, b, i, banca_intai=False):
+    """F3 pe un program sau combi: set list-ul și slotul; de două ori repede, felul, banca și locul (sau invers, la sample-uri). s ține minte apăsarea dinainte."""
     acum, x = time.monotonic(), (tip, b, i)
     doua = acum - s._f3[0] < .5 and s._f3[1] == x
     s._f3 = (0, None) if doua else (acum, x)
-    if doua:
-        spune('%s %03d' % (b.replace('-', ''), i))
+    if doua != banca_intai:
+        spune('%s%s %03d' % ((ke.NUME_TIP[tip] + ', ') if banca_intai else '', b.replace('-', ''), i))
         return
     L = ed.in_liste(tip, b, i)
     t = '. '.join(ed.spune_slot(x, y) for x, y in L)
@@ -20,7 +20,7 @@ def spune_unde(s, ed, tip, b, i):
 
 
 class Cine(Fereastra):
-    """Cine folosește un sample. F3 spune set list-ul, Enter te duce la sunet; Alt+Stânga te aduce înapoi aici."""
+    """Cine folosește un sample. F3 spune banca, de două ori set list-ul, Enter te duce la sunet; Alt+Stânga te aduce înapoi aici."""
 
     def __init__(s, pagina, k, rand=0):
         super().__init__(pagina, 'Folosit de')
@@ -39,7 +39,7 @@ class Cine(Fereastra):
             if c != wx.WXK_F3:
                 s.du()
             elif s.p.sec.fel == 'kronos':
-                spune_unde(s, s.ed, *s.L[s.l.GetSelection()][1])
+                spune_unde(s, s.ed, *s.L[s.l.GetSelection()][1], banca_intai=True)
             else:
                 spune(s.ed.poz(*s.L[s.l.GetSelection()][1][1:]))
         else:
