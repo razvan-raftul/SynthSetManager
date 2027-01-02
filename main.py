@@ -774,6 +774,7 @@ class Cadru(wx.Frame):
                       ('Transpunerea…\tF6', s.fereastra_transp),
                       ('Timbrele sau oscilatoarele a ce cântă: volum, mut, solo…\tF7', s.fereastra_timbre),
                       ('Efectele: reverb, delay, pornite, oprite, intensitate…\tF8', s.fereastra_efecte),
+                      ('Ribbon-ul: câte semitonuri, filtrul, volumul, pe ce timbre…\tF9', s.fereastra_ribbon),
                       ('Încearcă pe orgă sunete din fabrică sau din alt set…\tCtrl+Shift+E', s.incearca),
                       ('Împarte clapele, un sunet la stânga și altul la dreapta…\tCtrl+Shift+N', s.imparte),
                       ('Program sau combi nou din WAV-uri…', s.din_wav),
@@ -1173,6 +1174,19 @@ class Cadru(wx.Frame):
             return spune('Sunetul acesta nu e în setul deschis')
         from efecte import Efecte
         Efecte(s, s, ed, v, urmareste=True).arata()
+        s.sectiuni[0].arata()
+
+    def fereastra_ribbon(s):
+        ed = s.ed_kronos()
+        if not ed:
+            return spune('Deschide întâi un set Kronos, sau intră în Kronos Live cu Ctrl+K')
+        v = s._ce_canta()
+        if not v:
+            return
+        if v[1] not in (ed.p.pidx if v[0] == 'prog' else ed.p.cidx) or ed.e_gol(*v):
+            return spune('Sunetul acesta nu e în setul deschis')
+        from ribon_sunet import Ribbon
+        Ribbon(s, s, ed, v, urmareste=True).arata()
         s.sectiuni[0].arata()
 
     def transpune_global(s, n):

@@ -195,6 +195,10 @@ def proba_live(exe, d):
         c.set_focus(); T('{HOME}', 1); T('{F8}', 1.5); dl = Application(backend='win32').connect(process=p.pid).window(title_re='Efectele din .*'); print('efecte:', dl.window_text(), [x.window_text() for x in dl.descendants(class_name='Static')])
         x = dl.descendants(class_name='ListBox')[1]; x.set_focus(); T('{HOME}', .5); T('{RIGHT}', .7); print('efecte dreapta:', x.item_texts()[0], '|', sb()); assert 'Master 1, 5' in sb(), sb()
         T('^z', .7); T('{ESC}', 1); assert 'nesalvat' not in titlu(), titlu()
+        c.set_focus(); T('{HOME}', 1); T('{F9}', 1.5); dl = Application(backend='win32').connect(process=p.pid).window(title_re='Ribbon-ul din .*'); print('ribbon:', dl.window_text(), [x.item_texts() for x in dl.descendants(class_name='ListBox')])
+        T('{SPACE}', .7); print('ribbon timbru:', sb()); assert 'ribbon' in sb(), sb()
+        dl.descendants(class_name='ListBox')[1].set_focus(); T('{HOME}', .5); T('{SPACE}', .7); print('ribbon inaltime:', sb()); assert '2 semitonuri' in sb(), sb()
+        T('^z', .7); T('^z', .7); T('{ESC}', 1); assert 'nesalvat' not in titlu(), titlu()
         T('%1', 1)
         # Favorite: Control+D si tasta Q, apoi Q din alt tab; Backspace pune semnul
         l = viz('ListBox')[1]; l.set_focus(); T('{HOME}', .5); T('{DOWN}', .7); T('^d', 1.5); T('^q', 1.5); print('favorit:', sb()); assert 'e la Favorite, pe Ctrl+Q' in sb(), sb()

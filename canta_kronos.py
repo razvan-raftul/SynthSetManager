@@ -87,7 +87,7 @@ class TranspunereAici(live.Mica):
 class CantatKronos(Fereastra):
     sectiune_ajutor = 'canta_k'
     TASTE = [('Cânți: literele de la A la L sunt clapele albe, rândul de sus cele negre', 'A'), ('O octavă mai sus', 'X'), ('O octavă mai jos', 'Z'), ('Ține notele, ca pedala, cât o apeși', 'Spațiu'),
-             ('Sunetul următor', 'N'), ('Sunetul dinainte', 'P'), ('Scala: coma și terța', 'F5'), ('Transpunerea', 'F6'), ('SW1', 'F7'), ('SW2', 'F8'), ('Ribbon-ul pe touchpad, pornit sau oprit', 'R'),
+             ('Sunetul următor', 'N'), ('Sunetul dinainte', 'P'), ('Scala: coma și terța', 'F5'), ('Transpunerea', 'F6'), ('SW1', 'F7'), ('SW2', 'F8'), ('Ce face ribbon-ul la sunetul acesta', 'F9'), ('Ribbon-ul pe touchpad, pornit sau oprit', 'R'),
              ('Câți centimetri are ribbon-ul', 'Shift+R'), ('Mai tare', 'plus'), ('Mai încet', 'minus'), ('Ce loc are sunetul', 'F3'), ('Ce claviatură e legată', 'F4'), ('Sunetul vine de pe Kronos sau din laptop', 'Q')]
     TASTE_T = [('Oprește sau pornește timbrul', 'Spațiu'), ('Timbrul mai tare', 'plus'), ('Timbrul mai încet', 'minus'), ('Volumul timbrului', 'F4'), ('Cântă doar timbrul acesta', 'M')]
 
@@ -317,6 +317,16 @@ class CantatKronos(Fereastra):
         scrie_setari()
         spune('Ribbon pornit' if s.ribon else 'Ribbon oprit')
 
+    def ce_face_ribon(s):
+        """F9: fereastra care schimbă ribbon-ul în set; la închidere, sunetul se pregătește din nou."""
+        cadru = next((w for w in wx.GetTopLevelWindows() if hasattr(w, 'cauta_kronos')), None)
+        if not cadru or cadru.ed_kronos() is not s.ed:
+            raise ValueError('Sunetul e din alt set. Ribbon-ul se schimbă doar în setul deschis.')
+        from ribon_sunet import Ribbon
+        s._ridica()
+        Ribbon(s, cadru, s.ed, (s.tip, *s.L[s.i])).arata()
+        s.alege(s.i, False)
+
     def centimetri(s):
         lat = s.ribon.latime if s.ribon else 0
         d = wx.TextEntryDialog(s, 'Câți centimetri are ribbon-ul, în jurul mijlocului. 0 înseamnă tot touchpad-ul.' + (' Touchpad-ul tău are %s centimetri.' % (('%.1f' % lat).replace('.', ',')) if lat else ''),
@@ -502,6 +512,8 @@ class CantatKronos(Fereastra):
             TranspunereAici(s).cere()
         elif k in (wx.WXK_F7, wx.WXK_F8):
             s.comutator(k - wx.WXK_F7)
+        elif k == wx.WXK_F9:
+            s.ce_face_ribon()
         elif k in (ord('X'), ord('Z')):
             s.muta_octava(12 if k == ord('X') else -12)
         elif k in (ord('N'), ord('P')):

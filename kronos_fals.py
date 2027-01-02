@@ -120,7 +120,11 @@ class Kronos(kronos_midi.Kronos):
                 exi = s.e.p.is_exi_bank(s.canta[1])
                 K = osc.EXI if exi else osc.HD1
                 v = m[10] << 14 | m[11] << 7 | m[12]
-                if m[5] == 0 and m[8] == 0:
+                import ribon_sunet as rs
+                q = next((o for o, x in rs.SYX.items() if x == (m[6], m[7], m[8])), None) if not exi and m[5] in (9, 10) else None
+                if q:
+                    s.tampon[q + 466 * (m[5] - 9)] = v & 255
+                elif m[5] == 0 and m[8] == 0:
                     s.tampon[kl.OSCMODE] = s.tampon[kl.OSCMODE] & ~7 & 255 | v
                 else:
                     soc, n = (None, m[9]) if m[5] == 0 else (m[6], m[5] - (11 if exi else 9))

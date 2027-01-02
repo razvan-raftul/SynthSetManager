@@ -38,7 +38,8 @@ def bloc(n, sel, poz):
 CAMPURI = {'banca': (1, 0, 8, False, 8), 'program': (0, 0, 8, False, 9), 'canal': (2, 0, 5, False, 10), 'stare': (2, 5, 3, False, 11),
            'volum': (5, 0, 8, False, 2), 'transpunere': (7, 0, 8, True, 22), 'acordaj': (8, 0, 16, True, 23), 'pan': (14, 0, 8, False, 1),
            'send1': (15, 0, 8, False, 3), 'send2': (16, 0, 8, False, 4), 'scala_prog': (34, 5, 1, False, 28), 'mut': (34, 7, 1, False, 14),
-           'sus': (37, 0, 8, False, 29), 'jos': (38, 0, 8, False, 31), 'vsus': (40, 0, 8, False, 33), 'vjos': (41, 0, 8, False, 35)}
+           'sus': (37, 0, 8, False, 29), 'jos': (38, 0, 8, False, 31), 'vsus': (40, 0, 8, False, 33), 'vjos': (41, 0, 8, False, 35),
+           'ribbon': (32, 7, 1, False, 44)}
 
 
 def _camp(r, k):
@@ -452,6 +453,19 @@ class Editor:
                 v = max(-60, min(60, baza[t] + n))
                 s._w(s._tq(b, i, t) + 7, bytes((v & 255,)))
 
+    def copie_program(s, pb, pi, ce='programului'):
+        """Copia programului în ultima bancă liberă de același fel. Întoarce (banca, locul)."""
+        po, sz = s._off('prog', pb, pi)
+        exi = s.p.is_exi_bank(pb)
+        for bb in reversed(s.p.prog_banks()):
+            if not bb.startswith('U-') or s.p.is_exi_bank(bb) != exi or s._off('prog', bb, 0)[1] != sz:
+                continue
+            for k in range(s.locuri('prog', bb) - 1, -1, -1):
+                if s.e_gol('prog', bb, k):
+                    s._w(s._off('prog', bb, k)[0], bytes(s.d[po:po + sz]))
+                    return bb, k
+        raise ValueError('Nu mai e loc liber pentru copia %s.' % ce)
+
     def ton_terta(s, b, i, ton):
         """Mută terța pe alt ton fără să atingă alte combi-uri: copie a programului de terță în ultima bancă liberă de același fel."""
         noi = []
@@ -462,21 +476,8 @@ class Editor:
                 po, sz = s._off('prog', pb, pi)
                 if s.d[po + 2570] == ton:
                     continue
-                exi = s.p.is_exi_bank(pb)
-                loc = None
-                for bb in reversed(s.p.prog_banks()):
-                    if not bb.startswith('U-') or s.p.is_exi_bank(bb) != exi or s._off('prog', bb, 0)[1] != sz:
-                        continue
-                    for k in range(s.locuri('prog', bb) - 1, -1, -1):
-                        if s.e_gol('prog', bb, k):
-                            loc = (bb, k)
-                            break
-                    if loc:
-                        break
-                if not loc:
-                    raise ValueError('Nu mai e loc liber pentru copia programului de terță.')
+                loc = s.copie_program(pb, pi, 'programului de terță')
                 no = s._off('prog', *loc)[0]
-                s._w(no, bytes(s.d[po:po + sz]))
                 s._w(no + 2570, bytes((ton,)))
                 TON = ['DO', 'DO#', 'RE', 'MIb', 'MI', 'FA', 'FA#', 'SOL', 'SOL#', 'LA', 'SIb', 'SI']
                 vechi = s.nume('prog', pb, pi).split()
