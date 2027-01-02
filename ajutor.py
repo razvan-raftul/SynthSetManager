@@ -60,7 +60,7 @@ Ce scrii cu Control W se adună și el. Te întreabă la următorul Control S sa
 Dacă ieși și alegi Nu salva, Kronos-ul primește înapoi ce era.
 Dacă scrii ceva din panoul Kronos-ului, aplicația citește din nou banca aceea.
 Înainte de fiecare salvare se face o copie pe laptop. După ce ieși din Kronos Live, din meniul Kronos, Pune înapoi aduce ce era înainte de ultima salvare.
-Control Shift W face un set nou pe laptop din ce e pe Kronos, cu programe, combi-uri, set list-uri și Global. Control Shift S face același lucru. Sample-urile se copiază din setul de pe laptop, nu vin prin cablu. Merge dacă setul din care ai încărcat Kronos-ul e în aplicație.
+Control Shift W aduce ce e pe Kronos într-un set nou pe laptop. Control Shift S face același lucru. Cum merge scrie la Kronos: trimiți din set, fără Disk.
 
 Sample-urile în Kronos Live
 Vezi sample-urile încărcate în Kronos și ce programe le folosesc. Poți lega un program la alt sample încărcat.
@@ -79,7 +79,11 @@ Dacă nu-l găsește: verifică să nu fie deschis alt program care folosește K
 '''),
 ('k_trimite', 'Kronos: trimiți din set, fără Disk', '''
 Control Shift W trimite din setul deschis în Kronos: un sunet, o bancă, un set list sau toate programele și combi-urile.
-În Kronos Live aceeași tastă merge invers: aduce ce e în Kronos într-un set nou pe calculator.
+Merge și invers: aduce ce e în Kronos într-un set nou pe laptop. În Kronos Live, Control Shift W face direct asta. Când ești în setul tău, e ultimul rând din listă.
+Scrii numele setului și bifezi ce vrei: programele, combi-urile, set list-urile, trusele de tobe cu wave sequence-urile, Global, sample-urile. La început sunt toate bifate. Ce nu bifezi rămâne cum e în setul de pe laptop.
+Setul nou e un folder în Documente, Synth Set Manager, Kronos, dacă nu ai schimbat folderul în Setări. Apare în listă la Control O.
+Sample-urile nu vin prin cablu, se copiază din setul de pe laptop. De aceea setul din care ai încărcat Kronos-ul trebuie să fie și în aplicație.
+Ultima bifă înregistrează sunetele din fabrică și EXi din set list-uri, ca să sune mai bine la Control L. Pentru ea legi și sunetul din ieșirea Kronos-ului în intrarea laptopului. Ține cam un minut de fiecare sunet. Escape oprește, ce s-a luat rămâne, iar data viitoare continuă de acolo.
 Dacă trimiți un combi sau un set list, aplicația verifică singură dacă pe orgă sunt aceleași programe. Dacă sunt altfel, îți spune care și te întreabă dacă le trimite și pe ele. Dacă sunt la fel, nu întreabă nimic.
 Întâi face o copie cu ce era pe Kronos, apoi scrie, citește din nou și salvează.
 La sfârșit apare o fereastră care spune Trimis și salvat în Kronos. Atunci rămâne și după ce oprești orga, nu mai apeși Write.
@@ -279,7 +283,7 @@ Programele mono sună mono, cu alunecarea dintre note dacă programul o are.
 R pornește ribbon-ul pe touchpad. Mijlocul touchpad-ului e mijlocul ribbon-ului. La dreapta urcă, la stânga coboară, iar când ridici degetul revine la normal. Cu câte semitonuri, scrie în program; dacă programul nu folosește ribbon-ul, nu se aude nimic. Cât e pornit, mouse-ul nu merge în fereastra asta.
 Shift R îți cere câți centimetri are ribbon-ul. Cu 0 folosește tot touchpad-ul.
 F9 deschide ce face ribbon-ul la sunetul acesta, iar ce schimbi acolo intră în set. Restul schimbărilor din fereastra asta nu intră în set.
-Setările sunt citite exact din set, dar filtrele și efectele sunt refăcute, deci poate suna puțin altfel. Sunetele din fabrică și cele EXi nu sunt în set: le ține locul unul asemănător, până le iei de pe Kronos cu butonul din fereastră.
+Setările sunt citite exact din set, dar filtrele și efectele sunt refăcute, deci poate suna puțin altfel. Sunetele din fabrică și cele EXi nu sunt în set: le ține locul unul asemănător, până le iei de pe Kronos cu Control Shift W.
 Q schimbă de unde vine sunetul: din laptop sau de pe Kronos.
 '''),('pa4', 'Pa4 și Pa3X: ce poți face', '''
 Ai performance-uri, style-uri, sunete și pad-uri, bancă cu bancă. Le muți, le copiezi, le redenumești și le ștergi cu aceleași taste ca la Kronos.
@@ -317,7 +321,7 @@ Lucrurile noi, mai ales cele de la Pa5, n-au fost încă probate pe o orgă adev
 '''),
 ('fabrica', 'Sunetele din fabrică', '''
 Sunetele din fabrică nu sunt în set, deci laptopul pune altele în locul lor.
-Dacă legi orga la laptop, cu cablul USB și cu sunetul din ieșirea ei în intrarea laptopului, aplicația le poate înregistra. Alegi Ia de pe orgă sunetele din fabrică, în fereastra de cântat.
+Dacă legi orga la laptop, cu cablul USB și cu sunetul din ieșirea ei în intrarea laptopului, aplicația le poate înregistra. La Kronos, apeși Control Shift W și bifezi Înregistrează și sunetele din fabrică. La Pa, alegi Ia de pe orgă sunetele din fabrică, în fereastra de cântat.
 Rămân doar pe laptopul tău.
 '''),
 ('setari', 'Setările și actualizările', '''

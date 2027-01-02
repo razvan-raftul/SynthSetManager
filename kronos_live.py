@@ -56,6 +56,52 @@ def amprente(k):
     return out
 
 
+ALTE = {b'DBK1': (4, 38424), b'WBK1': (5, 2216)}        # trusele de tobe și wave sequence-urile: obiectul din mesajul 72 și mărimea
+
+
+def _bancile_alte(d):
+    """Băncile de truse și wave sequence dintr-un PCG: [(obiectul, banca din mesaj, unde încep datele, câte sunt, mărimea)]"""
+    out, o = [], 28
+    u = lambda q: int.from_bytes(d[q:q + 4], 'big')
+    while o + 12 <= len(d):
+        n = u(o + 4)
+        if d[o:o + 4] in (b'DKT1', b'WSQ1'):
+            q = o + 12
+            while q + 24 <= o + 12 + n:
+                x = ALTE.get(bytes(d[q:q + 4]))
+                cate, sz, i = u(q + 12), u(q + 16), u(q + 20)
+                if x and sz == x[1] and (i == 0 or 0x20000 <= i < 0x2000E):
+                    out.append((x[0], 0x40 + i - 0x20000 if i else 0, q + 24, cate, sz))
+                q += 12 + u(q + 4)
+        o += 12 + n
+    return out
+
+
+def ia_alte(k, e, progres=lambda p: None):
+    """Trusele și wave sequence-urile de pe Kronos, puse în setul deschis e. Băncile cu aceeași amprentă nu se mai citesc. Întoarce False dacă nu le-a dat pe toate."""
+    m = k.cere([0x39], lambda m: m[4] == 0x3A, 20)
+    d = kt.din7(bytes(m[7:-1])) if m else b''
+    D = {(d[j], d[j + 1]): d[j + 2:j + 22] for j in range(0, len(d) - 21, 22)}
+    L = [x for x in _bancile_alte(e.d) if D.get(x[:2]) != hashlib.sha1(bytes(e.d[x[2]:x[2] + x[3] * x[4]])).digest()]
+    tot, n = sum(x[3] * x[4] for x in L), 0
+    for ob, bk, o, cate, sz in L:
+        for i in range(cate):
+            r = None
+            for _ in range(2):
+                m = k.cere([0x72, ob, bk, i >> 7, i & 127], lambda m: m[4] == 0x73 and list(m[5:9]) == [ob, bk, i >> 7, i & 127] or m[4] == 0x24 and m[5] != 0, 12)
+                if m and m[4] == 0x24:
+                    return False
+                r = kt.din7(bytes(m[10:-1])) if m else None
+                if r and len(r) == sz:
+                    break
+            if not r or len(r) != sz:
+                return False
+            e._w(o + i * sz, r)
+            n += sz
+            progres(100 * n // tot)
+    return True
+
+
 def banci_altfel(k, ed):
     """Băncile setului care pe Kronos sunt altfel: [(tip, banca)], sau None dacă nu se poate ști. Doar amprente, nu citește băncile."""
     D = amprente(k)
@@ -456,10 +502,11 @@ class Live(ke.Editor):
     def schimbat_pe_disc(s):
         return False
 
-    def salveaza(s, folder_nou=None, progres=None):
+    def salveaza(s, folder_nou=None, progres=None, ce=None):
+        """ce: ce se aduce într-un set nou, din TOT; None = tot."""
         progres = progres or (lambda p, m=None: None)
         if folder_nou:
-            return s._ca_set(folder_nou, progres)
+            return s._ca_set(folder_nou, progres, s.TOT if ce is None else ce)
         with s.lacat:
             s.pompeaza(lambda p: progres(p // 2))
             k = s._k()
@@ -553,30 +600,36 @@ class Live(ke.Editor):
             e._w(e._sdb_nume(L, i), (e.lista_nume(L) if i is None else e.slot_nume(L, i)).encode('latin1').ljust(24, b'\0'))
 
     # ------------------------------------------------------------------ memoria Kronos-ului ca set pe laptop
-    cu_global = False
+    TOT = ('prog', 'combi', 'lista', 'truse', 'global', 'sample')
+    cu_global = cu_truse = False
 
-    def _ca_set(s, folder_nou, progres):
+    def _ca_set(s, folder_nou, progres, ce):
+        """Copia setului de pe laptop, cu ce e în `ce` luat din Kronos; restul rămâne cum era în el."""
         if isinstance(s.ss, SampleKronos):
             raise ValueError('Ca să fac un set îmi trebuie pe laptop setul din care ai încărcat Kronos-ul, pentru sample-uri. Deschide-l o dată în aplicație.')
         if os.path.exists(folder_nou):
             raise ValueError('Există deja un folder cu numele %s.' % os.path.basename(folder_nou))
         import shutil
         try:
-            kl.copiaza_folder(s.ss.folder, folder_nou, lambda p: progres(p * 80 // 100))
+            kl.copiaza_folder(s.ss.folder, folder_nou, lambda p: progres(p * 60 // 100), 'sample' in ce)
             e = ke.Editor(os.path.join(folder_nou, s.ss.base + '.PCG'))
             with e.actiune('din Kronos'):
                 for tip, b in s._banci_toate()[:-1]:
+                    if tip not in ce:
+                        continue
                     if b not in (e.p.pidx if tip == 'prog' else e.p.cidx) or tip == 'prog' and e.p.is_exi_bank(b) != s.exi[b]:
                         raise ValueError('Banca %s de pe Kronos nu se potrivește cu setul de pe laptop.' % b.replace('-', ''))
                     for i in range(128):
                         x, y = s._loc(tip, b, i)
                         e._w(e._off(tip, b, i)[0], s.d[x:y])
-                for L in range(min(128, e.nr_liste)):
+                for L in range(min(128, e.nr_liste)) if 'lista' in ce else ():
                     e._w(e._lista(L), s.d[slice(*s._loc('lista', '', L))])
                     if e.sdb:
                         s._nume_in_sdb(e, L)
                 s.cu_global = False
-                if e.glob is not None:
+                progres(65)
+                s.cu_truse = 'truse' in ce and ia_alte(s._k(), e, lambda p: progres(65 + p * 30 // 100))
+                if e.glob is not None and 'global' in ce:
                     try:
                         g = bytearray(kt.citeste(s._k(), 'global', '', 0)[1])
                         g[24580] = e.d[e.glob + 24580]          # protecția memoriei nu ține de set

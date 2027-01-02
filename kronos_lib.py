@@ -387,11 +387,14 @@ def rezumat_cost(src, tinta, elemente):
 
 # ----------------------------------------------------------------------------- copiere cu procent
 
-def copiaza_folder(src, dst, progres=None):
+def copiaza_folder(src, dst, progres=None, sample=True):
+    """sample=False: fără KMP și KSF, adică doar PCG-ul, listele KSC și ce mai e lângă ele."""
     fisiere = []
     tot = 0
     for cale, dirs, files in os.walk(src):
         for f in files:
+            if not sample and f.upper().endswith(('.KMP', '.KSF')):
+                continue
             p = os.path.join(cale, f); n = os.path.getsize(p); fisiere.append((p, n)); tot += n
     facut = 0
     for p, n in fisiere:

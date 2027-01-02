@@ -18,6 +18,8 @@ class Kronos(kronos_midi.Kronos):
         s.mem = {(t, b, i): kt.corp(e, t, b, i) for t, b in L for i in range(128)}
         if e.glob is not None:
             s.mem['global', '', 0] = kt.corp(e, 'global', '', 0)
+        import kronos_live
+        s.alte = {(ob, bk): [bytes(e.d[o + i * sz:o + (i + 1) * sz]) for i in range(n)] for ob, bk, o, n, sz in kronos_live._bancile_alte(e.d)}     # truse și wave sequence-uri
         s.scris = dict(s.mem)
         s.log, s.strica, s.mut, s.protejat, s.sampl = [], 0, False, False, []
 
@@ -78,6 +80,9 @@ class Kronos(kronos_midi.Kronos):
     def _raspunde(s, m):
         f = m[4]
         s.log.append((f,) + tuple(m[5:9]) if f in (0x72, 0x73, 0x76) else (f,))
+        if f == 0x72 and m[5] in (4, 5):
+            L, n = s.alte.get((m[5], m[6]), []), m[7] << 7 | m[8]
+            return s._da(0x73, *m[5:9], 1, *kt.in7(L[n])) if n < len(L) else s._da(0x24, 4)
         if f in (0x72, 0x73, 0x76, 0x37):
             t = T.get(m[5])
             b = kt.BANCA_TOT.get((t, m[6]))
@@ -158,6 +163,7 @@ class Kronos(kronos_midi.Kronos):
             s._da(0x38, m[5], m[6], *kt.in7(s._amprenta(t, b)))
         elif f == 0x39:
             d = b''.join(bytes((kt.OBJ[t], kt.cod_banca(t, b))) + s._amprenta(t, b) for t, b, i in s.mem if i == 0 and t in kt.OBJ)
+            d += b''.join(bytes(x) + hashlib.sha1(b''.join(L)).digest() for x, L in s.alte.items())
             s._da(0x3A, 0, len(d) // 22, *kt.in7(d))
         elif f == 0x60:
             d = [0, 0, 0]

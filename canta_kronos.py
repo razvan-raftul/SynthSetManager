@@ -113,8 +113,7 @@ class CantatKronos(Fereastra):
         s.l.Bind(wx.EVT_LISTBOX, lambda e: s.alege(s.l.GetSelection(), False))
         s.Bind(wx.EVT_CHAR_HOOK, s._tasta)
         s.Bind(wx.EVT_ACTIVATE, s._activ)
-        s.b_fab = None
-        s.butoane(('Ia de pe Kronos sunetele din fabrică…', s.ia_fabrica), ('Închide', None))
+        s.butoane(('Închide', None))
         s.nivel()
         s.semn = threading.Event()
         s.fir = threading.Thread(target=s._pregateste, daemon=True)
@@ -394,42 +393,6 @@ class CantatKronos(Fereastra):
             spune('Volum %d' % t['oct'][5])
         if d or ce != 'volum':
             s._randuri()
-
-    # --- sunetele din fabrică
-    def _lipsa(s):
-        return list(dict.fromkeys(s.sc.lipsa)) if s.sc else []
-
-    def _programele(s):
-        return {x['P'].cheie: x['P'] for x in s.sc.timbre}
-
-    def ia_fabrica(s):
-        import fabrica as fa
-        L = s._lipsa()
-        if not L:
-            raise ValueError('Sunetul acesta nu are sunete din fabrică de luat.')
-        if not s.kronos:
-            raise ValueError('Nu găsesc Kronos-ul. Leagă-l și apasă Control+K în fereastra mare.')
-        P = s._programele()
-        chei = [(k, P[k].tobe) for k in L]
-        t = max(1, round(sum(74 if t else 57 for _, t in chei) / 60))
-        if not intreaba(s, 'Pe Kronos trebuie să fie încărcat setul acesta. Leagă Kronos-ul cu cablul USB și sunetul din ieșirea lui în intrarea calculatorului. Ține cam %s. Escape oprește.' % (
-                'un minut' if t == 1 else '%d minute' % t), 'Începe', 'Renunță'):
-            return
-        s._ridica()
-        stop = {}
-
-        def f(p):
-            m = None
-            try:
-                m = fa.Microfoane()
-                return fa.ia_toate(fa.Luare([('Kronos', s.kronos.o)], m, lambda k: s.kronos.trimite('prog', P[k].b, P[k].i), s.kronos.canal, lambda: 'da' in stop), chei, p)
-            finally:
-                if m:
-                    m.inchide()
-        n = lucreaza(s, 'Iau sunetele', f, stop)
-        s.M.uita()
-        s.alege(s.i, False)
-        spune('Un sunet luat' if n == 1 else '%d sunete luate' % n)
 
     # --- literele
     def muta_octava(s, d):

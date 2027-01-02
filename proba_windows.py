@@ -211,7 +211,7 @@ def proba_live(exe, d):
         T('^+e', 2.5); from pywinauto import findwindows as fw; M = fw.find_windows(title='Încearcă pe orgă'); print('incearca:', len(M)); assert M; T('{ESC}', 1.5)
         # Control+Shift+W in Kronos Live merge invers: cere numele setului nou de pe calculator
         T('^+w', 1.5); dl = Application(backend='win32').connect(process=p.pid).window(class_name='#32770'); R = [x.window_text() for x in dl.descendants(class_name='Static')]; print('live, ctrl shift w:', R)
-        assert any('Din Kronos în calculator' in x for x in R), R; T('{ESC}', 1)
+        assert any('Din Kronos în calculator' in x for x in R), R; B = [x.window_text() for x in dl.descendants(class_name='Button')]; print('bife:', B); assert 'Setările din Global' in B, B; T('{ESC}', 1)
         T('+{F1}', 1); l = [x for x in viz('ListBox')][0]; print('ajutor:', l.item_texts()); t = viz('Edit')[-1].window_text(); assert t.startswith('Control K intră în Kronos Live'), t[:80]
         T('{ENTER}'); T('{ESC}'); T('{END}'); t = viz('Edit')[-1].window_text(); print(t[:200]); assert 'Tabul Set List-uri, Alt 1' in t
         T('^1', 1); T('^k', 4); print('iesit:', titlu()); assert titlu().startswith('PROBA')

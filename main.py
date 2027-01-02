@@ -159,17 +159,19 @@ class Sectiune(wx.Panel):
         s.cadru.bip_primit()
         spune('Kronos Live')
 
-    def citeste_orga(s):
-        """Memoria Kronos-ului ca set, doar de citit (pentru Compară)."""
+    def citeste_orga(s, lasa=False):
+        """Memoria Kronos-ului ca set, doar de citit (pentru Compară și pentru set nou). lasa: rămâne legată, o închide cine o cere."""
         import kronos_live
         if not s.cadru.cauta_kronos(tacut=False):
             return None
         op, K = {}, s.cadru.kronos
+        C = ([s.ed.id] if s.ed else []) + ([x['id'] for x in s.seturi()] if lasa else [])
         K.pune_la_loc()
         K.jurnal, K.oprire = [], op
         try:
-            e = lucreaza(s.cadru, 'Citesc Kronos-ul', lambda p: kronos_live.Live(s.cadru.leaga_live, CACHE_LIVE, COPII_KRONOS, [s.ed.id], p, op, wx.CallAfter), op)
-            e.inchide()
+            e = lucreaza(s.cadru, 'Citesc Kronos-ul', lambda p: kronos_live.Live(s.cadru.leaga_live, CACHE_LIVE, COPII_KRONOS, C, p, op, wx.CallAfter), op)
+            if not lasa:
+                e.inchide()
             return e
         except ValueError:
             if op.get('da'):
@@ -523,8 +525,7 @@ class Sectiune(wx.Panel):
         return True
 
     def cere_nume_nou(s):
-        t = (cere_text(s, 'Din Kronos în calculator. Numele setului nou:', time.strftime('Din Kronos %Y-%m-%d')) if s.live else
-             cere_text(s, 'Numele setului nou:', s.ed.nume_set + ' nou'))
+        t = cere_text(s, 'Numele setului nou:', s.ed.nume_set + ' nou')
         t = nume_folder(t) if t else None
         if not t:
             return None
@@ -535,19 +536,47 @@ class Sectiune(wx.Panel):
             raise ValueError('Există deja %s.' % t)
         return c
 
+    def din_orga(s, live=None):
+        """Din Kronos în calculator: un set nou, cu ce e bifat. live: memoria orgii deja deschisă; altfel se citește acum."""
+        import din_kronos
+        if not live and not s.cadru.cauta_kronos(tacut=False):
+            return
+        d = din_kronos.Ce(s, time.strftime('Din Kronos %Y-%m-%d'), lucru(s.fel))
+        v = d.cere()
+        if not v:
+            return
+        cale, ce = v
+        e = live
+        try:
+            e = e or s.citeste_orga(True)
+            if not e:
+                return
+            n = lucreaza(s.cadru, 'Aduc din Kronos', lambda p: e.salveaza(cale, p, ce))
+            s.cadru.bip_primit()
+            nu = (['setările din Global'] if 'global' in ce and not e.cu_global else []) + (['toate trusele și wave sequence-urile'] if 'truse' in ce and not e.cu_truse else [])
+            text = 'Gata, setul %s e în %s.' % (os.path.basename(cale), os.path.dirname(cale))
+            if nu:
+                text += ' Kronos-ul nu a dat %s. Acolo am lăsat ce era în setul de pe laptop.' % ' și '.join(nu)
+            anunt(s, text)
+        except Exception as x:
+            eroare(s, x)
+            return
+        finally:
+            if e and not live:
+                e.inchide()
+        if 'sunete' in ce:
+            din_kronos.ia_sunetele(s, n)
+
     def salveaza_ca(s):
         if not s.ed:
             return
+        if s.live:
+            return s.din_orga(s.ed)
         try:
             c = s.cere_nume_nou()
             if not c:
                 return
             n = lucreaza(s.cadru, 'Salvez', lambda p: s.ed.salveaza(c, p))
-            if s.live:
-                s.cadru.bip_primit()
-                anunt(s, 'Gata, ce e în Kronos e acum și în calculator, în setul %s, cu tot cu sample-uri%s. Ești tot în Kronos Live.'
-                      % (os.path.basename(c), '' if s.ed.cu_global else '. Setările din Global sunt cele din setul de pe laptop, Kronos-ul nu le-a dat'))
-                return
             s.deschide(n)
             spune('Salvat')
         except Exception as e:
@@ -1274,10 +1303,8 @@ class Cadru(wx.Frame):
         import kronos_trimite as kt
         sec = s.sectiuni[0]
         ed = sec.ed
-        if not ed:
-            return spune('Deschide întâi un set Kronos')
-        if sec.live:
-            return sec.salveaza_ca()        # invers: din Kronos în calculator
+        if not ed or sec.live:
+            return sec.din_orga(ed)         # invers: din Kronos în calculator
         p = sec.nb.GetCurrentPage()
         tot = lambda t, b: [(t, b, i) for i in range(ed.p.count(t, b))]
         O = []
@@ -1296,9 +1323,11 @@ class Cadru(wx.Frame):
         if ed.glob is not None:
             G = [('global', '', 0)]
             O += [('Tot setul, cu setările din Global', O[-1][1] + G), ('Doar setările din Global', G)]
-        i = alege_din(s, 'Ce trimit în Kronos', [x[0] for x in O])
+        i = alege_din(s, 'Ce trimit în Kronos', [x[0] for x in O] + ['Invers: din Kronos în calculator, într-un set nou…'])
         if i is None:
             return
+        if i == len(O):
+            return sec.din_orga()
         k = s.cauta_kronos(tacut=False)
         if not k:
             return
