@@ -47,10 +47,17 @@ jobs:
           Get-ChildItem fluidsynth | Select-Object Name, Length
           Invoke-WebRequest "https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/main/GeneralUser-GS.sf2" -OutFile sunete.sf2
           if ((Get-FileHash sunete.sf2).Hash -ne "9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe") { throw "sunetele s-au schimbat" }
+      - name: Motorul Kronos (motor.c)
+        shell: pwsh
+        run: |
+          gcc -O3 -ffast-math -msse3 -shared -static -o motor.dll motor.c -lm
+          if ($LASTEXITCODE -ne 0) { throw "motor.c nu s-a compilat" }
+          python proba_motor.py
+          if ($LASTEXITCODE -ne 0) { throw "motorul nu canta" }
       - name: Exe
         run: >
           pyinstaller --noconfirm --windowed --name SynthSetManager
-          --add-data "versiune.txt;." --add-binary "nvdaControllerClient.dll;." --hidden-import rtmidi --collect-all sounddevice --collect-all _sounddevice_data --add-data "fluidsynth;fluidsynth" --add-data "kas/*.json;kas"
+          --add-data "versiune.txt;." --add-binary "nvdaControllerClient.dll;." --hidden-import rtmidi --collect-all sounddevice --collect-all _sounddevice_data --add-data "fluidsynth;fluidsynth" --add-data "kas/*.json;kas" --add-data "efecte_korg.json;." --add-binary "motor.dll;."
           --exclude-module tkinter main.py
       - name: Proba de la tastatura
         timeout-minutes: 10

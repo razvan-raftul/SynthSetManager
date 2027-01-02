@@ -86,7 +86,7 @@ class Banci(Pagina):
             L.append(('Timbre' if tip == 'combi' else 'Sample-uri', 'Enter', (0, wx.WXK_RETURN), s.detalii))
         elif tip in ('perf', 'style', 'pad'):
             L.append(('Sunete folosite', 'Enter', (0, wx.WXK_RETURN), s.sunete))
-        if tip in ('combi', 'prog', 'sunet'):
+        if tip == 'sunet' or tip in ('combi', 'prog') and sec.fel != 'kronos':
             L.append(('Ascultă un sample', 'Spațiu', (0, wx.WXK_SPACE), lambda: asculta_sunet(s, s.ed, s.tip, s.banca, s.alese()[0])))
         L.append(('Ascultă și cântă', 'Ctrl+L', (C, ord('L')), s.canta))
         if tip in ('combi', 'prog', 'sunet', 'pad'):
@@ -448,6 +448,13 @@ def canta(parinte, ed, ms):
 
 
 def asculta_sunet(parinte, ed, tip, b, i):
+    """La Kronos cântă tot combi-ul sau programul; la Pa, un sample din sunet."""
+    if tip in ('combi', 'prog'):
+        import asculta as asc
+        if ed.e_gol(tip, b, i):
+            raise ValueError('Locul e gol.')
+        asc.asculta_din_set(parinte, ed, [(b, i)], 0, tip)
+        return
     k = ed.prima(tip, b, i)
     if k is None:
         raise ValueError('Nu are sample-uri user.')

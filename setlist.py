@@ -347,7 +347,7 @@ class SetListuri(Pagina):
         K = [k for k, t in T.items() if t and not s.ed.e_gol(*t)]
         if i not in K:
             raise ValueError('Slotul e gol.' if i not in T else 'Sunetul din slot nu mai e în bancă, deci nu am ce să cânt.')
-        asc.asculta_din_set(s, s.ed, [T[k][1:] for k in K], K.index(i), [T[k][0] for k in K])
+        asc.asculta_din_set(s, s.ed, [T[k][1:] for k in K], K.index(i), [T[k][0] for k in K], [s.ed.d[s.ed._slot(s.L, k) + 28] for k in K])
         s.l.SetFocus()
 
     def du_te(s):

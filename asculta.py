@@ -39,10 +39,16 @@ def _descarca(p):
     os.replace(GM + '.part', GM)
 
 
-def motor(parinte):
-    import pa5_canta as pc
+def ia_gm(parinte):
+    """Sunetele General MIDI; se descarcă o singură dată."""
     if not (os.path.exists(GM) and os.path.getsize(GM) == GM_MARIME):
         lucreaza(parinte, 'Descarc sunetele, doar prima dată', _descarca)
+    return GM
+
+
+def motor(parinte):
+    import pa5_canta as pc
+    ia_gm(parinte)
     if not _motor:
         x = pc.Sinteza(GM, 'mut' if os.environ.get('SSM_FARA_SUNET') else None)
         _motor.update(x=x, c=pc.Cantaret(x))
@@ -198,14 +204,20 @@ class Cantat(Fereastra):
         if s.v.afara:
             s.kronos.trimite(s.tip, *s.L[s.i])
 
+    def _lipsa(s):
+        return s.font.lipsa
+
+    def _programele(s):
+        return {p.program.cheie: p.program for m in s.M for p in m.parti}
+
     def ia_fabrica(s):
         import fabrica as fa
-        chei = [(k, fa.e_tobe(k)) for k in s.font.lipsa]
+        chei = [(k, False if s.e_kronos else fa.e_tobe(k)) for k in s._lipsa()]
         alege = None
         if s.e_kronos:
             if not s.kronos:
                 raise ValueError('Nu găsesc Kronos-ul. Leagă-l și apasă Control+K în fereastra mare.')
-            P = {p.program.cheie: p.program for m in s.M for p in m.parti}
+            P = s._programele()
             chei = [(k, P[k].tobe) for k, _ in chei]
             alege = lambda k: s.kronos.trimite('prog', P[k].b, P[k].i)
         t = max(1, round(fa.durata(chei) / 60)) if not s.e_kronos else max(1, round(sum(74 if t else 57 for _, t in chei) / 60))
@@ -365,7 +377,12 @@ class Cantat(Fereastra):
             inchide_motorul()
 
 
-def asculta_din_set(parinte, ed, L, i, tip):
+def asculta_din_set(parinte, ed, L, i, tip, volum=None):
+    """volum: la un set list, volumul fiecărui slot."""
+    if isinstance(surse.sursa(ed), surse.Kronos):
+        import canta_kronos
+        canta_kronos.canta(parinte, ed, L, i, tip, volum)
+        return
     try:
         d = Cantat(parinte, ed, L, i, tip)
     except BaseException:

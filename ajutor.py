@@ -255,10 +255,22 @@ Poți cânta și de pe orice claviatură MIDI legată la laptop. Acordul din st�
 La ritmuri: Spațiu pornește și oprește. F1 până la F4 variațiunile. F5 până la F8 break-urile. B pauză. I intro. R ending.
 1 până la 7 aleg acordul, cu Alt e diez. M face minor, V septimă. Plus și minus schimbă tempoul.
 Shift cu F1 până la F4 alege STS-ul. N și P trec la următorul și la cel dinainte.
-La Kronos, Q schimbă de unde vine sunetul: din laptop sau de pe Kronos.
+La Kronos fereastra e alta: vezi Cântă pe laptop cu sunetele de Kronos.
 Pe laptop nu sună chiar ca pe orgă. Lipsesc efectele și filtrele, iar sunetele din fabrică sunt înlocuite cu unele asemănătoare.
 '''),
-('pa4', 'Pa4 și Pa3X: ce poți face', '''
+('canta_k', 'Cântă pe laptop cu sunetele de Kronos', '''
+Control L pe un combi, pe un program sau pe un slot din set list îl cântă întreg: toate timbrele, oscilatoarele, filtrele, scala și efectele. Un sample singur îl asculți în tabul Sample-uri.
+Cânți de pe orice claviatură MIDI legată la laptop, sau din litere: A până la L sunt clapele albe, rândul de sus cele negre. X urcă o octavă, Z coboară. Spațiu ține notele, ca pedala.
+În lista Sunete, săgețile schimbă sunetul pe loc. N și P fac la fel din orice listă. Plus și minus schimbă volumul.
+F3 spune locul sunetului. F4 spune ce claviatură e legată. F5 e scala: C comă, 1 până la 7 tonul, cu Alt diez, T terța. F6 e transpunerea. F7 și F8 sunt SW1 și SW2.
+Cu Tab ajungi la lista Timbre. Acolo Spațiu oprește sau pornește timbrul, plus și minus îi schimbă volumul, iar M îl lasă doar pe el.
+Programele mono sună mono, cu alunecarea dintre note dacă programul o are.
+R pornește ribbon-ul pe touchpad. Mijlocul touchpad-ului e mijlocul ribbon-ului. La dreapta urcă, la stânga coboară, iar când ridici degetul revine la normal. Cu câte semitonuri, scrie în program; dacă programul nu folosește ribbon-ul, nu se aude nimic. Cât e pornit, mouse-ul nu merge în fereastra asta.
+Shift R îți cere câți centimetri are ribbon-ul. Cu 0 folosește tot touchpad-ul.
+Ce schimbi în fereastra asta nu intră în set.
+Setările sunt citite exact din set, dar filtrele și efectele sunt refăcute, deci poate suna puțin altfel. Sunetele din fabrică și cele EXi nu sunt în set: le ține locul unul asemănător, până le iei de pe Kronos cu butonul din fereastră.
+Q schimbă de unde vine sunetul: din laptop sau de pe Kronos.
+'''),('pa4', 'Pa4 și Pa3X: ce poți face', '''
 Ai performance-uri, style-uri, sunete și pad-uri, bancă cu bancă. Le muți, le copiezi, le redenumești și le ștergi cu aceleași taste ca la Kronos.
 Când muți un sunet, performance-urile, STS-urile, style-urile și pad-urile merg după el.
 Enter pe un performance sau pe un style arată sunetele pe care le folosește.

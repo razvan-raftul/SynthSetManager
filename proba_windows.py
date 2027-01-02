@@ -327,7 +327,8 @@ def main(exe):
         l = [x for x in w.descendants(class_name='SysListView32') if x.is_visible()][-1]
         R = [l.item(i, 0).text() for i in range(l.item_count())]; print('asculta Kronos:', R); assert R and R[0].startswith('U-A 000')
         l.set_focus(); T('{HOME}'); T('{ENTER}'); time.sleep(5); print('fereastra:', fata()); assert 'Synth Set' not in fata()
-        T('a'); time.sleep(.6); T('x'); time.sleep(.5); print(sb()); assert 'Octava 5' in sb(); T('{ESC}'); time.sleep(1)
+        T('a'); time.sleep(.6); T('x'); time.sleep(.5); print(sb()); assert 'Octava 5' in sb()
+        T('{F5}'); time.sleep(.6); T('c'); time.sleep(.4); print('coma:', sb()); assert 'Comă pornită' in sb(); T('{ESC}'); time.sleep(.5); T('{F3}'); time.sleep(.3); print(sb()); assert 'U-A 000' in sb(); T('{ESC}'); time.sleep(1)
         w.set_focus(); T('^o'); time.sleep(1.5); T('{DOWN}'); T('{DELETE}'); time.sleep(1); T('{ENTER}'); time.sleep(2); T('{ESC}'); time.sleep(.5)
         print('dupa Delete:', os.path.exists(copie), titlu()); assert os.path.exists(copie), 'copia a disparut de pe disc'
         assert os.path.normcase(os.path.abspath(copie)) in json.load(open(os.path.join(ap, 'setari.json'), encoding='utf-8'))['ascunse']
