@@ -87,7 +87,7 @@ class TranspunereAici(live.Mica):
 class CantatKronos(Fereastra):
     sectiune_ajutor = 'canta_k'
     TASTE = [('Cânți: literele de la A la L sunt clapele albe, rândul de sus cele negre', 'A'), ('O octavă mai sus', 'X'), ('O octavă mai jos', 'Z'), ('Ține notele, ca pedala, cât o apeși', 'Spațiu'),
-             ('Sunetul următor', 'N'), ('Sunetul dinainte', 'P'), ('Scala: coma și terța', 'F5'), ('Transpunerea', 'F6'), ('SW1', 'F7'), ('SW2', 'F8'), ('Ce face ribbon-ul la sunetul acesta', 'F9'), ('Ribbon-ul pe touchpad, pornit sau oprit', 'R'),
+             ('Sunetul următor', 'N'), ('Sunetul dinainte', 'P'), ('Scala: coma și terța', 'F5'), ('Transpunerea', 'F6'), ('SW1', 'F7'), ('SW2', 'F8'), ('Ce face ribbon-ul la sunetul acesta', 'B'), ('Ribbon-ul pe touchpad, pornit sau oprit', 'R'),
              ('Câți centimetri are ribbon-ul', 'Shift+R'), ('Mai tare', 'plus'), ('Mai încet', 'minus'), ('Ce loc are sunetul', 'F3'), ('Ce claviatură e legată', 'F4'), ('Sunetul vine de pe Kronos sau din laptop', 'Q')]
     TASTE_T = [('Oprește sau pornește timbrul', 'Spațiu'), ('Timbrul mai tare', 'plus'), ('Timbrul mai încet', 'minus'), ('Volumul timbrului', 'F4'), ('Cântă doar timbrul acesta', 'M')]
 
@@ -475,7 +475,7 @@ class CantatKronos(Fereastra):
             TranspunereAici(s).cere()
         elif k in (wx.WXK_F7, wx.WXK_F8):
             s.comutator(k - wx.WXK_F7)
-        elif k == wx.WXK_F9:
+        elif k in (wx.WXK_F9, ord('B')):
             s.ce_face_ribon()
         elif k in (ord('X'), ord('Z')):
             s.muta_octava(12 if k == ord('X') else -12)

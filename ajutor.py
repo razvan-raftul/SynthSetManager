@@ -143,14 +143,15 @@ Tastele sunt ca la timbre. M pune pe mut, S e solo. Stânga și dreapta schimbă
 Shift cu stânga și dreapta transpune cu un semiton. Control Shift, cu o octavă.
 O pornește sau oprește oscilatorul 2. Pornit, folosește mai multe voci din orgă.
 Enter deschide toate setările: volum, transpunere, acordaj fin, balans, trimiteri, de la ce notă la ce notă cântă și cât de tare trebuie să apeși.
-Control Enter arată sample-urile. Acolo Spațiu ascultă, Enter pune alt sample, iar Control L deschide lista cu notele din care e făcut. E deschide efectele programului. F4 spune tot.
+Control Enter arată sample-urile. Acolo Spațiu ascultă, Enter pune alt sample, iar Control L deschide lista cu notele din care e făcut. E deschide efectele programului. B deschide ce face ribbon-ul. F4 spune tot.
 Programele EXi au două motoare în loc de oscilatoare, de exemplu AL-1 sau STR-1. Au volum, mut, transpunere, balans, dar fără acordaj fin.
 La celelalte programe mut înseamnă volum 0. Dacă apeși iar M cât fereastra e deschisă, volumul revine.
 Atenție: dacă programul e folosit și în combi-uri, schimbarea se aude și acolo.
 Control Z anulează. Control S salvează.
 '''),
 ('k_ribbon', 'Kronos: ce face ribbon-ul', '''
-F9 deschide fereastra Ribbon pentru sunetul care cântă acum pe Kronos, sau pentru cel pe care ești în set. Merge la fel în setul tău și în Kronos Live. Merge și din fereastra de la Control L.
+Apeși B, de la bandă, în lista cu timbrele unui combi sau în lista cu oscilatoarele unui program. Se deschide fereastra Ribbon. Merge la fel în setul tău și în Kronos Live, și din fereastra de la Control L.
+F9 o deschide direct, de oriunde, pentru sunetul care cântă acum pe Kronos sau pentru cel pe care ești.
 Lista Ce face ribbon-ul are trei rânduri: înălțimea, în semitonuri, filtrul, adică sunetul mai luminos sau mai închis, și volumul.
 Dreapta și stânga schimbă valoarea. Spațiu oprește sau pornește. Enter te lasă să scrii numărul. Înălțimea e aceeași la stânga și la dreapta, pentru că așa e făcut Kronos-ul.
 Dacă treci sub zero, ribbon-ul merge invers: la dreapta coboară, la stânga urcă.
@@ -282,7 +283,7 @@ Cu Tab ajungi la lista Timbre. Acolo Spațiu oprește sau pornește timbrul, plu
 Programele mono sună mono, cu alunecarea dintre note dacă programul o are.
 R pornește ribbon-ul pe touchpad. Mijlocul touchpad-ului e mijlocul ribbon-ului. La dreapta urcă, la stânga coboară, iar când ridici degetul revine la normal. Cu câte semitonuri, scrie în program; dacă programul nu folosește ribbon-ul, nu se aude nimic. Cât e pornit, mouse-ul nu merge în fereastra asta.
 Shift R îți cere câți centimetri are ribbon-ul. Cu 0 folosește tot touchpad-ul.
-F9 deschide ce face ribbon-ul la sunetul acesta, iar ce schimbi acolo intră în set. Restul schimbărilor din fereastra asta nu intră în set.
+B deschide ce face ribbon-ul la sunetul acesta, iar ce schimbi acolo intră în set. Restul schimbărilor din fereastra asta nu intră în set.
 Setările sunt citite exact din set, dar filtrele și efectele sunt refăcute, deci poate suna puțin altfel. Sunetele din fabrică și cele EXi nu sunt în set: le ține locul unul asemănător, până le iei de pe Kronos cu Control Shift W.
 Q schimbă de unde vine sunetul: din laptop sau de pe Kronos.
 '''),('pa4', 'Pa4 și Pa3X: ce poți face', '''

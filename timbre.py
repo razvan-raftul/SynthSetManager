@@ -19,6 +19,7 @@ TASTE = [('Editează timbrul…', 'Enter', (0, wx.WXK_RETURN), 'editeaza'),
          ('O octavă mai sus', 'Ctrl+Shift+Dreapta', (C | S, wx.WXK_RIGHT), lambda s: s.transpune(12)),
          ('O octavă mai jos', 'Ctrl+Shift+Stânga', (C | S, wx.WXK_LEFT), lambda s: s.transpune(-12)),
          ('Efectele timbrului…', 'E', (0, ord('E')), 'efecte'),
+         ('Ribbon-ul: pe ce timbre merge și ce face…', 'B', (0, ord('B')), 'ribbon'),
          ('Oscilatoarele programului', 'Ctrl+T', (C, ord('T')), 'oscilatoare'),
          ('Alt program…', 'P', (0, ord('P')), 'alt'),
          ('Oprit sau pornit', 'O', (0, ord('O')), 'oprit'),
@@ -247,6 +248,15 @@ class Timbre(Fereastra):
         Efecte(s, s.cadru, s.ed, ('combi',) + s.loc, timbru=s.t).arata()
         s.trimis = s.octeti()
         s.cadru.set_schimbat()
+
+    def ribbon(s):
+        from ribon_sunet import Ribbon
+        s.solo = None
+        s.suna()
+        Ribbon(s, s.cadru, s.ed, ('combi',) + s.loc, timbru=s.t).arata()
+        s.trimis = s.octeti()
+        s.cadru.set_schimbat()
+        s.randuri(s.t)
 
     def oscilatoare(s):
         from oscilatoare import Oscilatoare

@@ -199,6 +199,7 @@ def proba_live(exe, d):
         T('{SPACE}', .7); print('ribbon timbru:', sb()); assert 'ribbon' in sb(), sb()
         dl.descendants(class_name='ListBox')[1].set_focus(); T('{HOME}', .5); T('{SPACE}', .7); print('ribbon inaltime:', sb()); assert '2 semitonuri' in sb(), sb()
         T('^z', .7); T('^z', .7); T('{ESC}', 1); assert 'nesalvat' not in titlu(), titlu()
+        c.set_focus(); T('{HOME}', .5); T('{F7}', 1.5); T('b', 1.5); M = findwindows.find_windows(title_re='Ribbon-ul din .*'); print('B din timbre:', len(M)); assert M; T('{ESC}', 1); T('{ESC}', 1)
         T('%1', 1)
         # Favorite: Control+D si tasta Q, apoi Q din alt tab; Backspace pune semnul
         l = viz('ListBox')[1]; l.set_focus(); T('{HOME}', .5); T('{DOWN}', .7); T('^d', 1.5); T('^q', 1.5); print('favorit:', sb()); assert 'e la Favorite, pe Ctrl+Q' in sb(), sb()

@@ -31,6 +31,7 @@ TASTE = [('Editează oscilatorul…', 'Enter', (0, wx.WXK_RETURN), 'editeaza'),
          ('O octavă mai sus', 'Ctrl+Shift+Dreapta', (C | S, wx.WXK_RIGHT), lambda s: s.transpune(12)),
          ('O octavă mai jos', 'Ctrl+Shift+Stânga', (C | S, wx.WXK_LEFT), lambda s: s.transpune(-12)),
          ('Pornește sau oprește oscilatorul 2', 'O', (0, ord('O')), 'oprit'),
+         ('Ribbon-ul: câte semitonuri, filtrul, volumul…', 'B', (0, ord('B')), 'ribbon'),
          ('Efectele programului…', 'E', (0, ord('E')), 'efecte'),
          ('Anulează', 'Ctrl+Z', (C, ord('Z')), lambda s: s.istoric(False)),
          ('Refă', 'Ctrl+Y', (C, ord('Y')), lambda s: s.istoric(True)),
@@ -288,6 +289,14 @@ class Oscilatoare(Fereastra):
         s.solo = None
         s.suna()
         Efecte(s, s.cadru, s.ed, ('prog',) + s.loc).arata()
+        s.trimis = s.octeti()
+        s.cadru.set_schimbat()
+
+    def ribbon(s):
+        from ribon_sunet import Ribbon
+        s.solo = None
+        s.suna()
+        Ribbon(s, s.cadru, s.ed, ('prog',) + s.loc).arata()
         s.trimis = s.octeti()
         s.cadru.set_schimbat()
 

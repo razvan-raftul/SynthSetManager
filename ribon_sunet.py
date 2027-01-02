@@ -135,7 +135,7 @@ TASTE_T = [('Ribbon-ul merge sau nu pe timbrul acesta', 'Spațiu', (0, wx.WXK_SP
 class Ribbon(Fereastra):
     sectiune_ajutor = 'k_ribbon'
 
-    def __init__(s, parinte, cadru, ed, sunet, urmareste=False):
+    def __init__(s, parinte, cadru, ed, sunet, urmareste=False, timbru=None):
         super().__init__(parinte, 'Ribbon', (600, 520))
         s.cadru, s.ed, s.urmareste = cadru, ed, urmareste
         s.taste, s._ceas, s.fara_sunet, s.peste_tot, s.era = {}, None, False, set(), {}
@@ -153,6 +153,8 @@ class Ribbon(Fereastra):
         s.butoane(('Toate programele care îl au oprit, pe 2 semitonuri…', s.tot_setul), ('Închide', None))
         s.Bind(wx.EVT_CHAR_HOOK, s._tasta)
         s.incarca(sunet)
+        if s.lt and timbru in s.T:
+            s.randuri(s.T.index(timbru))
         s.leaga()
         (s.lt or s.lf).SetFocus()
 
